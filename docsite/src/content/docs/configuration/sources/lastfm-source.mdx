@@ -21,13 +21,17 @@ This Source **monitors your Last.fm scrobble history** and re-scrobbles new acti
 
 :::
 
-<Aside type="warning" title="API Keys for Paid Members Only">
+<Aside type="warning" title="Free Account API Keys are Restricted">
 
-[Starting **December 1st 2026**](https://support.last.fm/t/api-keys-will-require-pro-from-1st-december/121030) Last.fm will allow **API Keys for Pro (paid) Last.fm Accounts only.**
+[Starting **December 1st 2026**](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188) Last.fm will restrict **API Keys for free (non-Pro, paid) Last.fm Accounts.**
 
 This applies to all new **and existing** keys. This means that your existing Last.fm Source with Multi-Scrobbler will stop working on this day unless you have a Pro (paid) account.
 
-Use an [**Import Job**](/transfer/overview) to copy your Last.fm history into multi-scrobbler before then, or from an export file afterwards. Otherwise, you should either:
+Multi-Scrobbler detects a free API key automatically.
+
+**With a free key, the Source fails authentication with an error that says a Pro API key is required.** This is because to get your scrobbles this Source requires the **non-free** Last.fm API [`user.getRecentTracks`](https://www.last.fm/api/show/user.getRecentTracks).
+
+Use an [**Import Job**](/transfer/overview) to copy your Last.fm history via API into multi-scrobbler **before** Dec 1st, or from an export file afterwards. Supported third-party tools:
 
 * backup your Last.fm history using one of these tools
   * https://lastfm.ghan.nl/export/ (recommended, use JSON export with CSV as backup)

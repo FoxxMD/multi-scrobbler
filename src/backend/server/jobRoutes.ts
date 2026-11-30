@@ -332,11 +332,12 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                 resolveMirror = async () => existing;
             } else if ('componentId' in payload.importFrom) {
                 const component = jobs.resolveComponent(payload.importFrom.componentId);
-                if (!isLastfmImportSource(component)) {
+                if (isLastfmImportSource(component)) {
+                    if (!component.api.isPro) {
+                        throw new JobRequestError('Last.fm component must be authenticated with a pro account before importing from it');
+                    }
+                } else {
                     throw new JobRequestError('Component is not a configured Last.fm Source or Client');
-                }
-                if (component.api.user === undefined) {
-                    throw new JobRequestError('Last.fm component must be authenticated before importing from it');
                 }
                 componentFromId = payload.importFrom.componentId;
                 resolveMirror = await importMirror(`Last.fm ${component.api.user}`);

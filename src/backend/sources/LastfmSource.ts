@@ -5,7 +5,8 @@ import type {FormatPlayObjectOptions, InternalConfig, TimeRangeListensFetcher} f
 import type {ComponentAuthType, PlayPlatformId} from '../../core/Atomic.ts';
 import type {SourceType} from "../../core/Atomic.ts";
 import type {LastfmSourceConfig} from "../common/infrastructure/config/source/lastfm.ts";
-import LastfmApiClient, { formatPlayObj, LASTFM_HOST } from "../common/vendor/LastfmApiClient.ts";
+import { AuthError } from "../common/errors/MSErrors.ts";
+import LastfmApiClient, { formatPlayObj, LastfmProRequiredError } from "../common/vendor/LastfmApiClient.ts";
 import { sortByOldestPlayDate } from "../utils.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import MemorySource from "./MemorySource.ts";
@@ -55,9 +56,6 @@ export default class LastfmSource extends MemorySource {
         this.api = new LastfmApiClient(this.name, this.config.data, {logger: this.logger, type: 'lastfm', ...internalRest});
         this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger);
         await this.api.initialize();
-        if(this.api.url.url.hostname === LASTFM_HOST) {
-            this.logger.warn('Last.fm API Keys for non-pro (paid) accounts will STOP WORKING on December 1st! Make sure you have backed up your history before then. See docs for more information.');
-        }
         return true;
     }
 
@@ -71,11 +69,11 @@ export default class LastfmSource extends MemorySource {
     }
 
     doAuthentication = async () => {
-        try {
-            return await this.api.testAuth();
-        } catch (e) {
-            throw e;
+        const res = await this.api.testAuth();
+        if(this.api.isPro === false) {
+            throw new AuthError(`${this.upstreamType} Source requires a Pro (paid) ${this.upstreamType} API Key. Your API Key is free (non-Pro) and ${this.upstreamType} does not allow free keys to read listening history.`, {unrecoverable: true, cause: new LastfmProRequiredError('Pro Required - The owner of this API key must have an active Pro subscription to call this method')});
         }
+        return res;
     }
 
 

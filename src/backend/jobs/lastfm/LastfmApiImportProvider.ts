@@ -6,7 +6,7 @@ import { lastfmTrackToRecord, type LastfmTrackLike, trackUts } from "./lastfmRec
 export const LASTFM_PAGE_LIMIT = 200;
 
 export interface LastfmImportSource {
-    api: Pick<LastfmApiClient, 'getRecentTracksWithPagination' | 'user'>
+    api: Pick<LastfmApiClient, 'getRecentTracksWithPagination' | 'user' | 'isPro'>
     isReady(): boolean
     name: string
 }

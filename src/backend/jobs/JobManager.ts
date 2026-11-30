@@ -60,7 +60,7 @@ export const jobUploadsDir = (jobs: {importsDir: string}) => path.join(jobs.impo
 export type ComponentResolver = (componentId: number) => object | undefined;
 
 /** Last.fm only. Libre.fm uses the same api client but would need its own mirror service */
-export const isLastfmImportSource = (c: object | undefined): c is LastfmImportSource => c !== undefined && 'type' in c && c.type === 'lastfm' && 'api' in c && c.api instanceof LastfmApiClient && 'isReady' in c;
+export const isLastfmImportSource = (c: object | undefined): c is LastfmImportSource => c !== undefined && 'type' in c && c.type === 'lastfm' && 'api' in c && c.api instanceof LastfmApiClient && c.api.isPro !== false && 'isReady' in c;
 
 /** A component's raw playTransform stages for a hook, always as a list. undefined if it has none */
 export const componentHookStages = (component: object | undefined, hook: 'preCompare' | 'postCompare'): unknown[] | undefined => {

@@ -150,7 +150,7 @@ export default defineConfig({
           announcements: [
           {
             id: 'lfm-key-pre',
-            content: 'Last.fm is disabling API Keys for non-paid accounts December 1st.',
+            content: 'Last.fm is restricting API Keys for non-paid accounts December 1st.',
             variant: 'caution',
             link: {
               text: 'Learn More',
@@ -160,13 +160,13 @@ export default defineConfig({
           },
           {
             id: 'lfm-key-post',
-            content: 'Last.fm has disabled API Keys for non-paid accounts, beginning December 1st.',
+            content: 'Last.fm has restricted API Keys for non-paid accounts, beginning December 1st.',
             variant: 'caution',
             link: {
               text: 'Learn More',
               href: `/configuration/clients/lastfm`,
             },
-            startDate: '2026-11-30',
+            startDate: '2026-12-01',
             endDate: '2026-12-15',
           },
           ],

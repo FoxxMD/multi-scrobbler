@@ -19,13 +19,25 @@ import {LocalStorageText} from '@site/src/components/Storage/Text';
 
 :::
 
-<Aside type="warning" title="API Keys for Paid Members Only">
+<Aside type="warning" title="Free Account API Keys are Restricted">
 
-[Starting **December 1st 2026**](https://support.last.fm/t/api-keys-will-require-pro-from-1st-december/121030) Last.fm will allow **API Keys for Pro (paid) Last.fm Accounts only.**
+[Starting **December 1st 2026**](https://support.last.fm/t/api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188) Last.fm will restrict **API Keys for free (non-Pro, paid) Last.fm Accounts.**
 
-This applies to all new **and existing** keys. This means that your existing Last.fm Client with Multi-Scrobbler will stop working on this day unless you have a Pro (paid) account.
+This applies to all new **and existing** keys. Free (non-Pro) keys can still scrobble and update Now Playing, but cannot read your scrobble history.
 
-Use an [**Import Job**](/transfer/overview) to copy your Last.fm history into multi-scrobbler before then, or from an export file afterwards. Otherwise, you should either:
+Multi-Scrobbler detects a free API key automatically when the Client authenticates. Feature availability:
+
+| Feature                                   | Free | Pro | API Method                                                                      |
+| ----------------------------------------- | ---- | --- | ------------------------------------------------------------------------------- |
+| Scrobble                                  | ✅   | ✅  | [`track.scrobble`](https://www.last.fm/api/show/track.scrobble)                 |
+| Now Playing                               | ✅   | ✅  | [`track.updateNowPlaying`](https://www.last.fm/api/show/track.updateNowPlaying) |
+| MS Database Dupe Check                    | ✅   | ✅  |                                                                                 |
+| Last.fm Data Dupe Check                   | ❌   | ✅  | [`user.getRecentTracks`](https://www.last.fm/api/show/user.getRecentTracks)     |
+| [Import Job](/transfer/overview) from API | ❌   | ✅  | [`user.getRecentTracks`](https://www.last.fm/api/show/user.getRecentTracks)     |
+
+A warning is shown in the logs and on the Client in the dashboard when this happens.
+
+Use an [**Import Job**](/transfer/overview) to copy your Last.fm history via API into multi-scrobbler **before** Dec 1st, or from an export file afterwards. Supported third-party tools:
 
 * backup your Last.fm history using one of these tools
   * https://lastfm.ghan.nl/export/ (recommended, use JSON export with CSV as backup)

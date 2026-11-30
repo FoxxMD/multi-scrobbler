@@ -13,6 +13,11 @@ import { findCauseByReference } from '../../utils/ErrorUtils.ts';
 import { LastFMResponseError } from 'lastfm-ts-api';
 import { SimpleError } from '../../common/errors/MSErrors.ts';
 import { sleep } from '../../utils.ts';
+import { AuthError } from '../../common/errors/MSErrors.ts';
+import { LastfmProRequiredError } from '../../common/vendor/LastfmApiClient.ts';
+import LastfmScrobbler from '../../scrobblers/LastfmScrobbler.ts';
+import LastfmSource from '../../sources/LastfmSource.ts';
+import EventEmitter from 'events';
 
 chai.use(asPromised);
 
@@ -161,6 +166,116 @@ describe('#LFM Error Response Handling', function () {
                 const cause = findCauseByReference(e, SimpleError);
                 expect(cause).is.not.undefined;
                 expect(cause!.message).includes('Request attempt 1 failed');
+            }
+        })();
+    });
+});
+
+const proRequiredResponse = () => HttpResponse.json({ error: 33, message: 'Pro Required - The owner of this API key must have an active Pro subscription to call this method' }, { status: 403 });
+const getInfoResponse = () => HttpResponse.json({ user: { name: 'test' } }, { status: 200 });
+
+const internalTestOpts = {
+    logger: loggerTest,
+    localUrl: new URL('http://localhost:9078'),
+    configDir: '.',
+    dataDir: '.',
+    version: 'test'
+};
+
+const testLfmClient = async () => {
+    const lfm = new LastfmApiClient('mylfm-client-test', {
+        apiKey: '',
+        secret: '',
+        session: '',
+        urlBase: 'https://lfmtest.local/2.0'
+    }, internalTestOpts);
+    await lfm.initialize({ name: 'test', sessionKey: 'test' });
+    return lfm;
+}
+
+describe('#LFM Pro API Key Detection', function () {
+
+    it('detects free API key from Pro Required error without retrying', async function () {
+        let calls = 0;
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => {
+                calls++;
+                return proRequiredResponse();
+            })
+        ], async function () {
+            const lfm = await testLfmClient();
+            expect(await lfm.testAuth()).to.be.true;
+            expect(lfm.isPro).to.be.false;
+            expect(calls).to.eq(1);
+        })();
+    });
+
+    it('detects Pro API key when getInfo succeeds', async function () {
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => getInfoResponse())
+        ], async function () {
+            const lfm = await testLfmClient();
+            expect(await lfm.testAuth()).to.be.true;
+            expect(lfm.isPro).to.be.true;
+        })();
+    });
+
+    it('treats suspended API key as unrecoverable auth error', async function () {
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => HttpResponse.json({ error: 26, message: 'Suspended API key' }, { status: 403 }))
+        ], async function () {
+            const lfm = await testLfmClient();
+            try {
+                await lfm.testAuth();
+                expect.fail('testAuth should have thrown');
+            } catch (e) {
+                expect(e).to.be.instanceOf(AuthError);
+                expect((e as AuthError).unrecoverable).to.be.true;
+            }
+            expect(lfm.isPro).to.be.undefined;
+        })();
+    });
+
+    it('disables pro features and warns once on Scrobbler with free API key', async function () {
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => proRequiredResponse())
+        ], async function () {
+            const scrobbler = new LastfmScrobbler('test', { name: 'test', data: { apiKey: '', secret: '' } } as any, internalTestOpts, new EventEmitter(), loggerTest);
+            scrobbler.api = await testLfmClient();
+            expect(await scrobbler.doAuthentication()).to.be.true;
+            expect(scrobbler.preloadScrobbles).to.be.false;
+            expect(scrobbler.upstreamRefresh.refreshEnabled).to.be.false;
+            await scrobbler.doAuthentication();
+            expect(scrobbler.warnings.filter(x => x instanceof LastfmProRequiredError)).to.have.length(1);
+        })();
+    });
+
+    it('keeps pro features on Scrobbler with Pro API key', async function () {
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => getInfoResponse())
+        ], async function () {
+            const scrobbler = new LastfmScrobbler('test', { name: 'test', data: { apiKey: '', secret: '' } } as any, internalTestOpts, new EventEmitter(), loggerTest);
+            scrobbler.api = await testLfmClient();
+            await scrobbler.doAuthentication();
+            expect(scrobbler.preloadScrobbles).to.be.true;
+            expect(scrobbler.upstreamRefresh.refreshEnabled).to.be.true;
+            expect(scrobbler.warnings).to.have.length(0);
+        })();
+    });
+
+    it('fails Source auth with unrecoverable error for free API key', async function () {
+        await withRequestInterception([
+            http.all('https://lfmtest.local/2.0', async () => proRequiredResponse())
+        ], async function () {
+            const source = new LastfmSource('test', { name: 'test', data: { apiKey: '', secret: '' } } as any, internalTestOpts, new EventEmitter());
+            source.api = await testLfmClient();
+            try {
+                await source.doAuthentication();
+                expect.fail('doAuthentication should have thrown');
+            } catch (e) {
+                expect(e).to.be.instanceOf(AuthError);
+                expect((e as AuthError).unrecoverable).to.be.true;
+                expect((e as Error).message).to.include('Pro');
             }
         })();
     });

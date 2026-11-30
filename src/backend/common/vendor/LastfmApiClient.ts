@@ -43,6 +43,23 @@ const unrecoverableAuthErrorCodes = [
     26, // api key suspended
 ]
 
+/** Returned (HTTP 403) when a free (non-Pro) API key calls a Pro-only method */
+export const LASTFM_PRO_REQUIRED_CODE = 33;
+
+/** Last.fm api error code from an error or anywhere in its cause chain */
+export const lastfmErrorCode = (e: unknown): number | undefined => {
+    const lfmErr = findCauseByFunc(e as Error, (x) => x instanceof LastFMResponseError) as LastFMResponseError | undefined;
+    if(lfmErr?.content === undefined) {
+        return undefined;
+    }
+    try {
+        const code = JSON.parse(lfmErr.content)?.error;
+        return typeof code === 'number' ? code : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 const retryErrors = [
     'operation failed',
     'service offline',
@@ -78,6 +95,9 @@ export default class LastfmApiClient extends AbstractApiClient implements Pagina
     trackApi!: LastFMTrack;
 
     reqQueue?: RateLimiterQueue;
+
+    /** undefined until testAuth runs. false => free API key, only scrobble/now playing/auth methods are usable */
+    isPro?: boolean;
 
     constructor(name: any, config: Partial<LastfmData> & LastfmApiData, options: AbstractApiOptions & InternalConfigOptional & {type?: string}) {
         const {type = 'lastfm', dataDir, localUrl} = options ?? {};
@@ -333,10 +353,12 @@ export default class LastfmApiClient extends AbstractApiClient implements Pagina
                 infoPayload.user = this.user;
             }
             this.logger.debug(`Using sk:${redactString(this.sessionKey, 6)} in getInfo payload for auth test...`);
+            // user.getInfo is Pro-only on last.fm, so it also tests if the API key is Pro
             const resp = await this.callApi<LastFMUserGetInfoResponse>(() => this.userApi.getInfo(infoPayload));
             if(this.user === undefined) {
                 this.user = resp.user.name;
             }
+            this.isPro = true;
             this.initialized = true;
             this.logger.info(`Client authorized for user ${this.user}`)
             return true;
@@ -344,22 +366,20 @@ export default class LastfmApiClient extends AbstractApiClient implements Pagina
             if(e instanceof AuthError) {
                 throw e;
             }
+            if(lastfmErrorCode(e) === LASTFM_PRO_REQUIRED_CODE) {
+                // free endpoints can't verify the session without side effects, so assume it is valid
+                this.isPro = false;
+                this.initialized = true;
+                this.logger.warn(`${this.upstreamName} API Key is not Pro (free). Only scrobbling and Now Playing are available.${this.user !== undefined ? ` Client authorized for user ${this.user}` : ''}`);
+                return true;
+            }
             this.logger.error('Testing auth failed');
             if(isNodeNetworkException(e)) {
                 this.logger.error(`Could not communicate with ${this.upstreamName} API`);
                 throw new AuthError('Testing auth failed', {cause: e, unrecoverable: false});
             }
-            let unrecoverable: boolean | undefined;
-            if(e instanceof LastFMResponseError) {
-                try {
-                    const errorContent = e.content !== undefined ? JSON.parse(e.content) : {};
-                    if(`error` in errorContent) {
-                        unrecoverable = unrecoverableAuthErrorCodes.includes(errorContent.error);
-                    }
-                } catch (e) {
-                    // swallow
-                }
-            }
+            const code = lastfmErrorCode(e);
+            let unrecoverable: boolean | undefined = code !== undefined ? unrecoverableAuthErrorCodes.includes(code) : undefined;
             if(unrecoverable === undefined) {
                 const errorWithMessage = findCauseByFunc(e, (ee) => `response` in ee) as Error & {response: IncomingMessage} | undefined;
                 if(errorWithMessage !== undefined) {
@@ -634,6 +654,10 @@ export interface TracksFetchOptions {
 }
 
 export class LastFMIgnoredScrobble extends UpstreamError {
+
+}
+
+export class LastfmProRequiredError extends SimpleError {
 
 }
 

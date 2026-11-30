@@ -7,10 +7,11 @@ import { buildTrackString } from "../../core/MusicMetadata.ts";
 import { isNodeNetworkException } from "../common/errors/NodeErrors.ts";
 import type {AbstractApiOptions, FormatPlayObjectOptions, InternalConfigOptional, TimeRangeListensFetcher} from "../common/infrastructure/Atomic.ts";
 import type {LastfmClientConfig} from "../common/infrastructure/config/client/lastfm.ts";
-import LastfmApiClient, { LastFMIgnoredScrobble, playToClientPayload, formatPlayObj, LASTFM_HOST } from "../common/vendor/LastfmApiClient.ts";
+import LastfmApiClient, { LastFMIgnoredScrobble, LastfmProRequiredError, playToClientPayload, formatPlayObj, LASTFM_HOST } from "../common/vendor/LastfmApiClient.ts";
 import AbstractScrobbleClient, { nowPlayingUpdateByPlayDuration } from "./AbstractScrobbleClient.ts";
 import { findCauseByReference } from "../utils/ErrorUtils.ts";
 import { createGetScrobblesForTimeRangeFunc } from "../utils/ListenFetchUtils.ts";
+import type { ComponentClientApiJson } from "../../core/Api.ts";
 
 export default class LastfmScrobbler extends AbstractScrobbleClient {
 
@@ -44,8 +45,6 @@ export default class LastfmScrobbler extends AbstractScrobbleClient {
         if(this.api.url.url.hostname !== LASTFM_HOST) {
             this.logger.debug(`Detected non-official LFM server, scrobble interval floor is disabled`);
             this.scrobbleDelayFloor = 0;
-        } else {
-            this.logger.warn('Last.fm API Keys for non-pro (paid) accounts will STOP WORKING on December 1st! Make sure you have backed up your history before then. See docs for more information.');
         }
         return true;
     }
@@ -61,13 +60,30 @@ export default class LastfmScrobbler extends AbstractScrobbleClient {
 
     doAuthentication = async () => {
         try {
-            return await this.api.testAuth();
+            const res = await this.api.testAuth();
+            if(this.api.isPro === false) {
+                this.disableProFeatures();
+            }
+            return res;
         } catch (e) {
             if(isNodeNetworkException(e)) {
                 this.logger.error(`Could not communicate with ${this.upstreamType} API`);
             }
             throw e;
         }
+    }
+
+    /** Free API keys can only scrobble/now playing, so turn off everything that reads scrobbles from Last.fm */
+    protected disableProFeatures() {
+        this.preloadScrobbles = false;
+        this.upstreamRefresh.refreshEnabled = false;
+        if(this.warnings.some(x => x instanceof LastfmProRequiredError)) {
+            return;
+        }
+        const warning = new LastfmProRequiredError(`${this.upstreamType} API Key is not Pro (free). Secondary duplicate checks using live, upstream data are disabled. Only MS database duplicate checks, scrobbling, and Now Playing will work.`);
+        this.logger.warn(warning.message);
+        this.warnings.push(warning);
+        this.emitComponentUpdate<Partial<ComponentClientApiJson>>({warnings: this.warnings});
     }
 
     cleanSourceSearchTitle = (playObj: PlayObject) => {
