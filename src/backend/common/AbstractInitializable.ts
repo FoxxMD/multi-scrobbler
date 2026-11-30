@@ -62,6 +62,8 @@ export default abstract class AbstractInitializable {
             this.logger.debug('Attempting to initialize...');
             try {
                 this.initializing = true;
+                // reset at start so warnings raised during init (auth, postInitialize) stay visible
+                this.warnings = [];
                 if(this.componentLogger === undefined) {
                     await this.buildComponentLogger();
                 }
@@ -90,7 +92,6 @@ export default abstract class AbstractInitializable {
                     throw new PostInitError('Error occurred during post-initialization hook', {cause: e});
                 }
                 this.errors = [];
-                this.warnings = [];
                 return true;
             } catch(e) {
                 if(notify) {
