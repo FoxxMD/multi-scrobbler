@@ -553,7 +553,7 @@ export const playToRockskyClientRecord = (play: PlayObject): RealCreateScrobbleI
         album: creditToName(play.data.album),
         mbId: creditMbid(play.data.track, 'recording'),
         isrc: isrc !== undefined ? isrcNoHyphens(isrc) : undefined,
-        duration: play.data.duration !== undefined ? play.data.duration * 1000 : 0,
+        duration: play.data.duration !== undefined ? Math.round(play.data.duration * 1000) : 0,
         spotifyLink: playSpotifyLink(play),
         albumArt: publicAlbumArt(play),
         timestamp: getScrobbleTsSOCDate(play).unix()
@@ -579,7 +579,7 @@ export const playToRockskyAgentRecord = (play: PlayObject): ScrobbleInput => {
         artists: (play.data.artists ?? []).length === 0 ? undefined : play.data.artists?.map(x => removeUndefinedKeys({name: x.name, mbid: creditMbid(x, 'artist')}, false)),
         mbid: creditMbid(play.data.track, 'recording'),
         isrc: isrc !== undefined ? isrcNoHyphens(isrc) : undefined,
-        duration: play.data.duration !== undefined ? play.data.duration * 1000 : 0,
+        duration: play.data.duration !== undefined ? Math.round(play.data.duration * 1000) : 0,
         spotifyLink: playSpotifyLink(play),
         albumArtUrl: publicAlbumArt(play),
         createdAt: getScrobbleTsSOCDate(play).toISOString()
