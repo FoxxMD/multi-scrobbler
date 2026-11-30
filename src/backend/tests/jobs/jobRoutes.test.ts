@@ -35,9 +35,10 @@ import type { PlayTransformHookConfig } from '../../common/transforms/stageSchem
 const fixture = (name: string) => path.resolve(projectRootDir, 'src/backend/tests/jobs/fixtures', name);
 const internalConfig = { localUrl: new URL('http://localhost:9078'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test' };
 
-const fakeLastfmComponent = (user: string | undefined) => {
+const fakeLastfmComponent = (user: string | undefined, isPro?: boolean) => {
     const api = new LastfmApiClient('test', {apiKey: 'key', secret: 'secret'}, {...internalConfig});
     api.user = user;
+    api.isPro = isPro ?? false;
     return {type: 'lastfm', name: 'My Last.fm', api, isReady: () => true};
 }
 
@@ -170,7 +171,7 @@ describe('Job API', function () {
             fixtureCreateComponent({uid: 'sp', type: 'spotify'}),
         ]).returning();
         resolved[unauthed.id] = fakeLastfmComponent(undefined);
-        resolved[authed.id] = fakeLastfmComponent('lfmuser');
+        resolved[authed.id] = fakeLastfmComponent('lfmuser', true);
         resolved[spotify.id] = {type: 'spotify'};
 
         expect((await request(app).post('/api/jobs').send({name: 'x', importFrom: {componentId: unauthed.id}})).status).eq(400);
