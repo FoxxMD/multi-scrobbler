@@ -1,11 +1,13 @@
 import { loggerTest } from "@foxxmd/logging";
 import { assert, expect } from 'chai';
+import { rejects } from 'node:assert/strict';
 import dayjs from "dayjs";
 import { describe, it } from 'mocha';
 import { http, HttpResponse } from "msw";
 import { NO_DEVICE } from "../../../core/Atomic.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import { UpstreamError } from "../../common/errors/UpstreamError.ts";
+import { AuthError } from "../../common/errors/MSErrors.ts";
 
 import { ListenbrainzApiClient, listenResponseToPlay, listenPayloadToPlay } from "../../common/vendor/ListenbrainzApiClient.ts";
 import { playToListenPayload } from '../../common/vendor/listenbrainz/lzUtils.ts';
@@ -246,6 +248,49 @@ describe('Listenbrainz Response Behavior', function() {
         }
     )();
     })
+});
+
+describe('Sonosphere via ListenBrainz', function() {
+    const client = new ListenbrainzApiClient('sonosphere', {
+        url: 'https://sonosphere.fm',
+        token: 'test-token',
+        username: 'test-user',
+    }, {logger: loggerTest});
+
+    const submittedListenTypes: unknown[] = [];
+    it('accepts a valid token and submits scrobbles and now playing updates', withRequestInterception(
+        [
+            http.get('https://sonosphere.fm/1/validate-token', ({request}) => {
+                expect(request.headers.get('authorization')).eq('Token test-token');
+                return HttpResponse.json({code: 200, valid: true, user_name: 'test-user'});
+            }),
+            http.post('https://sonosphere.fm/1/submit-listens', async ({request}) => {
+                expect(request.headers.get('authorization')).eq('Token test-token');
+                const body = await request.json() as {listen_type: unknown};
+                submittedListenTypes.push(body.listen_type);
+                return HttpResponse.json({status: 'ok'});
+            }),
+        ],
+        async function() {
+            expect(await client.testAuth()).eq(true);
+            const play = generatePlay();
+            submittedListenTypes.length = 0;
+            await client.submitListen(play);
+            await client.submitListen(play, {listenType: 'playing_now'});
+            expect(submittedListenTypes).deep.eq(['single', 'playing_now']);
+        },
+    ));
+
+    it('rejects an invalid token reported with HTTP 200', withRequestInterception(
+        [
+            http.get('https://sonosphere.fm/1/validate-token', () => {
+                return HttpResponse.json({code: 200, valid: false});
+            }),
+        ],
+        async function() {
+            await rejects(client.testAuth(), (error) => error instanceof AuthError && error.unrecoverable === true);
+        },
+    ));
 });
 
 describe('Listenbrainz Endpoint Behavior', function() {

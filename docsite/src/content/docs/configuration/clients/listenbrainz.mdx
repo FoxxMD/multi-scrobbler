@@ -23,6 +23,20 @@ You will need to run your own Listenbrainz server or have an account [on the off
 
 On your [profile page](https://listenbrainz.org/profile/) find your **User Token** to use in the configuration.
 
+## Sonosphere
+
+[Sonosphere](https://sonosphere.fm) supports scrobbles and now playing updates through its ListenBrainz-compatible API. Create a **ListenBrainz token** in your [Sonosphere application settings](https://sonosphere.fm/settings/applications) and use your Sonosphere username.
+
+To configure a Sonosphere client using environment variables:
+
+```dotenv
+LZ_URL=https://sonosphere.fm
+LZ_USER=your-sonosphere-username
+LZ_TOKEN=your-sonosphere-listenbrainz-token
+```
+
+For JSON configuration, use `listenbrainz.json` with `configureAs` set to `client`, and set `data.url`, `data.username`, and `data.token` to the corresponding values above. Use the base URL; multi-scrobbler adds `/1/` to API requests.
+
 ## Configuration
 
 <DetailsAdmo type="tip" summary="Scrobbling Device Data">

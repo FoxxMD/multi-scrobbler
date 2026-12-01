@@ -176,9 +176,9 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
     }
 
     testAuth = async () => {
+        let response: Response;
         try {
-            const resp = await this.callApi(() => request.get(`${joinedUrl(this.url.url,'1/validate-token')}`));
-            return true;
+            response = await this.callApi(() => request.get(`${joinedUrl(this.url.url,'1/validate-token')}`));
         } catch (err) {
             const cause = findCauseByFunc<request.ResponseError>(err, (e) => isSuperAgentResponseError(e));
             if(cause?.status !== undefined && [401,403,400].includes(cause.status)) {
@@ -186,6 +186,10 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
             }
             throw new AuthError('Failed to validate token due to non-auth error', {cause: err, unrecoverable: false});
         }
+        if (response.body?.valid === false) {
+            throw new AuthError('Failed to validate token', {unrecoverable: true});
+        }
+        return true;
     }
 
     async checkKoito(): Promise<boolean> {
@@ -582,5 +586,4 @@ export const listenToNaivePlayWithDecisions = (listen: ListenResponse, opts?: Li
 
         return {play: baseFormatPlayObj(listen, play), decisions};
     }
-
 

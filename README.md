@@ -52,6 +52,7 @@ A dockerized app that monitors your music listening activity from *everywhere* a
     * [ListenBrainz](https://docs.multi-scrobbler.app/configuration/clients/listenbrainz)
     * [Maloja](https://docs.multi-scrobbler.app/configuration/clients/maloja)
     * [Rocksky](https://docs.multi-scrobbler.app/configuration/clients/rocksky)
+    * [Sonosphere](https://docs.multi-scrobbler.app/configuration/clients/listenbrainz#sonosphere) (via its ListenBrainz-compatible API)
     * [teal.fm](https://docs.multi-scrobbler.app/configuration/clients/tealfm)
 * Monitor status of Sources and Clients using [webhooks (Gotify, Ntfy, Apprise)](https://docs.multi-scrobbler.app/configuration#webhook-configurations), [healthcheck endpoints](https://docs.multi-scrobbler.app/configuration#health-endpoint), or [prometheus metrics](https://docs.multi-scrobbler.app/configuration/#prometheus).
 * Supports [Now Playing](https://docs.multi-scrobbler.app/configuration/clients#now-playing) for scrobble Clients
