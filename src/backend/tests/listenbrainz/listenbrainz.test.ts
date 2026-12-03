@@ -245,6 +245,17 @@ describe('Listenbrainz Response Behavior', function() {
             expect(res.response).eq('OK');
         }
     )();
+    });
+
+    it('Should throw auth error when validate-token is a 2xx response but reports invalid token', async function () {
+        await withRequestInterception(
+        [
+            http.get('https://api.listenbrainz.org/1/validate-token', () => HttpResponse.json({code: 0, valid: false}, {status: 200}))
+        ],
+        async function() {
+            await expect(client.testAuth()).to.be.rejected;
+        }
+    )();
     })
 });
 

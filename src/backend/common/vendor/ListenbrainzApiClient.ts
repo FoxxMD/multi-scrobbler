@@ -178,6 +178,11 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
     testAuth = async () => {
         try {
             const resp = await this.callApi(() => request.get(`${joinedUrl(this.url.url,'1/validate-token')}`));
+            // only throw if response explicitly reported token was false
+            // in order to be more lax with non-spec LZ servers that may only return 200 (but no body) on valid stoken
+            if (resp.body?.valid === false) {
+                throw new AuthError('Failed to validate token', {unrecoverable: true});
+            }
             return true;
         } catch (err) {
             const cause = findCauseByFunc<request.ResponseError>(err, (e) => isSuperAgentResponseError(e));
