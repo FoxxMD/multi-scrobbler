@@ -208,6 +208,10 @@ ENV DATA_DIR=$data_dir
 # pass extra node flags with NODE_OPTIONS
 CMD ["/app/src/backend/index.ts"]
 
+# exec form, distroless has no shell. Checks /api/version (under BASE_URL) on localhost:PORT
+# must be disabled when DISABLE_WEB=true since nothing is listening
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 CMD ["/nodejs/bin/node", "/app/healthcheck.js"]
+
 #
 #
 #

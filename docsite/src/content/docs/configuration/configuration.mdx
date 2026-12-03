@@ -960,18 +960,27 @@ or set the [ENV](./?configType=env#configuration-types) `DEBUG_MODE=true`
 
 If you do not need the dashboard and/or ingress sources, or have security concerns about ingress and cannot control your hosting environment, the web server and API can be disabled.
 
-<Aside type="warning">
 
-
-Any **[ingress-based sources](/configuration/sources?sourceComm=ingress#by-communication-method) will be unusable** (Webscrobbler, etc...) if this is disabled.
-
-
-</Aside>
 
 Disable using either:
 
 * ENV `DISABLE_WEB=true`
 * In [All-in-One File](./?configType=aio#configuration-types) use the top-level property `"disableWeb": true`
+
+<DetailsAdmo type="warning" summary="Disables Ingress-Base Sources">
+
+Any **[ingress-based sources](/configuration/sources?sourceComm=ingress#by-communication-method) will be unusable** (Webscrobbler, etc...) if this is disabled.
+
+</DetailsAdmo>
+
+<DetailsAdmo type="warning" summary="Docker Healthcheck">
+
+The Docker image has a built-in `HEALTHCHECK` that checks the API route `/api/version`. If the web server is disabled, the container is always reported as **unhealthy**. Disable the healthcheck as well:
+
+* docker compose: add `healthcheck: { disable: true }` to the service
+* docker run: add `--no-healthcheck`
+
+</DetailsAdmo>
 
 ## Monitoring
 

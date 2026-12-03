@@ -108,7 +108,7 @@ export const aioConfigSchema = z.object({
      * This will also make any ingress sources (Plex, Jellyfin, Tautulli, etc...) unusable
      * */
     disableWeb: z.boolean().optional().meta({
-        description: "Disable web server from running/listening on port."
+        description: "Disable web server from running/listening on port. When using Docker, the container healthcheck must also be disabled."
     }),
 
     /**
