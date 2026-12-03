@@ -125,12 +125,15 @@ export default class DeezerInternalSource extends MemorySource {
             }
         }
         
+        // gw-light returns numeric fields as strings
+        const duration = Number.parseInt(`${obj.DURATION}`);
+
         const play: PlayObjectMinimal = {
             data: {
                 artists: namesToCredits([obj.ART_NAME]),
                 album: nameToCredit(obj.ALB_TITLE),
                 track: nameToCredit(trackParts.join(' '), isrcMeta(getNonEmptyString(obj.ISRC))),
-                duration: obj.DURATION,
+                duration: Number.isNaN(duration) ? undefined : duration,
                 playDate: dayjs(obj.TS * 1000),
             },
             meta: {
