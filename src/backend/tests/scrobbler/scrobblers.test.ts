@@ -801,6 +801,31 @@ describe('Client start', function () {
                 }
             }
         ));
+
+    it('Does not retry initialization immediately after a failed start',
+        withRequestInterception(
+            [
+                http.get('http://example.com', () => {
+                        throw new MockNetworkError('EAI_AGAIN');
+                    }
+                )
+            ],
+            async function() {
+                await using authScrobbler = new TestAuthScrobbler();
+                let inits = 0;
+                const orig = authScrobbler.initialize.bind(authScrobbler);
+                authScrobbler.initialize = (...args: Parameters<typeof orig>) => {
+                    inits++;
+                    return orig(...args);
+                };
+
+                expect(await authScrobbler.start({forceInit: true})).to.be.false;
+                await sleep(50);
+                await settledHeartbeat(authScrobbler);
+
+                expect(inits).eq(1);
+            }
+        ));
 });
 
 const normalizedScrobbler = async () => {

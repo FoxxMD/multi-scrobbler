@@ -177,12 +177,12 @@ export default abstract class AbstractSource extends AbstractComponent implement
         }
     }
 
-    public initTasks(opts: {deadDelay?: number} = {}) {
+    public initTasks(opts: {deadDelay?: number, runImmediately?: boolean} = {}) {
         if(this.scheduler.existsById('heartbeat') === false) {
             this.logger.info('Adding Heartbeat Task and running immediately');
             this.scheduler.addSimpleIntervalJob(new SimpleIntervalJob({
                 minutes: 20,
-                runImmediately: true
+                runImmediately: opts.runImmediately ?? true
             }, new AsyncTask(
                 'Heartbeat',
                 (): Promise<any> => {
@@ -196,6 +196,8 @@ export default abstract class AbstractSource extends AbstractComponent implement
                     this.errors.push(err);
                 }
             ), {id: 'heartbeat'}));
+        } else if(opts.runImmediately === false) {
+            this.logger.verbose('Heartbeat task is already added to scheduler');
         } else {
             this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
             const j = this.scheduler.getById('heartbeat') as SimpleIntervalJob;
@@ -280,10 +282,13 @@ export default abstract class AbstractSource extends AbstractComponent implement
     }
 
     public async start(opts: {forceInit?: boolean} = {}) {
+        // when start fails we still schedule tasks so the component can recover, but do not retry (and re-notify) right away
+        let runImmediately = true;
         try {
             if (opts.forceInit) {
                 if (!this.canAuthUnattended()) {
                     this.logger.warn({ labels: 'Heartbeat' }, 'Source is not ready but will not try to initialize because auth state is not good and cannot be corrected unattended.')
+                    runImmediately = false;
                     return false;
                 }
                 try {
@@ -292,6 +297,7 @@ export default abstract class AbstractSource extends AbstractComponent implement
                 } catch (e) {
                     this.logger.error(new Error('Could not initialize automatically', { cause: e }));
                     this.setStatus('Could not initialize automatically');
+                    runImmediately = false;
                     return false;
                 }
 
@@ -304,7 +310,11 @@ export default abstract class AbstractSource extends AbstractComponent implement
         } catch (e) {
             throw new StageChangeError('Failed to start', { cause: e });
         } finally {
-            this.initTasks();
+            try {
+                this.initTasks({runImmediately});
+            } catch (e) {
+                this.logger.error(new Error('Failed to initialize tasks', {cause: e}));
+            }
             this.emitComponentUpdate({state: this.getRunningState()});
         }
     }
