@@ -18,6 +18,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import type { ErrorObject } from "serialize-error";
 import type { Merge, RequiredKeys } from "ts-essentials";
 import * as z from "zod";
+import { maybeNumberFromString } from "./ZodUtils.ts";
 import {
     creditSchema,
     parsedFromSchema,
@@ -81,7 +82,7 @@ export const playDataSchema = z.object({
     /**
      * The length of the track, in seconds
      * */
-    duration: z.number().nonnegative().optional().meta({description: 'The length of the track, in seconds'}),
+    duration: maybeNumberFromString.pipe(z.number().nonnegative().optional()).optional().meta({description: 'The length of the track, in seconds'}),
     // free-form, can be large
     meta: z.custom<TrackMeta>().optional(),
     /**
