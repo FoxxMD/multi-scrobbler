@@ -158,7 +158,7 @@ export interface DeezerInternalTrackData {
     /** Song Title */
     SNG_TITLE: string
     /** Time listened to track in seconds */
-    DURATION: Second
+    DURATION: Second | string
     /** The variant of the Song Title
      * 
      * @example (Remastered)
