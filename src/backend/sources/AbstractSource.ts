@@ -82,6 +82,8 @@ export default abstract class AbstractSource extends AbstractComponent implement
 
     canPoll: boolean = false;
     polling: boolean = false;
+    /** true while poll() is doing pre-loop setup (init/auth checks) so overlapping poll() calls cannot both start a loop */
+    protected pollStarting: boolean = false;
     canBacklog: boolean = false;
     protected deadQueueAbortController: AbortController | undefined;
     protected deadQueuePromise: Promise<void> | undefined;
@@ -199,9 +201,14 @@ export default abstract class AbstractSource extends AbstractComponent implement
         } else if(opts.runImmediately === false) {
             this.logger.verbose('Heartbeat task is already added to scheduler');
         } else {
-            this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
             const j = this.scheduler.getById('heartbeat') as SimpleIntervalJob;
-            j.start();
+            // j.start() bypasses the overrun guard, so do not start a second concurrent heartbeat
+            if(j['task']?.isExecuting) {
+                this.logger.verbose('Heartbeat task is already added to scheduler and is currently running');
+            } else {
+                this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
+                j.start();
+            }
         }
 
         if(this.scheduler.existsById('dead') === false && this.initDeadTimeout === undefined) {
@@ -578,10 +585,11 @@ export default abstract class AbstractSource extends AbstractComponent implement
     poll = async (options: {force?: boolean, notify?: boolean} = {}) => {
         const {force = false, notify = false} = options;
 
-        if(this.polling) {
+        if(this.polling || this.pollStarting) {
             this.logger.error('Already polling!');
             return;
         }
+        this.pollStarting = true;
 
         if(!this.isReady() || force) {
             try {
@@ -595,14 +603,22 @@ export default abstract class AbstractSource extends AbstractComponent implement
                 if(notify) {
                     await this.notify( {title: `Polling Error`, message: `Cannot start polling because Source is not ready: ${truncateStringToLength(500)(messageWithCausesTruncatedDefault(e as Error))}`, priority: 'error'});
                 }
+                this.pollStarting = false;
                 return;
             }
         }
-        if(!(await this.onPollPreAuthCheck())) {
-            return;
-        }
-        if(!(await this.onPollPostAuthCheck())) {
-            return;
+        try {
+            if(!(await this.onPollPreAuthCheck())) {
+                this.pollStarting = false;
+                return;
+            }
+            if(!(await this.onPollPostAuthCheck())) {
+                this.pollStarting = false;
+                return;
+            }
+        } catch (e) {
+            this.pollStarting = false;
+            throw e;
         }
 
         this.setStatus('Starting polling...');
@@ -612,6 +628,7 @@ export default abstract class AbstractSource extends AbstractComponent implement
         this.pollingPromise = spawn(abortController.signal, async (signal, { defer, fork }) => {
             defer(async () => {
                 this.polling = false;
+                this.pollStarting = false;
                 this.isSleeping = false;
                 this.emitEvent('statusChange', {status: 'Idle'});
                 this.emitComponentUpdate<Partial<ComponentSourceApiJson>>({state: COMPONENT_STATE.IDLE});
@@ -745,6 +762,7 @@ export default abstract class AbstractSource extends AbstractComponent implement
 
         try {
             this.polling = true;
+            this.pollStarting = false;
             while (true) {
                 signal.throwIfAborted();
                 const pollFrom = dayjs();

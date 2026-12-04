@@ -283,9 +283,14 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
         } else if(opts.runImmediately === false) {
             this.logger.verbose('Heartbeat task is already added to scheduler');
         } else {
-            this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
             const j = this.scheduler.getById('heartbeat') as SimpleIntervalJob;
-            j.start();
+            // j.start() bypasses the overrun guard, so do not start a second concurrent heartbeat
+            if(j['task']?.isExecuting) {
+                this.logger.verbose('Heartbeat task is already added to scheduler and is currently running');
+            } else {
+                this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
+                j.start();
+            }
         }
 
         this.initializeNowPlayingSchedule();
