@@ -91,7 +91,7 @@ export const setupAuthRoutes = (app: Express, router: ReturnType<typeof createTy
                 entity.rotateOAuthState();
                 entity.clearErrors({predicate: x => findAuthIssue(x) !== undefined});
                 if(entity instanceof AbstractSource) {
-                    entity.poll().catch((e) => logger.error(e));
+                    entity.start().catch((e) => logger.error(e));
                 } else {
                     entity.initialize()
                     .catch((e) => logger.error(e))
@@ -120,7 +120,7 @@ export const setupAuthRoutes = (app: Express, router: ReturnType<typeof createTy
             if(result === true) {
                 entity.rotateOAuthState();
                 entity.authFailure = false;
-                entity.poll().catch((e) => logger.error(e));
+                entity.start().catch((e) => logger.error(e));
             } else {
                 responseContent = result;
             }
@@ -139,7 +139,7 @@ export const setupAuthRoutes = (app: Express, router: ReturnType<typeof createTy
                     // after the token exchange, which needs the redirect uri (with the current state) used to authorize
                     source.rotateOAuthState();
                     source.clearErrors({predicate: x => findAuthIssue(x) !== undefined});
-                    source.poll().catch((e) => logger.error(e));
+                    source.start().catch((e) => logger.error(e));
                 } else {
                     if (tokenResult instanceof Error) {
                         source.replaceErrors(tokenResult, {predicate: (x) => x.message === tokenResult.message});
@@ -171,7 +171,7 @@ export const setupAuthRoutes = (app: Express, router: ReturnType<typeof createTy
                 if (tokenResult === true) {
                     source.rotateOAuthState();
                     source.clearErrors({predicate: x => findAuthIssue(x) !== undefined});
-                    source.poll().catch((e) => logger.error(e));
+                    source.start().catch((e) => logger.error(e));
                 } else {
                     if (tokenResult instanceof Error) {
                         source.replaceErrors(tokenResult, {predicate: (x) => x.message === tokenResult.message});

@@ -61,7 +61,7 @@ export default class MemorySource extends AbstractSource {
         super(type, name, config, internal, emitter);
     }
 
-    public override initTasks(opts: {deadDelay?: number} = {}) {
+    public override initTasks(opts: {deadDelay?: number, runImmediately?: boolean} = {}) {
         super.initTasks(opts);
         // player cleanup on *schedule* is needed when the Source is non-polling (ingress)
         // because if the source stops sending updates then processRecentPlays() was never called so we never remove old players

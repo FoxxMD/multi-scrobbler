@@ -6,7 +6,7 @@ import pEvent from "p-event";
 import clone from 'clone';
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import { generatePlay, generatePlayerStateData, generatePlays, normalizePlays } from "../../../core/tests/utils/PlayTestUtils.ts";
-import { TestMemoryPositionalSource, TestMemorySource, TestSource } from "./TestSource.ts";
+import { TestAuthSource, TestMemoryPositionalSource, TestMemorySource, TestSource } from "./TestSource.ts";
 import spotifyPayload from '../plays/spotifyCurrentPlaybackState.json' with { type: "json" };
 import SpotifySource from "../../sources/SpotifySource.ts";
 import MockDate from 'mockdate';
@@ -26,6 +26,7 @@ import { INGRESS_QUEUE, QUEUE_STATUS_FAILED } from "../../../core/Atomic.ts";
 import { generateArray } from "../../../core/DataUtils.ts";
 import type { RepositoryCreatePlayOpts } from "../../common/database/drizzle/repositories/PlayRepository.ts";
 import { fixtureCreatePlay } from "../utils/databaseFixtures.ts";
+import type { SimpleIntervalJob } from "toad-scheduler";
 
 chai.use(asPromised);
 
@@ -119,6 +120,54 @@ describe('Source stop', function () {
 
         expect(source['deadQueuePromise']).to.be.undefined;
         await dead;
+    });
+});
+
+describe('Source start', function () {
+
+    const generateAuthSource = () => new TestAuthSource('spotify', 'test-start', {id: `test-${Date.now()}`}, {localUrl: new URL('https://example.com'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test'},  new WildcardEmitter<MSBackendEventMap>());
+
+    const settledHeartbeat = async (source: TestAuthSource) => {
+        const heartbeat = source.scheduler.getById('heartbeat') as SimpleIntervalJob;
+        while(heartbeat['task'].isExecuting) {
+            await sleep(1);
+        }
+        return heartbeat;
+    }
+
+    it('Adds tasks to the scheduler when forced initialization fails', async function () {
+        await using source = generateAuthSource();
+
+        expect(await source.start({forceInit: true})).to.be.false;
+
+        expect(source.isReady()).to.be.false;
+        expect(source.scheduler.existsById('heartbeat')).to.be.true;
+    });
+
+    it('Adds tasks to the scheduler when auth cannot be corrected unattended', async function () {
+        await using source = generateAuthSource();
+        source.unrecoverable = true;
+        await expect(source.initialize()).to.be.rejected;
+        expect(source.canAuthUnattended()).to.be.false;
+
+        expect(await source.start({forceInit: true})).to.be.false;
+
+        expect(source.scheduler.existsById('heartbeat')).to.be.true;
+    });
+
+    it('Starts discovery and polling on heartbeat after a restart that failed initialization', async function () {
+        await using source = generateAuthSource();
+        await source.restart({forceInit: true});
+        const heartbeat = await settledHeartbeat(source);
+        expect(source.isReady()).to.be.false;
+
+        source.token = 'token';
+        await heartbeat.executeAsync();
+
+        expect(source['ingressQueuePromise']).to.not.be.undefined;
+        while(!source.polling) {
+            await sleep(1);
+        }
     });
 });
 

@@ -261,12 +261,12 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
         }
     }
 
-    public initTasks(opts: {deadDelay?: number} = {}) {
+    public initTasks(opts: {deadDelay?: number, runImmediately?: boolean} = {}) {
         if(this.scheduler.existsById('heartbeat') === false) {
             this.logger.info('Adding Heartbeat Task and running immediately');
             this.scheduler.addSimpleIntervalJob(new SimpleIntervalJob({
                 minutes: 20,
-                runImmediately: true
+                runImmediately: opts.runImmediately ?? true
             }, new AsyncTask(
                 'Heartbeat',
                 (): Promise<any> => {
@@ -280,10 +280,17 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
                     this.logger.error(err);
                 }
             ), {id: 'heartbeat'}));
+        } else if(opts.runImmediately === false) {
+            this.logger.verbose('Heartbeat task is already added to scheduler');
         } else {
-            this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
             const j = this.scheduler.getById('heartbeat') as SimpleIntervalJob;
-            j.start();
+            // j.start() bypasses the overrun guard, so do not start a second concurrent heartbeat
+            if(j['task']?.isExecuting) {
+                this.logger.verbose('Heartbeat task is already added to scheduler and is currently running');
+            } else {
+                this.logger.verbose('Heartbeat task is already added to scheduler, running immediately instead');
+                j.start();
+            }
         }
 
         this.initializeNowPlayingSchedule();
@@ -351,29 +358,38 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
     }
 
     public async start(opts: {forceInit?: boolean} = {}) {
+        // when start fails we still schedule tasks so the component can recover, but do not retry (and re-notify) right away
+        let runImmediately = true;
         try {
             if (opts.forceInit) {
                 if (!this.canAuthUnattended()) {
                     this.logger.warn({ labels: 'Heartbeat' }, 'Client is not ready but will not try to initialize because auth state is not good and cannot be corrected unattended.')
+                    runImmediately = false;
                     return false;
                 }
                 try {
                     await this.initialize({ force: true, notify: true, notifyTitle: 'Could not initialize automatically' });
                 } catch (e) {
                     this.logger.error(new Error('Could not initialize automatically', { cause: e }));
+                    runImmediately = false;
                     return false;
                 }
 
                 if (!this.canAuthUnattended()) {
                     this.logger.warn({ label: 'Heartbeat' }, 'Should be monitoring scrobbles but will not attempt to start because auth state is not good and cannot be correct unattended.');
+                    runImmediately = false;
                     return false;
                 }
             }
-            this.initTasks();
             return true;
         } catch (e) {
             throw new StageChangeError('Failed to start', { cause: e });
         } finally {
+            try {
+                this.initTasks({runImmediately});
+            } catch (e) {
+                this.logger.error(new Error('Failed to initialize tasks', {cause: e}));
+            }
             this.emitComponentUpdate<Partial<ComponentClientApiJson>>({ state: this.getRunningState() });
         }
     }
