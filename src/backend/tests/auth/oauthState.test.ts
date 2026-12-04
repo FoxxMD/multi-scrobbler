@@ -7,6 +7,10 @@ import { loggerTest } from '@foxxmd/logging';
 import LastfmApiClient from '../../common/vendor/LastfmApiClient.ts';
 import SpotifySource from '../../sources/SpotifySource.ts';
 import { EventEmitter } from 'events';
+import { TestAuthSource } from '../source/TestSource.ts';
+import { WildcardEmitter } from '../../common/WildcardEmitter.ts';
+import type { MSBackendEventMap } from '../../common/infrastructure/MSBackendEventMap.ts';
+import { sleep } from '../../utils.ts';
 
 /** Minimal stand-in for a component with an interactive auth flow. Only what the callback route uses. */
 const fakeComponent = (type: string) => {
@@ -23,7 +27,7 @@ const fakeComponent = (type: string) => {
         logger: {error: () => undefined, warn: () => undefined, info: () => undefined},
         clearErrors: () => undefined,
         replaceErrors: () => undefined,
-        poll: async () => undefined,
+        start: async () => true,
         initialize: async () => undefined,
         initScrobbleMonitoring: async () => undefined,
         authFailure: true,
@@ -123,6 +127,24 @@ describe('Auth callback state', function () {
             const before = a.oauthState;
             a.rotateOAuthState();
             expect(a.oauthState).not.eq(before);
+        });
+    });
+
+    describe('After authorization', function () {
+
+        it('starts discovery and polling for a Source', async function () {
+            await using source = new TestAuthSource('spotify', 'test-auth', {id: `test-${Date.now()}`}, {localUrl: new URL('http://test'), configDir: 'test', dataDir: 'test', logger: loggerTest, version: 'test'}, new WildcardEmitter<MSBackendEventMap>());
+            const app = await buildAuthApp({}, async (sources: ScrobbleSources) => {
+                sources.sources.push(source);
+            });
+
+            const res = await request(app).get('/api/callback').query({code: 'theCode', state: source.oauthState});
+            expect(res.status).eq(302);
+
+            while(!source.polling) {
+                await sleep(1);
+            }
+            expect(source['ingressQueuePromise']).to.not.be.undefined;
         });
     });
 });
