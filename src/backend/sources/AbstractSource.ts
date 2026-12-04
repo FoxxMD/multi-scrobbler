@@ -299,12 +299,12 @@ export default abstract class AbstractSource extends AbstractComponent implement
                     this.discoverDevices();
                 }
             }
-            this.initTasks();
 
             return true;
         } catch (e) {
             throw new StageChangeError('Failed to start', { cause: e });
         } finally {
+            this.initTasks();
             this.emitComponentUpdate({state: this.getRunningState()});
         }
     }

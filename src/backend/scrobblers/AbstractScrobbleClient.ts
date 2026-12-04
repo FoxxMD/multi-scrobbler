@@ -369,11 +369,11 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
                     return false;
                 }
             }
-            this.initTasks();
             return true;
         } catch (e) {
             throw new StageChangeError('Failed to start', { cause: e });
         } finally {
+            this.initTasks();
             this.emitComponentUpdate<Partial<ComponentClientApiJson>>({ state: this.getRunningState() });
         }
     }
