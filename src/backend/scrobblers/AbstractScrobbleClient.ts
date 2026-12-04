@@ -665,7 +665,8 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
 
         this.initializeNowPlaying();
 
-        if(this.preloadScrobbles) {
+        // only preload if refresh is enabled
+        if(this.upstreamRefresh?.refreshEnabled === true && this.preloadScrobbles) {
             let initialLimit = refreshInitialCount;
             if (refreshInitialCount > this.MAX_INITIAL_SCROBBLES_FETCH) {
                 this.logger.warn(`Defined initial scrobbles count (${refreshInitialCount}) higher than maximum allowed (${this.MAX_INITIAL_SCROBBLES_FETCH}). Will use max instead.`);
