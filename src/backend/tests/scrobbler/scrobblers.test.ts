@@ -736,9 +736,10 @@ describe('Client start', function () {
 
     const settledHeartbeat = async (client: TestAuthScrobbler) => {
         const heartbeat = client.scheduler.getById('heartbeat') as SimpleIntervalJob;
-        while(heartbeat['task'].isExecuting) {
+        for(let i = 0; i < 2000 && heartbeat['task'].isExecuting; i++) {
             await sleep(1);
         }
+        expect(heartbeat['task'].isExecuting).to.be.false;
         return heartbeat;
     }
 
@@ -796,9 +797,10 @@ describe('Client start', function () {
                 await heartbeat.executeAsync();
 
                 expect(authScrobbler.isReady()).to.be.true;
-                while(!authScrobbler.scrobbling) {
+                for(let i = 0; i < 2000 && !authScrobbler.scrobbling; i++) {
                     await sleep(1);
                 }
+                expect(authScrobbler.scrobbling).to.be.true;
             }
         ));
 

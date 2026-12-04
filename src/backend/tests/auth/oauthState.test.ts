@@ -141,9 +141,10 @@ describe('Auth callback state', function () {
             const res = await request(app).get('/api/callback').query({code: 'theCode', state: source.oauthState});
             expect(res.status).eq(302);
 
-            while(!source.polling) {
+            for(let i = 0; i < 2000 && !source.polling; i++) {
                 await sleep(1);
             }
+            expect(source.polling).to.be.true;
             expect(source['ingressQueuePromise']).to.not.be.undefined;
         });
     });
