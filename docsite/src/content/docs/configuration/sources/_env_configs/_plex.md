@@ -7,7 +7,7 @@
 | `PLEX_TOKEN`           | string  |                    |                                                                                               |
 | `PLEX_USERS_ALLOW`     | string  |                    | Only scrobble for specific users from this comma-delimited list                               |
 | `PLEX_USERS_BLOCK`     | string  |                    | Do not scrobble for users from this comma-delimited list                                      |
-| `PLEX_DEVICES_ALLOW`   | string  |                    | Do not scrobble if device or application name contains strings from this comma-delimited list |
-| `PLEX_DEVICES_BLOCK`   | string  |                    | Only scrobble if device or application name contains strings from this comma-delimited list   |
+| `PLEX_DEVICES_ALLOW`   | string  |                    | Only scrobble if device or application name contains strings from this comma-delimited list   |
+| `PLEX_DEVICES_BLOCK`   | string  |                    | Do not scrobble if device or application name contains strings from this comma-delimited list |
 | `PLEX_LIBRARIES_ALLOW` | string  |                    | Only scrobble if library name contains string from this comma-delimited list                  |
 | `PLEX_LIBRARIES_BLOCK` | string  |                    | Do not scrobble if library name contains strings from this comma-delimited list               |

@@ -283,17 +283,17 @@ export default class PlexApiSource extends MemoryPositionalSource {
 
     isActivityValid = (state: PlayerStateDataMaybePlay, session: GetSessionsMetadata): boolean | string => {
         if(this.usersAllow.length > 0 && !this.usersAllow.includes(state.platformId[1].toLocaleLowerCase())) {
-            return `'usersAllow does not include user ${state.platformId[1]}`;
+            return `usersAllow does not include user ${state.platformId[1]}`;
         }
         if(this.usersBlock.length > 0 && this.usersBlock.includes(state.platformId[1].toLocaleLowerCase())) {
-            return `'usersBlock includes user ${state.platformId[1]}`;
+            return `usersBlock includes user ${state.platformId[1]}`;
         }
 
         if(this.devicesAllow.length > 0 && !this.devicesAllow.some(x => state.platformId[0].toLocaleLowerCase().includes(x))) {
-            return `'devicesAllow does not include a phrase found in ${state.platformId[0]}`;
+            return `devicesAllow does not include a phrase found in ${state.platformId[0]}`;
         }
         if(this.devicesBlock.length > 0 && this.devicesBlock.some(x => state.platformId[0].toLocaleLowerCase().includes(x))) {
-            return `'devicesBlock includes a phrase found in ${state.platformId[0]}`;
+            return `devicesBlock includes a phrase found in ${state.platformId[0]}`;
         }
 
 
