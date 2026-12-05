@@ -36,7 +36,7 @@ export const FILE_FORMAT_NAMES: Record<LastfmFileFormat, string> = {
 export const importOriginText = (origin: JobImportOriginJson): string => {
     switch (origin.kind) {
         case 'component':
-            return origin.componentId === null ? 'Last.fm (component removed)' : `Last.fm API: ${origin.name ?? `component ${origin.componentId}`}`;
+            return origin.componentId === null ? 'Source/Client removed' : `Source/Client: ${origin.name ?? `component ${origin.componentId}`}`;
         case 'file':
             return `File: ${origin.originalName}`;
         default:

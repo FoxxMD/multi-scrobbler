@@ -105,8 +105,8 @@ export const generateJobOptionsApiJson = (data: Partial<JobOptionsApiJson> = {})
     const end = dayjs().subtract(3, 'day').valueOf();
     return {
         importComponents: [
-            {componentId: 1, name: 'My Last.fm', mode: 'source', ready: true, account: 'listener'},
-            {componentId: 2, name: 'Last.fm Scrobbler', mode: 'client', ready: true, account: 'listener'},
+            {componentId: 1, name: 'My Last.fm', type: 'lastfm', mode: 'source', ready: true, account: 'listener'},
+            {componentId: 2, name: 'Last.fm Scrobbler', type: 'lastfm', mode: 'client', ready: true, account: 'listener'},
         ],
         mirrors: [{id: 1, name: 'Last.fm listener', service: 'mixed', account: null, locked: false, coverage: [[end - 2000 * DAY, end]], playCount: 84321}],
         importFiles: [{name: 'scrobbles-listener.json', size: 24 * 1024 * 1024, modifiedAt: dayjs().subtract(2, 'day').toISOString()}],
