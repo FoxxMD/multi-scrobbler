@@ -4,12 +4,12 @@ import type { PlayObject, SourcePlayerObj } from "../../../../core/PlaySchema.ts
 import { GatewayOpcodes, PresenceUpdateStatus } from "discord.js";
 import { capitalize } from "../../../../core/StringUtils.ts";
 import { urlToMusicService } from '../listenbrainz/lzUtils.ts';
-import { ACTIVITY_TYPE, type ActivityData, type DiscordData, type DiscordStrongData, type ActivityTypeString as MSActivityType, type StatusType } from "../../infrastructure/config/client/discord.ts";
+import { ACTIVITY_TYPE, type ActivityData, type DiscordData, type DiscordStrongData, type ActivityTypeString as MSActivityType, type StatusType, type StatusDisplay, STATUS_DISPLAY_TYPE } from "../../infrastructure/config/client/discord.ts";
 import { parseBool } from "../../../utils.ts";
 import { removeUndefinedKeys } from '../../../../core/DataUtils.ts';
 import { parseArrayFromMaybeString } from "../../../utils/StringUtils.ts";
 
-export const playStateToActivityData = (data: SourcePlayerObj, opts: { useArt?: boolean } = {}): { activity: ActivityData, artUrl?: string } => {
+export const playStateToActivityData = (data: SourcePlayerObj, opts: { useArt?: boolean, statusDisplay?: StatusDisplay } = {}): { activity: ActivityData, artUrl?: string } => {
     // unix timestamps in milliseconds
     let startTime: number | undefined,
         endTime: number | undefined;
@@ -46,7 +46,7 @@ export const playStateToActivityData = (data: SourcePlayerObj, opts: { useArt?: 
         // https://docs.discord.com/developers/events/gateway-events#activity-object
         activityType: 2, // Listening
         // https://docs.discord.com/developers/events/gateway-events#activity-object
-        statusDisplayType: 1, // state
+        statusDisplayType: opts.statusDisplay === 'track' ? STATUS_DISPLAY_TYPE.Details : STATUS_DISPLAY_TYPE.State, // state (artist) by default, details (track) if configured
         name: activityName,
         
         details: play.data.track?.name.padEnd(2,'\u200B'),
@@ -120,7 +120,8 @@ export const configToStrong = (data: DiscordData): DiscordStrongData => {
         artworkDefaultUrl, 
         statusOverrideAllow = ['online', 'idle', 'dnd'], 
         listeningActivityAllow = [], 
-        ipcLocations
+        ipcLocations,
+        statusDisplay = 'artist'
     } = data;
 
     const saRaw = parseArrayFromMaybeString(statusOverrideAllow);
@@ -131,6 +132,7 @@ export const configToStrong = (data: DiscordData): DiscordStrongData => {
         listeningActivityAllow: parseArrayFromMaybeString(listeningActivityAllow),
         statusOverrideAllow: saRaw.map(statusStringToType),
         artworkDefaultUrl,
+        statusDisplay,
     };
 
     if (typeof artwork === 'boolean' || Array.isArray(artwork)) {

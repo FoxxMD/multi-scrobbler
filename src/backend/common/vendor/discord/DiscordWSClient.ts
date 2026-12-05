@@ -648,7 +648,7 @@ export class DiscordWSClient extends DiscordAbstractClient {
     }
 
     playStateToActivity = async (data: SourcePlayerObj): Promise<GatewayActivity> => {
-        const {activity: msActivity, artUrl} = playStateToActivityData(data);
+        const {activity: msActivity, artUrl} = playStateToActivityData(data, {statusDisplay: this.config.statusDisplay});
         // playStateToActivityData throws if there is no play
         const assets = data.play !== undefined ? await this.getArtAsset(data.play, artUrl) : undefined;
         if(assets !== undefined) {
