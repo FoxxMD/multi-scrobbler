@@ -128,7 +128,7 @@ export default class AppleMusicSource extends AbstractSource {
         if(normalizeAlbum) {
             // Apple Music appends " - EP" or " - Single" to the album name for EPs and singles
             // We strip this out so it matches other sources
-            albumName = albumName.replace(/ - (EP|Single)$/i, '');
+            albumName = albumName?.replace(/ - (EP|Single)$/i, '');
         }
 
         const play: PlayObjectMinimal = {
