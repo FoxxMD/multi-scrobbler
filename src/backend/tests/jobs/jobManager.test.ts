@@ -10,7 +10,8 @@ import { JobRepository } from '../../common/database/drizzle/repositories/JobRep
 import { components, plays, playsHistorical } from '../../common/database/drizzle/schema/schema.ts';
 import { mirrorImportLockKey } from '../../jobs/JobRunner.ts';
 import { MirrorRepository as Mirrors } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
-import { isLastfmImportSource, JobManager } from '../../jobs/JobManager.ts';
+import { KoitoApiClient } from '../../common/vendor/koito/KoitoApiClient.ts';
+import { isKoitoImportSource, isLastfmImportSource, JobManager } from '../../jobs/JobManager.ts';
 import LastfmApiClient from '../../common/vendor/LastfmApiClient.ts';
 import type { ImportProvider } from '../../jobs/ImportProvider.ts';
 import { FakeTimeProvider } from './fakes.ts';
@@ -41,6 +42,13 @@ describe('Job manager', function () {
         const api = Object.create(LastfmApiClient.prototype);
         expect(isLastfmImportSource({type: 'lastfm', api, isReady: () => true})).to.be.true;
         expect(isLastfmImportSource({type: 'librefm', api, isReady: () => true})).to.be.false;
+    });
+
+    it('accepts Koito Sources and Clients as import sources', function () {
+        const api = Object.create(KoitoApiClient.prototype);
+        expect(isKoitoImportSource({type: 'koito', api, isReady: () => true})).to.be.true;
+        expect(isKoitoImportSource({type: 'lastfm', api, isReady: () => true})).to.be.false;
+        expect(isKoitoImportSource({type: 'koito', api: {}, isReady: () => true})).to.be.false;
     });
 
     it('resumes exports that were running at shutdown and stops them with the job', async function () {
