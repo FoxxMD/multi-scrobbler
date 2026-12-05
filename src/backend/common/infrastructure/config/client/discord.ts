@@ -33,7 +33,8 @@ export const discordDataSchema = z.object({
     artworkDefaultUrl: z.string().optional(),
     statusOverrideAllow: z.array(statusTypeSchema).optional(),
     listeningActivityAllow: z.union([z.string(), z.array(z.string())]).optional(),
-    ipcLocations: z.array(z.string().pipe(ipcTransform)).optional()
+    // config is validated more than once, so already-parsed [port, host] tuples must be accepted too
+    ipcLocations: z.array(z.union([z.tuple([z.number(), z.string()]), z.string().pipe(ipcTransform)])).optional()
 });
 
 export type DiscordData = z.infer<typeof discordDataSchema>;
