@@ -27,6 +27,10 @@ export interface SubsonicNowPlayingResponse extends SubsonicResponseCommon {
     }
 }
 
+export interface SubsonicGetSongResponse extends SubsonicResponseCommon {
+    song: Partial<EntryData>
+}
+
 export interface OpenSubsonicExtension {
     name: string,
     versions: number[]

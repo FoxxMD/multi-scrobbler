@@ -11,7 +11,7 @@ import { UpstreamError } from "../common/errors/UpstreamError.ts";
 import { DEFAULT_RETRY_MULTIPLIER, type FormatPlayObjectOptions, type InternalConfig, type PlayerStateDataMaybePlay } from "../common/infrastructure/Atomic.ts";
 import type {ComponentAuthType, PlayPlatformId} from '../../core/Atomic.ts';
 import type {SubSonicSourceConfig} from "../common/infrastructure/config/source/subsonic.ts";
-import { getSubsonicResponse, type EntryData, type OpenSubsonicExtensionsResponse, type SubsonicNowPlayingResponse, type SubsonicResponse, type SubsonicResponseCommon } from "../common/vendor/subsonic/interfaces.ts";
+import { getSubsonicResponse, type EntryData, type OpenSubsonicExtensionsResponse, type SubsonicNowPlayingResponse, type SubsonicGetSongResponse, type SubsonicResponse, type SubsonicResponseCommon } from "../common/vendor/subsonic/interfaces.ts";
 import { removeDuplicates } from "../utils.ts";
 import { findCauseByFunc } from "../utils/ErrorUtils.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
@@ -54,6 +54,8 @@ export class SubsonicSource extends MemoryPositionalSource {
 
     playbackReportSupported = false;
 
+    protected songArtistsCache = new Map<string, Pick<EntryData, 'artists' | 'albumArtists'>>();
+
     constructor(name: any, config: SubSonicSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         const {
             data: {
@@ -86,15 +88,22 @@ export class SubsonicSource extends MemoryPositionalSource {
             playerId,
             username,
             state,
-            positionMs
+            positionMs,
+            artists: artistsMulti = [],
+            albumArtists = []
         } = obj;
+
+        // prefer the structured artist lists (Navidrome/OpenSubsonic), otherwise `artist` is all artists combined in one string
+        const artistNames = artistsMulti.map(x => x.name).filter(x => x !== undefined && x !== '');
+        const albumArtistNames = albumArtists.map(x => x.name).filter(x => x !== undefined && x !== '');
 
         const position = positionMs !== undefined ? positionMs / 1000 : undefined;
         const deviceId = playerId === undefined || playerId === null ? undefined : String(playerId);
 
         const play: PlayObjectMinimal = {
             data: {
-                artists: [nameToCredit(artist)],
+                artists: (artistNames.length > 0 ? artistNames : [artist]).map(x => nameToCredit(x)),
+                ...(albumArtistNames.length > 0 ? {albumArtists: albumArtistNames.map(x => nameToCredit(x))} : {}),
                 album: nameToCredit(album),
                 track: nameToCredit(title),
                 duration,
@@ -364,7 +373,8 @@ export class SubsonicSource extends MemoryPositionalSource {
                 entry = []
             } = {}
         } = resp;
-        const states = entry.map(x => {
+        const enriched = await Promise.all(entry.map(x => this.enrichEntry(x)));
+        const states = enriched.map(x => {
             if (this.playbackReportSupported && x.state === undefined && x.positionMs === undefined) {
                 this.logger.debug({entry: x}, 'Playback Report support was advertised by the server but a now-playing entry contained no playback report fields. This is likely caused by the client used for playback not reporting playback information to the server.');
             }
@@ -381,6 +391,32 @@ export class SubsonicSource extends MemoryPositionalSource {
             return user === undefined || allowedUsers.includes(user.toLocaleLowerCase());
         });
         return await this.processRecentPlays(userFiltered);
+    }
+
+    /**
+     * Older OpenSubsonic servers omit `artists`/`albumArtists` from getNowPlaying but include them in getSong.
+     * Plain Subsonic only has the combined `artist` string so there is nothing more to find.
+     */
+    private async enrichEntry(entry: EntryData): Promise<EntryData> {
+        if (entry.artists !== undefined || !this.sourceData.openSubsonic) {
+            return entry;
+        }
+        let extra = this.songArtistsCache.get(entry.id);
+        if (extra === undefined) {
+            try {
+                const {url} = this.config.data;
+                const {song} = await this.callApi<SubsonicGetSongResponse>(() => request.get(`${url}/rest/getSong`).query({id: entry.id}));
+                extra = {artists: song.artists, albumArtists: song.albumArtists};
+            } catch (e) {
+                this.logger.debug({error: e}, `Could not get full track info for ${entry.id}, using combined artist string`);
+                extra = {};
+            }
+            if (this.songArtistsCache.size >= 100) {
+                this.songArtistsCache.delete(this.songArtistsCache.keys().next().value!);
+            }
+            this.songArtistsCache.set(entry.id, extra);
+        }
+        return {...entry, artists: extra.artists, albumArtists: extra.albumArtists};
     }
 
     getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new SubsonicPlayerState(logger, id, opts);
