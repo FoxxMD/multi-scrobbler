@@ -303,4 +303,22 @@ describe('Apple Music - Format Play Object', function () {
         // Assert normal album names are untouched
         expect(playNormal.data.album?.name).to.equal(trackNormal.albumName);
     });
+
+    it(`Formats a track without albumName`, function () {
+        const track = {
+            id: '5',
+            type: 'songs',
+            name: 'SONG E',
+            artistName: 'ARTIST E',
+            durationInMillis: 200000
+        } as any;
+
+        for (const normalizeAlbum of [true, false]) {
+            const play = AppleMusicSource.formatPlayObj(track, {normalizeAlbum});
+
+            expect(play.data.album).to.be.undefined;
+            expect(play.data.track?.name).to.equal('SONG E');
+            expect(play.data.artists?.map(x => x.name)).to.deep.equal(['ARTIST E']);
+        }
+    });
 });
