@@ -17,6 +17,10 @@ const DEFAULT_TIMEOUT_MS = 5000;
 /** For images, and for requests that authentication and polling can't continue without */
 const LONG_TIMEOUT_MS = 30000;
 
+const HISTORY_PAGE_SIZE = 200;
+/** Plex's type number for tracks in library searches */
+const PLEX_TRACK_TYPE = 10;
+
 /** The fields used from a track, album, or other library item */
 export interface PlexItem {
     ratingKey?: string
@@ -58,6 +62,8 @@ export interface PlexLibrary {
     title: string
     type: string
     uuid: string
+    /** section ID */
+    key?: string
 }
 
 export interface PlexUser {
@@ -65,6 +71,24 @@ export interface PlexUser {
     title?: string
     friendlyName?: string
     email?: string
+}
+
+/** The server owner's `accountID` on every Plex server */
+export const OWNER_ACCOUNT_ID = 1;
+
+/** An entry from /status/sessions/history/all */
+export interface PlexHistoryEntry extends Pick<PlexItem, 'ratingKey' | 'type' | 'title' | 'parentTitle' | 'grandparentTitle' | 'parentThumb' | 'grandparentThumb'> {
+    historyKey: string
+    librarySectionID?: string
+    /** unix seconds */
+    viewedAt: number
+    accountID?: number
+    deviceID?: number
+}
+
+export interface PlexDevice {
+    name?: string
+    clientIdentifier?: string
 }
 
 type PlexResponse<K extends string, T> = {MediaContainer?: Partial<Record<K, T[]>>};
@@ -195,6 +219,59 @@ export class PlexApiClient extends AbstractApiClient {
             throw new PlexRequestError(path, cached.errorStatus);
         }
         return cached.item;
+    }
+
+    /** Tracks in a library whose title contains `title`, ignoring case */
+    searchLibraryTracks = async (librarySectionID: string, title: string): Promise<PlexItem[]> => {
+        const result = await this.get<PlexResponse<'Metadata', PlexItem>>(`/library/sections/${librarySectionID}/all`, {params: {type: PLEX_TRACK_TYPE, title}});
+        return result.MediaContainer?.Metadata ?? [];
+    }
+
+    /** History entries played since `since` (unix seconds), newest first */
+    getHistoryEntries = async (since: number): Promise<PlexHistoryEntry[]> => {
+        const entries: PlexHistoryEntry[] = [];
+        while(true) {
+            const result = await this.get<PlexResponse<'Metadata', PlexHistoryEntry>>('/status/sessions/history/all', {
+                params: {
+                    sort: 'viewedAt:desc',
+                    // the server treats this as viewedAt>=since
+                    'viewedAt>': since,
+                    'X-Plex-Container-Start': entries.length,
+                    'X-Plex-Container-Size': HISTORY_PAGE_SIZE,
+                }
+            });
+            const page = result.MediaContainer?.Metadata ?? [];
+            entries.push(...page);
+            // only a full page can have more entries after it
+            if(page.length !== HISTORY_PAGE_SIZE) {
+                return entries;
+            }
+        }
+    }
+
+    /** Names of the server's accounts by ID */
+    getAccounts = async (): Promise<Map<number, string | undefined>> => {
+        const result = await this.get<PlexResponse<'Account', {id: number, name?: string}>>('/accounts');
+        return new Map((result.MediaContainer?.Account ?? []).map(x => [x.id, x.name]));
+    }
+
+    /** The server's devices by ID */
+    getDevices = async (): Promise<Map<number, PlexDevice>> => {
+        const result = await this.get<PlexResponse<'Device', PlexDevice & {id: number}>>('/devices');
+        return new Map((result.MediaContainer?.Device ?? []).map(x => [x.id, x]));
+    }
+
+    /** The app (product) of each device on the token's Plex account, by client identifier */
+    getDeviceApps = async (): Promise<Map<string, string>> => {
+        // the response also has each device's access token, so only these fields are kept
+        const devices = await this.get<{clientIdentifier?: string, product?: string}[]>(`${PLEX_TV_URL}/devices`);
+        const apps = new Map<string, string>();
+        for(const {clientIdentifier, product} of devices) {
+            if(clientIdentifier !== undefined && product !== undefined) {
+                apps.set(clientIdentifier, product);
+            }
+        }
+        return apps;
     }
 
     protected get = async <T>(path: string, options: Omit<PlexRequestOptions, 'accept'> = {}): Promise<T> =>
