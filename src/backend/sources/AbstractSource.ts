@@ -64,6 +64,8 @@ type RecentPlaysGetter = {
     (hydrate: boolean): Promise<PlayObject[] | undefined>
 }
 
+export const RECONCILE_INTERVAL_MINUTES = 15;
+
 export default abstract class AbstractSource extends AbstractComponent implements Authenticatable {
 
     declare type: SourceType;
@@ -513,6 +515,33 @@ export default abstract class AbstractSource extends AbstractComponent implement
                 }
             });
             this.setStatus(`Forwarded ${newDiscoveredPlays.length} new Plays to Clients${options.discoverLocation !== undefined ? ` from ${options.discoverLocation} ` : ''}`);
+        }
+    }
+
+    /** Check the backlog again on an interval, for sources whose history gains plays that polling missed */
+    protected addReconcileTask() {
+        if(!this.scheduler.existsById('reconcile') && (this.config.options?.scrobbleBacklog ?? true)) {
+            this.logger.info('Adding Backlog Reconcile Task');
+            this.scheduler.addSimpleIntervalJob(new SimpleIntervalJob({
+                minutes: RECONCILE_INTERVAL_MINUTES,
+                runImmediately: false
+            }, new AsyncTask(
+                'Reconcile',
+                (): Promise<any> => {
+                    if(this.isReady()) {
+                        return this.processBacklog(new AbortController().signal, 'Reconcile').then(() => null).catch((err) => {
+                            this.errors.push(err);
+                            this.logger.error(err);
+                        });
+                    }
+                    this.logger.info('Not running reconcile job because Source is not ready.');
+                    return Promise.resolve();
+                },
+                (err: Error) => {
+                    this.logger.error(err);
+                    this.errors.push(err);
+                }
+            ), {id: 'reconcile'}));
         }
     }
 
