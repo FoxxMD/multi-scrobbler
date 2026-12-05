@@ -8,7 +8,7 @@ export interface JobImportCursorApi {
     to: number
     /** upstream reported total for this gap, set once */
     gapTotal?: number
-    /** only used when paging inside a single second that has more records than one page holds */
+    /** next page to request (1-based). Last.fm only uses it when paging inside a single second that has more records than one page holds */
     page?: number
 }
 
