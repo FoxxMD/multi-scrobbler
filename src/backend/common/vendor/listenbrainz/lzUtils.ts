@@ -81,7 +81,36 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
     // using submit-listens exmaple from openapi https://rain0r.github.io/listenbrainz-openapi/index.html#/lbCore/submitListens
     // which is documented in official docs https://listenbrainz.readthedocs.io/en/latest/users/api/index.html#openapi-specification
     // and based on this LZ developer comment https://github.com/lyarenei/jellyfin-plugin-listenbrainz/issues/10#issuecomment-1253867941
-    const msAdditionalInfo = brainz.additionalInfo ?? {};
+    // enumerate every property we explicitly use/transform below, anything else is destructured in msAdditionalRest
+    // and is passed through to additional_info
+    const {
+        media_player: msMediaPlayer,
+        media_player_version: msMediaPlayerVersion,
+        music_service: msMusicService,
+        music_service_name: msMusicServiceName,
+        spotify_id: msSpotifyId,
+        spotify_album_id: msSpotifyAlbumId,
+        spotify_artist_ids: msSpotifyArtistIds,
+        origin_url: msOriginUrl,
+        isrc: msIsrc,
+        tracknumber: msTracknumber,
+        artist_mbids: msArtistMbids,
+        // properties we always (re)build from the Play, never pass through
+        /* eslint-disable @typescript-eslint/no-unused-vars */
+        artist_names: _artistNames,
+        release_artist_name: _releaseArtistName,
+        release_artist_names: _releaseArtistNames,
+        duration: _duration,
+        duration_played: _durationPlayed,
+        track_mbid: _trackMbid,
+        recording_mbid: _recordingMbid,
+        release_mbid: _releaseMbid,
+        release_group_mbid: _releaseGroupMbid,
+        submission_client: _submissionClient,
+        submission_client_version: _submissionClientVersion,
+        /* eslint-enable @typescript-eslint/no-unused-vars */
+        ...msAdditionalRest
+    } = brainz.additionalInfo ?? {};
 
     let addInfo: SubmitListenAdditionalTrackInfo = {
         // primary artists
@@ -90,16 +119,16 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
         release_artist_name: albumArtists.length === 1 ? albumArtists[0].name : undefined,
         release_artist_names: albumArtists.length > 0 ? creditsToNames(albumArtists) : undefined,
         // use data from LZ response, if this Play was originally from LZ Source
-        media_player: mediaPlayerName ?? msAdditionalInfo.media_player ?? matchDeviceLabel(deviceId, allowDeviceList),
-        media_player_version: mediaPlayerVersion ?? msAdditionalInfo.media_player_version,
-        music_service: musicService !== undefined ? musicServiceToCononical(musicService) : msAdditionalInfo.music_service,
-        music_service_name: musicService ?? source ?? msAdditionalInfo.music_service_name,
-        spotify_id: msAdditionalInfo.spotify_id,
-        spotify_album_id: msAdditionalInfo.spotify_album_id,
-        spotify_artist_ids: msAdditionalInfo.spotify_artist_ids,
-        origin_url: msAdditionalInfo.origin_url,
-        isrc: creditIsrc(play.data.track) ?? msAdditionalInfo.isrc,
-        tracknumber: brainz.trackNumber ?? msAdditionalInfo.tracknumber,
+        media_player: mediaPlayerName ?? msMediaPlayer ?? matchDeviceLabel(deviceId, allowDeviceList),
+        media_player_version: mediaPlayerVersion ?? msMediaPlayerVersion,
+        music_service: musicService !== undefined ? musicServiceToCononical(musicService) : msMusicService,
+        music_service_name: musicService ?? source ?? msMusicServiceName,
+        spotify_id: msSpotifyId,
+        spotify_album_id: msSpotifyAlbumId,
+        spotify_artist_ids: msSpotifyArtistIds,
+        origin_url: msOriginUrl,
+        isrc: creditIsrc(play.data.track) ?? msIsrc,
+        tracknumber: brainz.trackNumber ?? msTracknumber,
         // listenbrainz expects this to be a non-zero, positive integer
         // so if we have listenedFor but its 0 or less than , then omit this field so LZ doesn't return a 400
         duration_played: play.data.listenedFor !== undefined && Math.floor(play.data.listenedFor) !== 0 ? Math.floor(play.data.listenedFor) : undefined
@@ -158,10 +187,12 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
         track_metadata: {
             ...minTrackData,
             additional_info: {
+                // put this first so we don't overwrite any properties we've explicitly enumerated
+                ...msAdditionalRest,
                 duration: duration !== undefined ? Math.round(duration) : undefined,
                 track_mbid: creditMbid(track, 'track'),
                 recording_mbid: creditMbid(track, 'recording'),
-                artist_mbids: artistMbids.length > 0 ? artistMbids : msAdditionalInfo.artist_mbids,
+                artist_mbids: artistMbids.length > 0 ? artistMbids : msArtistMbids,
                 release_mbid: creditMbid(album, 'release'),
                 release_group_mbid: creditMbid(album, 'release-group'),
                 submission_client: 'multi-scrobbler',
