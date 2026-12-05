@@ -90,7 +90,6 @@ describe('#PlayParse Listenbrainz Listen Parsing', function () {
                     artist_name: 'My Artist',
                     additional_info: {
                         duration: 200,
-                        // @ts-expect-error this is a custom property that should be preserved
                         my_custom_prop: 'custom',
                         nested_custom: {a: 1, b: ['x']},
                     }

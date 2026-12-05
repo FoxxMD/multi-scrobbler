@@ -152,7 +152,7 @@ export type MbidMapping = z.infer<typeof mbidMappingSchema>;
 //
 // data structures for submitting a listen
 //
-export const submitListenAdditionalTrackInfoSchema = z.object({
+export const submitListenAdditionalTrackInfoSchema = z.looseObject({
     ...additionalTrackInfoSchema.shape,
     position_ms: z.number().optional().meta({
         description: `The millisecond position of the Player reporting Now Playing information.

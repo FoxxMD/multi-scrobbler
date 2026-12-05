@@ -19,6 +19,7 @@ import * as z from 'zod';
 import pEvent from 'p-event';
 import type { LastFMEndpointSourceConfig } from '../../common/infrastructure/config/source/endpointlfm.ts';
 import { lastfmNowPlayingPayloadSchema, lastfmScrobblePayloadSchema } from '../../common/vendor/LastfmApiClient.ts';
+import type { PlayObject } from '../../../core/PlaySchema.ts';
 import { removeUndefinedKeys } from '../../../core/DataUtils.ts';
 
 chai.use(asPromised);
@@ -157,6 +158,52 @@ describe('Listenbrainz Endpoint', function() {
             
             expect(response.status).eq(200);
             expect( source.getApiData().queued).eq(1);
+        });
+
+    });
+
+    describe('Custom additional_info', function() {
+
+        it('preserves unknown additional_info properties from third-party clients', async function() {
+            const sources = generateSources();
+            await sources.addSource('endpointlz', [defaultLzConfig]);
+            const [app] = await initServer({sources, clients}, {testMode: true});
+            const source = sources.sources[0];
+            await source.initialize();
+
+            // capture plays handed to the queue
+            const queued: PlayObject[] = [];
+            const origQueue = source.queuePlay.bind(source);
+            source.queuePlay = async (...args: Parameters<typeof origQueue>) => {
+                queued.push(...[args[0]].flat() as PlayObject[]);
+                return origQueue(...args);
+            };
+
+            const custom = {custom_client_field: 'abc', nested_custom: {a: 1, b: ['x']}, custom_num: 42};
+            const response = await request(app).post('/1/submit-listens')
+                .set('Content-Type', 'application/json')
+                .send({
+                    listen_type: 'single',
+                    payload: [{
+                        listened_at: dayjs().subtract(1, 'minute').unix(),
+                        track_metadata: {
+                            artist_name: 'Some Artist',
+                            track_name: 'Some Track',
+                            additional_info: {
+                                submission_client: 'my-client',
+                                duration_ms: 1000,
+                                ...custom
+                            }
+                        }
+                    }]
+                });
+
+            expect(response.status).eq(200);
+            expect(queued).length(1);
+            const info = queued[0].data.meta?.brainz?.additionalInfo as Record<string, unknown>;
+            expect(info).to.exist;
+            expect(info.submission_client).eq('my-client');
+            expect(info).to.deep.include(custom);
         });
 
     });
