@@ -82,6 +82,29 @@ describe('#PlayParse Listenbrainz Listen Parsing', function () {
             }
         });
 
+        it('Preserves unused additional_info properties in meta.brainz.additionalInfo', async function () {
+            const listen: ListenResponse = {
+                listened_at: 1700000000,
+                track_metadata: {
+                    track_name: 'My Song',
+                    artist_name: 'My Artist',
+                    additional_info: {
+                        duration: 200,
+                        // @ts-expect-error this is a custom property that should be preserved
+                        my_custom_prop: 'custom',
+                        nested_custom: {a: 1, b: ['x']},
+                    }
+                }
+            };
+            const play = listenResponseToPlay(listen);
+            const additionalInfo = play.data.meta?.brainz?.additionalInfo;
+            expect(additionalInfo).to.exist;
+            expect(additionalInfo).to.deep.include({
+                my_custom_prop: 'custom',
+                nested_custom: {a: 1, b: ['x']},
+            });
+        });
+
         it('Uses mapped release group MBID', async function () {
             const listen: ListenResponse = {
                 listened_at: 1700000000,
