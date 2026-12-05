@@ -69,6 +69,15 @@ export interface EntryData extends PlaybackReportData {
      * */
     playerId: string | number,
     username: string,
+    // navidrome only properties? or from enhanced playback reporting?
+    albumId?: string
+    artistId?: string
+    artists?: {id: string, name: string}[]
+    albumArtists?: {id: string, name: string}[]
+    coverArt?: string
+    musicbrainzId?: string
+    parent?: string
+    year?: string
 }
 
 export const asSubsonicResponseCommon = (obj: unknown): obj is SubsonicResponseCommon => {
