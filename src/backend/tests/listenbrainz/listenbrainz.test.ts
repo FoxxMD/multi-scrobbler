@@ -9,7 +9,7 @@ import { UpstreamError } from "../../common/errors/UpstreamError.ts";
 
 import { ListenbrainzApiClient, listenResponseToPlay, listenPayloadToPlay } from "../../common/vendor/ListenbrainzApiClient.ts";
 import { playToListenPayload } from '../../common/vendor/listenbrainz/lzUtils.ts';
-import type {ListenPayload, ListenResponse} from '../../../core/vendor/listenbrainz/interfaces.ts';
+import type {AdditionalTrackInfoResponse, ListenPayload, ListenResponse} from '../../../core/vendor/listenbrainz/interfaces.ts';
 import type {ExpectedResults} from "../utils/interfaces.ts";
 import { withRequestInterception } from "../utils/networking.ts";
 import { segmentByReferenceArtists } from "../../utils/CreditPipeline.ts";
@@ -283,6 +283,36 @@ describe('Listenbrainz Response Behavior', function() {
 });
 
 describe('Listenbrainz Endpoint Behavior', function() {
+
+    it('Passes through unused additionalInfo properties to additional_info', function() {
+        const play = generatePlay({artists: namesToCredits(['Artist A']), albumArtists: []});
+        play.data.meta = {brainz: {additionalInfo: {my_custom_prop: 'custom', nested_custom: {a: 1}, recording_msid: 'msid-123'} as AdditionalTrackInfoResponse}};
+
+        const info = playToListenPayload(play).track_metadata.additional_info!;
+
+        expect(info).to.deep.include({my_custom_prop: 'custom', nested_custom: {a: 1}, recording_msid: 'msid-123'});
+    });
+
+    it('Does not let passed-through additionalInfo overwrite explicitly transformed properties', function() {
+        const play = generatePlay({artists: namesToCredits(['Artist A']), albumArtists: []});
+        play.meta.mediaPlayerName = 'Real Player';
+        play.meta.musicService = 'Spotify';
+        play.data.meta = {brainz: {additionalInfo: {
+            media_player: 'Stale Player',
+            music_service: 'stale.com',
+            artist_names: ['Stale Artist'],
+            submission_client: 'stale-client',
+            my_custom_prop: 'custom'
+        } as AdditionalTrackInfoResponse}};
+
+        const info = playToListenPayload(play).track_metadata.additional_info! as Record<string, unknown>;
+
+        expect(info.media_player).eq('Real Player');
+        expect(info.music_service).eq('spotify.com');
+        expect(info.artist_names).eql(['Artist A']);
+        expect(info.submission_client).eq('multi-scrobbler');
+        expect(info.my_custom_prop).eq('custom');
+    });
 
     it('Should combine artist and artist_names', function() {
 
