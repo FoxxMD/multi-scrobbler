@@ -21,7 +21,7 @@ import type {PlayerStateOptions} from './PlayerState/AbstractPlayerState.ts';
 import type {Logger} from '@foxxmd/logging';
 import { baseFormatPlayObj } from '../utils/PlayTransformUtils.ts';
 import { noRetryOnUpstreamError, tryApiCall } from '../utils/RequestUtils.ts';
-import { nameToCredit, creditsToNames } from "../../core/MusicMetadata.ts";
+import { nameToCredit, creditsToNames, withImage } from "../../core/MusicMetadata.ts";
 import { timeToHumanTimestamp, todayAwareFormat } from '../../core/TimeUtils.ts';
 import type { SubsonicSourceApiJson } from '../../core/Api.ts';
 import { isSuperAgentResponseError } from '../common/errors/ErrorUtils.ts';
@@ -54,7 +54,7 @@ export class SubsonicSource extends MemoryPositionalSource {
 
     playbackReportSupported = false;
 
-    protected songArtistsCache = new Map<string, Pick<EntryData, 'artists' | 'albumArtists'>>();
+    protected songArtistsCache = new Map<string, Pick<EntryData, 'artists' | 'albumArtists' | 'coverArt'>>();
 
     constructor(name: any, config: SubSonicSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         const {
@@ -68,9 +68,10 @@ export class SubsonicSource extends MemoryPositionalSource {
         this.canPoll = true;
     }
 
-    static formatPlayObj(obj: EntryData, options: FormatPlayObjectOptions & { sourceData?: SourceIdentifierData } = {}): PlayerStateDataMaybePlay {
+    static formatPlayObj(obj: EntryData, options: FormatPlayObjectOptions & { sourceData?: SourceIdentifierData, baseUrl?: string } = {}): PlayerStateDataMaybePlay {
         const {
             newFromSource = false,
+            baseUrl,
             sourceData: {
                 version,
                 type,
@@ -90,12 +91,15 @@ export class SubsonicSource extends MemoryPositionalSource {
             state,
             positionMs,
             artists: artistsMulti = [],
-            albumArtists = []
+            albumArtists = [],
+            coverArt
         } = obj;
 
         // prefer the structured artist lists (Navidrome/OpenSubsonic), otherwise `artist` is all artists combined in one string
         const artistNames = artistsMulti.map(x => x.name).filter(x => x !== undefined && x !== '');
         const albumArtistNames = albumArtists.map(x => x.name).filter(x => x !== undefined && x !== '');
+        // getCoverArt requires authentication so the url is stored without credentials
+        const coverUrl = coverArt !== undefined && baseUrl !== undefined ? `${baseUrl}/rest/getCoverArt?id=${encodeURIComponent(coverArt)}` : undefined;
 
         const position = positionMs !== undefined ? positionMs / 1000 : undefined;
         const deviceId = playerId === undefined || playerId === null ? undefined : String(playerId);
@@ -104,7 +108,7 @@ export class SubsonicSource extends MemoryPositionalSource {
             data: {
                 artists: (artistNames.length > 0 ? artistNames : [artist]).map(x => nameToCredit(x)),
                 ...(albumArtistNames.length > 0 ? {albumArtists: albumArtistNames.map(x => nameToCredit(x))} : {}),
-                album: nameToCredit(album),
+                album: withImage(nameToCredit(album), coverUrl),
                 track: nameToCredit(title),
                 duration,
                 // subsonic doesn't return an exact datetime, only how many whole minutes ago it was played
@@ -378,7 +382,7 @@ export class SubsonicSource extends MemoryPositionalSource {
             if (this.playbackReportSupported && x.state === undefined && x.positionMs === undefined) {
                 this.logger.debug({entry: x}, 'Playback Report support was advertised by the server but a now-playing entry contained no playback report fields. This is likely caused by the client used for playback not reporting playback information to the server.');
             }
-            return SubsonicSource.formatPlayObj(x, {sourceData: this.sourceData});
+            return SubsonicSource.formatPlayObj(x, {sourceData: this.sourceData, baseUrl: url});
         });
         // Some servers continue reporting the same song as playing after playback stops. Ignore it so it cannot be treated as a new repeat session.
         const active = this.filterExpiredNowPlaying(states);
@@ -406,7 +410,7 @@ export class SubsonicSource extends MemoryPositionalSource {
             try {
                 const {url} = this.config.data;
                 const {song} = await this.callApi<SubsonicGetSongResponse>(() => request.get(`${url}/rest/getSong`).query({id: entry.id}));
-                extra = {artists: song.artists, albumArtists: song.albumArtists};
+                extra = {artists: song.artists, albumArtists: song.albumArtists, coverArt: song.coverArt};
             } catch (e) {
                 this.logger.debug({error: e}, `Could not get full track info for ${entry.id}, using combined artist string`);
                 extra = {};
@@ -416,7 +420,7 @@ export class SubsonicSource extends MemoryPositionalSource {
             }
             this.songArtistsCache.set(entry.id, extra);
         }
-        return {...entry, artists: extra.artists, albumArtists: extra.albumArtists};
+        return {...entry, artists: extra.artists, albumArtists: extra.albumArtists, coverArt: entry.coverArt ?? extra.coverArt};
     }
 
     getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new SubsonicPlayerState(logger, id, opts);
