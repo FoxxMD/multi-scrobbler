@@ -20,6 +20,7 @@ import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { UpstreamError } from "../common/errors/UpstreamError.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 import { namesToCredits } from "../../core/MusicMetadata.ts";
+import { maybeNumberFromString } from "../../core/ZodUtils.ts";
 
 interface DeezerHistoryResponse {
     errors: []
@@ -124,13 +125,15 @@ export default class DeezerInternalSource extends MemorySource {
                 trackParts.push(v);
             }
         }
+        // DURATION should be a number but it can also be provided as a string
+        const dur = maybeNumberFromString.parse(obj.DURATION);
         
         const play: PlayObjectMinimal = {
             data: {
                 artists: namesToCredits([obj.ART_NAME]),
                 album: nameToCredit(obj.ALB_TITLE),
                 track: nameToCredit(trackParts.join(' '), isrcMeta(getNonEmptyString(obj.ISRC))),
-                duration: obj.DURATION,
+                duration: dur,
                 playDate: dayjs(obj.TS * 1000),
             },
             meta: {
