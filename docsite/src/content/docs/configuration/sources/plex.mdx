@@ -14,6 +14,8 @@ import ENVConfig from "@site/src/content/docs/configuration/sources/_env_configs
 
 Find your [**Plex Token**](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/) and make note of the **URL** and **Port** used to connect to your Plex instance.
 
+Use the Plex server owner's token. Plex doesn't let accounts that the server is shared with see playback sessions, which multi-scrobbler needs to track what's playing.
+
 <details>
 
 <summary>Allowed Users and Defaults</summary>
@@ -192,7 +194,28 @@ To configure MS to use Musicbrainz with your Plex metadata use one of the method
     </Tabs>
 </DetailsAdmo>
 
+#### Scrobbling Backlog and Reconciling History
 
+When `scrobbleBacklog` is enabled (default `true`), multi-scrobbler checks your Plex server's play history for plays from the last 7 days:
+
+* When multi-scrobbler starts, or polling restarts, it scrobbles any plays that real-time tracking missed, such as plays made while multi-scrobbler wasn't running.
+* Every 15 minutes, it checks history again for plays that real-time tracking missed. This includes plays made offline in Plexamp, which Plexamp uploads to your server when it reconnects.
+
+Plays that multi-scrobbler has already scrobbled aren't scrobbled again.
+
+Plex history records plays by the Local User as the server owner's, so `PLEX_LOCAL_USER` in `usersAllow` or `usersBlock` doesn't affect plays from history.
+
+Plex history has the device name (such as `iPhone`) but not the app (such as `Plexamp`). When `devicesAllow` or `devicesBlock` is set, multi-scrobbler looks up each device's app at plex.tv, so it needs internet access to scrobble plays from history. Devices that plex.tv doesn't list for the token's Plex account, such as other users' devices (including yours, if you use the server owner's token), match `devicesAllow` only by device name, and `devicesBlock` skips plays from them.
+
+<DetailsAdmo type="important" summary="Scrobble Threshold is Ignored with Backlogging">
+
+During real-time tracking, multi-scrobbler enforces your configured [scrobble thresholds](/configuration/sources#scrobble-thresholds) (by default, listening to at least **50% of the track** or 4 minutes) before submitting a scrobble.
+
+Plex history doesn't include how long a track was played. Plex adds a track to history once about half of it has played, and for plays made offline, Plexamp decides. Consequently, **plays from history are scrobbled whether or not they meet your scrobble thresholds**.
+
+If you prefer to strictly enforce your scrobble thresholds, set `scrobbleBacklog` to `false` in your Plex source options (or via ENV `PLEX_SCROBBLE_BACKLOG=false`). Multi-scrobbler then scrobbles only from real-time tracking, and plays made offline in Plexamp are not scrobbled.
+
+</DetailsAdmo>
 
 #### Configuration
 
