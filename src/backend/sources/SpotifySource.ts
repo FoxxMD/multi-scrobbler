@@ -671,7 +671,7 @@ export default class SpotifySource extends MemoryPositionalSource implements Pag
         return true;
     }
 
-    public override initTasks(opts: {deadDelay?: number} = {}) {
+    public override initTasks(opts: {deadDelay?: number, runImmediately?: boolean} = {}) {
         super.initTasks(opts);
         if(!this.scheduler.existsById('reconcile') && (this.config.options?.scrobbleBacklog ?? true)) {
             this.logger.info('Adding Backlog Reconcile Task');

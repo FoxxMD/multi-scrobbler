@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import { describe, it } from 'mocha';
 import { http, HttpResponse } from 'msw';
 import pEvent from 'p-event';
-import { INGRESS_QUEUE, QUEUE_STATUS_FAILED, SOURCE_SOT } from "../../../core/Atomic.ts";
+import { COMPONENT_AUTH_TYPE, INGRESS_QUEUE, QUEUE_STATUS_FAILED, SOURCE_SOT } from "../../../core/Atomic.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import { sleep, sortByOldestPlayDate } from "../../utils.ts";
 import { COMPONENT_STATE } from "../../../core/Api.ts";
@@ -38,6 +38,7 @@ import { WildcardEmitter } from '../../common/WildcardEmitter.ts';
 import type { CommonClientConfig } from '../../common/infrastructure/config/client/index.ts';
 import { loggerNoop } from '../../common/MaybeLogger.ts';
 import type { MSBackendEventMap } from '../../common/infrastructure/MSBackendEventMap.ts';
+import type { SimpleIntervalJob } from 'toad-scheduler';
 
 chai.use(asPromised);
 
@@ -729,6 +730,104 @@ describe('Dead Scrobbles', function() {
         expect(testScrobbler['initDeadTimeout']).to.be.undefined;
     });
 
+});
+
+describe('Client start', function () {
+
+    const settledHeartbeat = async (client: TestAuthScrobbler) => {
+        const heartbeat = client.scheduler.getById('heartbeat') as SimpleIntervalJob;
+        for(let i = 0; i < 2000 && heartbeat['task'].isExecuting; i++) {
+            await sleep(1);
+        }
+        expect(heartbeat['task'].isExecuting).to.be.false;
+        return heartbeat;
+    }
+
+    it('Adds tasks to the scheduler when forced initialization fails',
+        withRequestInterception(
+            [
+                http.get('http://example.com', () => {
+                        throw new MockNetworkError('EAI_AGAIN');
+                    }
+                )
+            ],
+            async function() {
+                await using authScrobbler = new TestAuthScrobbler();
+
+                expect(await authScrobbler.start({forceInit: true})).to.be.false;
+
+                expect(authScrobbler.isReady()).to.be.false;
+                expect(authScrobbler.scheduler.existsById('heartbeat')).to.be.true;
+                await settledHeartbeat(authScrobbler);
+            }
+        ));
+
+    it('Adds tasks to the scheduler when auth cannot be corrected unattended',
+        withRequestInterception(
+            [
+                http.get('http://example.com', () => HttpResponse.json({error: 'Invalid API Key'}, {status: 401}))
+            ],
+            async function() {
+                await using authScrobbler = new TestAuthScrobbler();
+                authScrobbler.authType = COMPONENT_AUTH_TYPE.interactive;
+                await expect(authScrobbler.initialize()).to.be.rejected;
+                expect(authScrobbler.canAuthUnattended()).to.be.false;
+
+                expect(await authScrobbler.start({forceInit: true})).to.be.false;
+
+                expect(authScrobbler.scheduler.existsById('heartbeat')).to.be.true;
+            }
+        ));
+
+    it('Starts scrobbling on heartbeat after a restart that failed initialization',
+        withRequestInterception(
+            [
+                http.get('http://example.com', () => {
+                        throw new MockNetworkError('EAI_AGAIN');
+                    }
+                )
+            ],
+            async function(server) {
+                await using authScrobbler = new TestAuthScrobbler();
+                await authScrobbler.restart({forceInit: true});
+                const heartbeat = await settledHeartbeat(authScrobbler);
+                expect(authScrobbler.isReady()).to.be.false;
+
+                server.use(http.get('http://example.com', () => new HttpResponse(null, {status: 200})));
+                await heartbeat.executeAsync();
+
+                expect(authScrobbler.isReady()).to.be.true;
+                for(let i = 0; i < 2000 && !authScrobbler.scrobbling; i++) {
+                    await sleep(1);
+                }
+                expect(authScrobbler.scrobbling).to.be.true;
+            }
+        ));
+
+    it('Does not retry initialization immediately after a failed start',
+        withRequestInterception(
+            [
+                http.get('http://example.com', () => {
+                        throw new MockNetworkError('EAI_AGAIN');
+                    }
+                )
+            ],
+            async function() {
+                await using authScrobbler = new TestAuthScrobbler();
+                let inits = 0;
+                const orig = authScrobbler.initialize.bind(authScrobbler);
+                authScrobbler.initialize = (...args: Parameters<typeof orig>) => {
+                    inits++;
+                    return orig(...args);
+                };
+
+                expect(await authScrobbler.start({forceInit: true})).to.be.false;
+                await sleep(50);
+                await settledHeartbeat(authScrobbler);
+
+                expect(inits).eq(1);
+            }
+        ));
 });
 
 const normalizedScrobbler = async () => {
