@@ -146,7 +146,7 @@ export default class DiscordScrobbler extends AbstractScrobbleClient {
                 stale: false,
                 orphaned: false
             }
-        }).activity;
+        }, {statusDisplay: this.config.data.statusDisplay}).activity;
     }
 
     doScrobble = async (playObj: PlayObject) => {

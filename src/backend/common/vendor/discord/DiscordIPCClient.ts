@@ -121,7 +121,7 @@ export class DiscordIPCClient extends DiscordAbstractClient {
             await this.sendClearActivity();
             return;
         }
-        const { activity: msActivity, artUrl } = playStateToActivityData(data);
+        const { activity: msActivity, artUrl } = playStateToActivityData(data, {statusDisplay: this.config.statusDisplay});
         const assets = await this.getArtAsset(data.play, artUrl, false);
         if (assets !== undefined) {
             const {

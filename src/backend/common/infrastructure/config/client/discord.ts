@@ -26,6 +26,10 @@ const ipcTransform = z.transform((val: string, ctx) => {
     return [parseInt(sp[1]), sp[0]]
 })
 
+export const statusDisplaySchema = z.enum(['artist', 'track']);
+
+export type StatusDisplay = z.infer<typeof statusDisplaySchema>;
+
 export const discordDataSchema = z.object({
     token: z.string().optional(),
     applicationId: z.string().optional(),
@@ -34,6 +38,11 @@ export const discordDataSchema = z.object({
     statusOverrideAllow: z.array(statusTypeSchema).optional(),
     listeningActivityAllow: z.union([z.string(), z.array(z.string())]).optional(),
     // config is validated more than once, so already-parsed [port, host] tuples must be accepted too
+    statusDisplay: statusDisplaySchema.optional().meta({
+        description: "Which field Discord shows in the status text under your name (member list/profile preview). `artist` or `track`",
+        default: "artist",
+        examples: ["artist", "track"]
+    }),
     ipcLocations: z.array(z.union([z.tuple([z.number(), z.string()]), z.string().pipe(ipcTransform)])).optional()
 });
 
@@ -45,6 +54,7 @@ const envDataSchema = z.object({
     DISCORD_APPLICATION_ID: discordDataSchema.shape.applicationId,
     DISCORD_IPC_LOCATIONS: z.string().optional().pipe(transformSplitMaybeString),
     DISCORD_ARTWORK_DEFAULT_URL: discordDataSchema.shape.artworkDefaultUrl,
+    DISCORD_STATUS_DISPLAY: discordDataSchema.shape.statusDisplay,
     DISCORD_STATUS_OVERRIDE_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(discordDataSchema.shape.statusOverrideAllow.meta())),
     DISCORD_LISTENING_ACTIVITY_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(discordDataSchema.shape.listeningActivityAllow.meta())),
 });
@@ -59,6 +69,7 @@ export const envSchemas: EnvClientSchema<typeof envDataSchema, DiscordClientConf
                 applicationId: partial.DISCORD_APPLICATION_ID,
                 ipcLocations: partial.DISCORD_IPC_LOCATIONS,
                 artworkDefaultUrl: partial.DISCORD_ARTWORK_DEFAULT_URL,
+                statusDisplay: partial.DISCORD_STATUS_DISPLAY,
                 statusOverrideAllow: partial.DISCORD_STATUS_OVERRIDE_ALLOW as StatusType[],
                 listeningActivityAllow: partial.DISCORD_LISTENING_ACTIVITY_ALLOW
             }
@@ -109,6 +120,7 @@ export const discordStrongDataSchema = discordDataSchema.extend({
     // always populated by configToStrong
     statusOverrideAllow: z.array(statusTypeSchema),
     listeningActivityAllow: z.array(z.string()),
+    statusDisplay: statusDisplaySchema,
     //ipcLocations: z.array(z.union([z.string(), z.tuple([z.number(),z.string()])])).optional()
 });
 
