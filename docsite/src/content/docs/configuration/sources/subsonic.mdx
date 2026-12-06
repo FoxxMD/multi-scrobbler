@@ -15,16 +15,23 @@ This Source can be used for any application that implements the [Subsonic API](h
 
 <DetailsAdmo type="warning" summary="Known Issues">
 
-* Multiple artists are reported as one value and cannot be separated
 * If using [Airsonic Advanced](https://github.com/airsonic-advanced/airsonic-advanced) the password used (under **Credentials**) must be **Decodable**
 
 </DetailsAdmo>
 
 <DetailsAdmo type="tip" summary="Recommended Alternative Sources">
 
-If your service supports scrobbling to **Listenbrainz** (such as Navidrome), considering using a [**Listenbrainz (Endpoint)** Source](/configuration/sources/listenbrainz-endpoint) instead of this one.
+If your service supports scrobbling to **Listenbrainz** (such as Navidrome), you may want to use [**Listenbrainz (Endpoint)** Source](/configuration/sources/listenbrainz-endpoint) instead of this one.
 
-Service-specific scrobble implementations tend to be more accurate and provide more information (multiple artists) compared to the Subsonic API.
+Pros of Listenbrainz (Endpoint) Source:
+
+* *May* support better artist/album information (MBIDs, multiple artists if this Subsonic Source does not report them correctly)
+* Offline scrobbling from a third-party client usually triggers the built-in Listenbrainz scrobbling from the server; this Subsonic Source would not catch those
+
+Cons of Listenbrainz (Endpoint) Source:
+
+* No live album art support
+* Now Playing is less granular
 
 </DetailsAdmo>
 
