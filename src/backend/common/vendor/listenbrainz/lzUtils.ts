@@ -95,6 +95,7 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
         isrc: msIsrc,
         tracknumber: msTracknumber,
         artist_mbids: msArtistMbids,
+        duration_ms: msDurationMs,
         // properties we always (re)build from the Play, never pass through
         /* eslint-disable @typescript-eslint/no-unused-vars */
         artist_names: _artistNames,
@@ -190,6 +191,8 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
                 // put this first so we don't overwrite any properties we've explicitly enumerated
                 ...msAdditionalRest,
                 duration: duration !== undefined ? Math.round(duration) : undefined,
+                // LZ rejects listens that contain both duration and duration_ms
+                duration_ms: duration === undefined ? msDurationMs : undefined,
                 track_mbid: creditMbid(track, 'track'),
                 recording_mbid: creditMbid(track, 'recording'),
                 artist_mbids: artistMbids.length > 0 ? artistMbids : msArtistMbids,
