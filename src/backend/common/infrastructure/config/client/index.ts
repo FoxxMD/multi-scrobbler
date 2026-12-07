@@ -137,6 +137,20 @@ export const commonClientOptionsSchema = z.object({
         examples: [true]
     }),
     /**
+     * When checking for an existing scrobble, the most seconds apart two plays of the same track can be and still be the same listen.
+     *
+     * By default this depends on the Source a play came from: 10 seconds, or 60 seconds for Sources that do not know exactly when a track started (subsonic, ytmusic, applemusic).
+     *
+     * Raise it when the same listen reaches this Client from two Sources whose timestamps differ by more than that,
+     * IE Apple Music history (timestamped when MS notices the track) and a desktop scrobbler that reports to Listenbrainz.
+     *
+     * @examples [60]
+     * */
+    duplicateTimeThreshold: z.number().nonnegative().optional().meta({
+        description: "When checking for an existing scrobble, the most seconds apart two plays of the same track can be and still be the same listen. Defaults to 10, or 60 for Sources that do not know exactly when a track started.",
+        examples: [60]
+    }),
+    /**
      * Minimum time (milliseconds) to wait between scrobbles sent to this Client
      *
      * Some Clients have a minimum interval to respect the service's rate limits. A lower value is raised to that minimum.
