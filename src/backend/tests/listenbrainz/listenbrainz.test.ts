@@ -536,6 +536,20 @@ describe('Listenbrainz Endpoint Behavior', function() {
 
     });
 
+    it('Should not set both duration and duration_ms', function() {
+
+        const withDuration = generatePlay({duration: 317, meta: {brainz: {additionalInfo: {duration_ms: 316890}}}});
+        const withDurationInfo = playToListenPayload(withDuration).track_metadata.additional_info!;
+        expect(withDurationInfo.duration).to.eq(317);
+        expect(withDurationInfo.duration_ms).to.be.undefined;
+
+        const onlyMs = generatePlay({duration: undefined, meta: {brainz: {additionalInfo: {duration_ms: 316890}}}});
+        const onlyMsInfo = playToListenPayload(onlyMs).track_metadata.additional_info!;
+        expect(onlyMsInfo.duration).to.be.undefined;
+        expect(onlyMsInfo.duration_ms).to.eq(316890);
+
+    });
+
 });
 
 
