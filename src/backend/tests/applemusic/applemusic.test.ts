@@ -1,4 +1,5 @@
-import { describe, it } from 'mocha';
+import { afterEach, beforeEach, describe, it } from 'mocha';
+import sinon from 'sinon';
 import { loggerTest } from "@foxxmd/logging";
 import chai, { expect } from 'chai';
 import asPromised from 'chai-as-promised';
@@ -8,7 +9,8 @@ import EventEmitter from "events";
 import { generatePlay, generatePlays } from '../../../core/tests/utils/PlayTestUtils.ts';
 import type { AppleMusicSourceConfig } from '../../common/infrastructure/config/source/applemusic.ts';
 import { sleep } from '../../utils.ts';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
+import type { PlayObject } from '../../../core/PlaySchema.ts';
 
 chai.use(asPromised);
 
@@ -244,6 +246,100 @@ describe('Apple Music - Timestamp Estimation', function () {
         
         const diffMiddleToOldest = middlePlayTime!.diff(oldestPlayTime!, 'seconds');
         expect(diffMiddleToOldest).to.be.closeTo(200, 1);
+    });
+});
+
+describe('Apple Music - Player Mode', function () {
+
+    let clock: sinon.SinonFakeTimers;
+    const start = dayjs('2026-01-01T12:00:00Z');
+
+    beforeEach(function () {
+        // only Date: players compare against the current time, the database still needs real timers
+        clock = sinon.useFakeTimers({now: start.valueOf(), toFake: ['Date']});
+    });
+
+    afterEach(function () {
+        clock.restore();
+    });
+
+    const createPlayerModeSource = async () => {
+        const source = await createAppleMusicSource({
+            config: {
+                data: {token: 'mock-token', mediaUserToken: 'mock-media', interval: 10},
+                options: {playerMode: true}
+            }
+        });
+        // emulating init, get history to use as base truth without discovering tracks
+        const history = generatePlays(5, {duration: 180});
+        source.parseRecentAgainstResponse(history);
+        source.polling = true;
+        return {source, history};
+    }
+
+    const pollAt = async (source: AppleMusicSource, history: PlayObject[], at: Dayjs) => {
+        clock.setSystemTime(at.valueOf());
+        return source.parseRecentAsPlayer(history);
+    }
+
+    // polls every 10s from `from` to `to` (inclusive) with the same history, returning everything discovered
+    const pollBetween = async (source: AppleMusicSource, history: PlayObject[], from: Dayjs, to: Dayjs) => {
+        const discovered: PlayObject[] = [];
+        for(let t = from; !t.isAfter(to); t = t.add(10, 'seconds')) {
+            discovered.push(...await pollAt(source, history, t));
+        }
+        return discovered;
+    }
+
+    it(`Does not discover tracks already in history when polling starts`, async function () {
+        const {source, history} = await createPlayerModeSource();
+
+        expect(await pollBetween(source, history, start, start.add(10, 'minutes'))).length(0);
+    });
+
+    it(`Discovers a track played long enough, timestamped when it was first seen at the top`, async function () {
+        const {source, history} = await createPlayerModeSource();
+
+        const listened = generatePlay({duration: 200}, {comment: 'listened'});
+        const withListened = [listened, ...history.slice(0, 4)];
+        expect(await pollBetween(source, withListened, start, start.add(190, 'seconds'))).length(0);
+
+        const next = generatePlay({duration: 200}, {comment: 'next'});
+        const discovered = await pollAt(source, [next, ...withListened.slice(0, 4)], start.add(200, 'seconds'));
+
+        expect(discovered).length(1);
+        expect(discovered[0].data.track?.name).eq(listened.data.track?.name);
+        expect(discovered[0].data.playDate!.unix()).eq(start.unix());
+        expect(discovered[0].meta.newFromSource).eq(true);
+    });
+
+    it(`Does not discover a skipped track`, async function () {
+        const {source, history} = await createPlayerModeSource();
+
+        const skipped = generatePlay({duration: 200}, {comment: 'skipped'});
+        const withSkipped = [skipped, ...history.slice(0, 4)];
+        expect(await pollAt(source, withSkipped, start)).length(0);
+
+        const next = generatePlay({duration: 200}, {comment: 'next'});
+        const withNext = [next, ...withSkipped.slice(0, 4)];
+        expect(await pollAt(source, withNext, start.add(10, 'seconds'))).length(0);
+
+        // the skipped track is not discovered later either
+        const discovered = await pollBetween(source, withNext, start.add(20, 'seconds'), start.add(30, 'minutes'));
+        expect(discovered.map(x => x.data.track?.name)).not.include(skipped.data.track?.name);
+    });
+
+    it(`Discovers the last track once it has been at the top for longer than its duration`, async function () {
+        const {source, history} = await createPlayerModeSource();
+
+        const last = generatePlay({duration: 120}, {comment: 'last'});
+        const withLast = [last, ...history.slice(0, 4)];
+
+        // still reported as playing for duration + one interval, then the Player goes stale and its play is discovered
+        const discovered = await pollBetween(source, withLast, start, start.add(30, 'minutes'));
+
+        expect(discovered).length(1);
+        expect(discovered[0].data.track?.name).eq(last.data.track?.name);
     });
 });
 

@@ -165,6 +165,18 @@ If Multi-Scrobbler polled when the top track was Song A, and polls again after i
 
 If you ever experience false positives (tracks being scrobbled that you didn't actually re-listen to), you can disable this recovery behavior with `"recoverUnchangedTopHistory": false` in your config options or by setting the `APPLEMUSIC_RECOVER_UNCHANGED_TOP_HISTORY=false` env var.
 
+#### Player Mode
+
+Apple Music adds a track to history as soon as it starts, however briefly it played, so by default every skipped track is scrobbled.
+
+With File/AIO option `"playerMode": true` or ENV `APPLEMUSIC_PLAYER_MODE=true`, MS treats the track at the top of history as the one playing now and follows it like a [Player](/configuration/sources#by-data-source-of-truth):
+
+* a play is only scrobbled after it stayed at the top long enough to pass the [scrobble thresholds](/configuration/sources#scrobble-thresholds), so skipped tracks are not scrobbled
+* the play is timestamped when MS first saw it at the top
+* the track is reported as **Now Playing** to Clients that support it
+
+History has no playback state, so the top track counts as playing for at most its duration (plus one polling interval). A pause is not visible, a track played on repeat with nothing in between is scrobbled once, and [Duplicate Play Recovery](#duplicate-play-recovery) is not used. Lower the polling `interval` for more accurate listen times.
+
 #### Album name normalization
 
 The Apple Music API appends ` - EP` or ` - Single` to the album name for EPs and singles. These suffixes are *not* part of the official names of the album and can cause issues when trying to scrobble or match metadata.
