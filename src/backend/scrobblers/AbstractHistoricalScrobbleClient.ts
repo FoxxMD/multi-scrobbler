@@ -5,7 +5,7 @@ import type {ComponentMigrationSelect} from "../common/database/drizzle/drizzleT
 import type {ErrorIsh} from "../../core/ErrorUtils.ts";
 import { DrizzlePlayHistoricalRepository, playToRepositoryCreatePlayHistoricalOpts, type RepositoryCreatePlayHistoricalOpts } from "../common/database/drizzle/repositories/PlayHistoricalRepository.ts";
 import { spawn, isAbortError, abortable } from 'abort-controller-x';
-import { generateLoggableAbortReason, PlayParkedError } from "../common/errors/MSErrors.ts";
+import { generateLoggableAbortReason, PlayParkedError, SimpleError } from "../common/errors/MSErrors.ts";
 import { childLogger, type Logger } from "@foxxmd/logging";
 import { buildTrackString } from "../../core/MusicMetadata.ts";
 import type { PlayObject } from "../../core/PlaySchema.ts";
@@ -673,7 +673,13 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
     public async scrobble(playObj: PlayObject, opts?: { delay?: number | false, signal?: AbortSignal }): Promise<PlayObject> {
         const res = await super.scrobble(playObj, opts);
         if(this.addScrobbleToHistorical) {
-            await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: res})]);
+            // the play is already scrobbled upstream: failing here would make the queue retry it and scrobble it again
+            // (IE the mirror sync already pulled this record in, so its uid is taken)
+            try {
+                await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: res})], {allowFailures: true});
+            } catch (e) {
+                this.logger.warn(new SimpleError(`Scrobbled but could not add it to the historical mirror => ${buildTrackString(res)}`, {cause: e}));
+            }
         }
         return res;
     }
