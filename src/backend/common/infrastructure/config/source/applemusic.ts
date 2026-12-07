@@ -86,6 +86,24 @@ export const appleMusicOptions = z.object({
             default: true,
             examples: [true]
         }),
+        /**
+         * Treat the track at the top of Apple Music history as the one playing now
+         *
+         * Apple Music adds a track to history as soon as it starts, however briefly it plays, and history has no timestamps.
+         * When enabled, MS follows the top track like a Player: a play is only scrobbled once it stayed on top long enough
+         * to pass the scrobble thresholds (so skipped tracks are not scrobbled), it is timestamped when MS first saw it,
+         * and the track can be reported as Now Playing.
+         *
+         * History has no playback state: a pause is not visible, and a track played on repeat with nothing in between is scrobbled once.
+         *
+         * @default false
+         * @examples [false, true]
+         */
+        playerMode: z.boolean().optional().meta({
+            description: "Treat the track at the top of Apple Music history as the one playing now, so skipped tracks are not scrobbled and Now Playing is reported",
+            default: false,
+            examples: [false, true]
+        }),
 });
 
 export type AppleMusicOptions = z.infer<typeof appleMusicOptions>;
@@ -110,7 +128,8 @@ const envDataSchema = z.object({
     APPLEMUSIC_ORIGIN_HEADER: appleMusicDataSchema.shape.origin,
     APPLEMUSIC_RECOVER_UNCHANGED_TOP_HISTORY: z.stringbool().optional().meta(envMetaNormalize(appleMusicOptions.shape.recoverUnchangedTopHistory.meta())),
     APPLEMUSIC_NORMALIZE_ALBUM: z.stringbool().optional().meta(envMetaNormalize(appleMusicOptions.shape.normalizeAlbum.meta())),
-    APPLEMUSIC_ENRICH_ISRC: z.stringbool().optional().meta(envMetaNormalize(appleMusicOptions.shape.enrichIsrc.meta()))
+    APPLEMUSIC_ENRICH_ISRC: z.stringbool().optional().meta(envMetaNormalize(appleMusicOptions.shape.enrichIsrc.meta())),
+    APPLEMUSIC_PLAYER_MODE: z.stringbool().optional().meta(envMetaNormalize(appleMusicOptions.shape.playerMode.meta()))
 });
 
 export const envSchemas: EnvSourceSchema<typeof envDataSchema, AppleMusicSourceConfig> = {
@@ -152,7 +171,8 @@ export const envSchemas: EnvSourceSchema<typeof envDataSchema, AppleMusicSourceC
             options: {
                 recoverUnchangedTopHistory: partial.APPLEMUSIC_RECOVER_UNCHANGED_TOP_HISTORY,
                 normalizeAlbum: partial.APPLEMUSIC_NORMALIZE_ALBUM,
-                enrichIsrc: partial.APPLEMUSIC_ENRICH_ISRC
+                enrichIsrc: partial.APPLEMUSIC_ENRICH_ISRC,
+                playerMode: partial.APPLEMUSIC_PLAYER_MODE
             }
         }
     }
