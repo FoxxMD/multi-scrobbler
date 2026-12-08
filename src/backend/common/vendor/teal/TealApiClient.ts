@@ -109,10 +109,11 @@ export class TealApiAuthenticatedClient extends AbstractTealApiClient {
         }
     }
 
-    async createScrobbleRecord(record: FmTealFeedPlay.Main): Promise<ScrobbleActionResult> {
+    async createScrobbleRecord(record: FmTealFeedPlay.Main, rkeyPlayDate?: Dayjs): Promise<ScrobbleActionResult> {
         const input: ComAtprotoRepoCreateRecord.$input = {
             repo: this.client.userData.did,
             collection: 'fm.teal.feed.play',
+            rkey: rkeyPlayDate !== undefined ? generateTID(rkeyPlayDate.toDate()) : undefined,
             record
         };
         try {

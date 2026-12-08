@@ -1,4 +1,4 @@
-import { type Logger } from "@foxxmd/logging";
+import type { Logger } from "@foxxmd/logging";
 import type EventEmitter from "events";
 import fs from 'node:fs';
 
@@ -145,7 +145,7 @@ export default class TealScrobbler extends AbstractHistoricalScrobbleClient {
         } = playObj;
 
         try {
-            const res = await this.client.createScrobbleRecord(playToRecord(playObj))
+            const res = await this.client.createScrobbleRecord(playToRecord(playObj), playObj.data.playDate)
             if (newFromSource) {
                 this.logger.info(`Scrobbled (New)     => (${source}) ${buildTrackString(playObj)}`);
             } else {
