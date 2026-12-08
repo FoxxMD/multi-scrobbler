@@ -72,7 +72,7 @@
     "@better-auth/core": "^1.7.15",
     "@better-auth/drizzle-adapter": "^1.7.15",
     "@donedeal0/superdiff": "^1.1.1",
-    "@ewanc26/tid": "^1.0.2",
+    "@ewanc26/tid": "^1.2.0",
     "@foxxmd/chromecast-client": "^1.0.4",
     "@foxxmd/get-version": "^0.0.3",
     "@foxxmd/load-balancer-proxy": "^1.0.1",
