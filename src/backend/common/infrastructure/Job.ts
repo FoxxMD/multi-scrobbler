@@ -1,4 +1,4 @@
-import type { LastfmFileFormat } from "../../../core/Job.ts";
+import type { ImportFileFormat } from "../../../core/Job.ts";
 
 /** Resume position of a time-range (API) import. All times are unix ms */
 export interface JobImportCursorApi {
@@ -24,7 +24,7 @@ export interface JobImportFile {
     /** absolute path */
     path: string
     originalName: string
-    format: LastfmFileFormat
+    format: ImportFileFormat
     /** bytes */
     size: number
     /** true => uploaded through MS and deleted with the job. false => placed by the user, never deleted */

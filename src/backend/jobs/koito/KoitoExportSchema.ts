@@ -13,20 +13,20 @@ export const KoitoExportArtistSchema = z.object({
     image_url: z.string().nullish(),
     mbid: MbidSchema,
     is_primary: z.boolean().optional(),
-    aliases: z.array(AliasSchema)
+    aliases: z.array(AliasSchema).min(1)
 });
 
 export const KoitoExportAlbumSchema = z.object({
     image_url: z.string().nullish(),
     mbid: MbidSchema,
-    aliases: z.array(AliasSchema),
+    aliases: z.array(AliasSchema).min(1),
     various_artists: z.boolean().optional()
 });
 
 export const KoitoExportTrackSchema = z.object({
     mbid: MbidSchema,
     duration: z.number().nullish(),
-    aliases: z.array(AliasSchema)
+    aliases: z.array(AliasSchema).min(1)
 });
 
 export const KoitoExportListenSchema = z.object({

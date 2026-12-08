@@ -340,7 +340,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                     <FileUpload.List showSize/>
                                 </FileUpload.Root>
                                 <Field.HelperText>
-                                    A CSV or JSON export from lastfm.ghan.nl, or a CSV from benjaminbenben. Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
+                                    A CSV or JSON export from lastfm.ghan.nl, a CSV from benjaminbenben, or a JSON export from Koito. Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
                                 </Field.HelperText>
                                 <FormFieldErrors field={field}/>
                             </Field.Root>}

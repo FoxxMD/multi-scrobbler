@@ -23,7 +23,7 @@ import { toJobApiJson } from "../jobs/jobApi.ts";
 import { componentHookStages, isKoitoImportSource, isLastfmImportSource, JobConfigError, jobUploadsDir, type JobManager } from "../jobs/JobManager.ts";
 import { JobConflictError, mirrorLockKey } from "../jobs/JobRunner.ts";
 import type { StartedTask } from "../jobs/MirrorService.ts";
-import { detectLastfmFileFormat, UnsupportedFileError } from "../jobs/lastfm/lastfmFiles.ts";
+import { detectImportFileFormat, UnsupportedFileError } from "../jobs/lastfm/lastfmFiles.ts";
 
 type Router = ReturnType<typeof createTypedRouter>;
 
@@ -376,7 +376,7 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                     originalName = name;
                     managed = false;
                 }
-                const format = await detectLastfmFileFormat(filePath);
+                const format = await detectImportFileFormat(filePath);
                 importFile = {path: filePath, originalName, format, size: (await stat(filePath)).size, managed};
                 resolveMirror = await importMirror();
             }

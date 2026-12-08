@@ -35,8 +35,8 @@ export interface MirrorSegment {
     jobId: number | null
 }
 
-export const LASTFM_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv'] as const;
-export type LastfmFileFormat = typeof LASTFM_FILE_FORMATS[number];
+export const IMPORT_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv', 'koito-json'] as const;
+export type ImportFileFormat = typeof IMPORT_FILE_FORMATS[number];
 
 
 /** Runtime state of a process, not persisted */
@@ -52,7 +52,7 @@ export interface JobProcessRuntimeJson {
 }
 
 export type JobImportOriginJson = { kind: 'component', componentId: number | null, name?: string }
-    | { kind: 'file', originalName: string, format: LastfmFileFormat, size: number }
+    | { kind: 'file', originalName: string, format: ImportFileFormat, size: number }
     | { kind: 'mirror' };
 
 export const JOB_EXPORT_ORDERS = ['asc', 'desc'] as const;

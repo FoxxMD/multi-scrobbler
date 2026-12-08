@@ -7,7 +7,7 @@ import customParseFormat from "dayjs/plugin/customParseFormat.js";
 import parser from "stream-json/parser.js";
 import pick from "stream-json/filters/pick.js";
 import streamValues from "stream-json/streamers/stream-values.js";
-import type { LastfmFileFormat } from "../../../core/Job.ts";
+import type { ImportFileFormat } from "../../../core/Job.ts";
 import type { LastfmTrackLike } from "./lastfmRecords.ts";
 
 dayjs.extend(utc);
@@ -32,9 +32,12 @@ const readHead = (path: string): string => {
 }
 
 /** Sniff the start of a file. Throws UnsupportedFileError when no known export format matches */
-export const detectLastfmFileFormat = async (path: string): Promise<LastfmFileFormat> => {
+export const detectImportFileFormat = async (path: string): Promise<ImportFileFormat> => {
     const head = readHead(path);
     const trimmed = head.trimStart();
+    if (trimmed.startsWith('{') && head.includes('"listens"')) {
+        return 'koito-json';
+    }
     if (trimmed.startsWith('[')) {
         return 'lastfm-ghan-json';
     }
@@ -47,7 +50,7 @@ export const detectLastfmFileFormat = async (path: string): Promise<LastfmFileFo
     if (dateMatch !== null && dayjs.utc(dateMatch[1], BENJAMIN_DATE_FORMAT, true).isValid()) {
         return 'lastfm-benjamin-csv';
     }
-    throw new UnsupportedFileError('File is not a supported Last.fm export. Supported: lastfm.ghan.nl JSON or CSV, benjaminbenben.com CSV');
+    throw new UnsupportedFileError('File is not a supported export. Supported: Koito JSON, Last.fm lastfm.ghan.nl JSON or CSV, benjaminbenben.com CSV');
 }
 
 export interface FileTrackStream {
@@ -116,7 +119,7 @@ const ghanJsonStream = (path: string): FileTrackStream => {
     };
 }
 
-export const readLastfmFile = (path: string, format: LastfmFileFormat): FileTrackStream => {
+export const readLastfmFile = (path: string, format: ImportFileFormat): FileTrackStream => {
     switch (format) {
         case 'lastfm-ghan-json':
             return ghanJsonStream(path);
@@ -124,5 +127,7 @@ export const readLastfmFile = (path: string, format: LastfmFileFormat): FileTrac
             return csvStream(path, true, ghanCsvRowToTrack);
         case 'lastfm-benjamin-csv':
             return csvStream(path, ['artist', 'album', 'title', 'date'], benjaminRowToTrack);
+        default:
+            throw new Error(`${format} is not a Last.fm file format`);
     }
 }

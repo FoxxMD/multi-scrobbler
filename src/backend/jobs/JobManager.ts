@@ -16,6 +16,7 @@ import { JobPlayCleanup, type JobPlayCleanupProgress, type JobPlayCleanupResult 
 import { randomUUID } from "node:crypto";
 import { DrizzlePlayRepository } from "../common/database/drizzle/repositories/PlayRepository.ts";
 import { type ClientJobPlaysSummaryJson, isLockedMirror } from "../../core/Job.ts";
+import { KoitoFileImportProvider } from "./koito/KoitoFileImportProvider.ts";
 import { LastfmFileImportProvider } from "./lastfm/LastfmFileImportProvider.ts";
 import { LastfmApiImportProvider, type LastfmImportSource } from "./lastfm/LastfmApiImportProvider.ts";
 import LastfmApiClient from "../common/vendor/LastfmApiClient.ts";
@@ -79,6 +80,9 @@ export const componentHookStages = (component: object | undefined, hook: 'preCom
 
 export const createDefaultProvider = (job: JobSelect, resolveComponent: ComponentResolver): ImportProvider | undefined => {
     if(job.importFile !== null) {
+        if(job.importFile.format === 'koito-json') {
+            return new KoitoFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
+        }
         return new LastfmFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
     }
     if(job.componentFromId === null) {

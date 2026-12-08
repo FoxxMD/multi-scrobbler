@@ -17,11 +17,13 @@ export interface KoitoImportSource {
 const norm = (val: string | undefined) => (val ?? '').trim().toLocaleLowerCase();
 
 /** Koito listens have no id of their own, so the key is the second played + a hash of the raw artists (order-independent) and title */
-export const koitoRawKey = (listen: ListenObjectResponse, uts: number): string => {
-    const artists = (listen.track.artists ?? []).map(x => norm(x.name)).sort().join('\u0001');
-    const hash = createHash('sha1').update(`${artists}\u0000${norm(listen.track.title)}`).digest('hex').slice(0, 16);
+export const koitoKey = (artistNames: string[], title: string, uts: number): string => {
+    const artists = artistNames.map(norm).sort().join('\u0001');
+    const hash = createHash('sha1').update(`${artists}\u0000${norm(title)}`).digest('hex').slice(0, 16);
     return `koito:${uts}:${hash}`;
 }
+
+export const koitoRawKey = (listen: ListenObjectResponse, uts: number): string => koitoKey((listen.track.artists ?? []).map(x => x.name), listen.track.title, uts);
 
 export const koitoListenToRecord = (listen: ListenObjectResponse): ImportRecord => {
     const play = listenObjectResponseToPlay(listen);
