@@ -673,8 +673,16 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
     public async scrobble(playObj: PlayObject, opts?: { delay?: number | false, signal?: AbortSignal }): Promise<PlayObject> {
         const res = await super.scrobble(playObj, opts);
         if(this.addScrobbleToHistorical) {
-            await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: res})]);
+            // the mirror keys plays by their upstream record id (same as the sync), not the source's playId which may be shared with other plays
+            const recordId = this.getScrobbledRecordId(res);
+            const mirrorPlay = recordId !== undefined ? {...res, meta: {...res.meta, playId: recordId}} : res;
+            await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: mirrorPlay})]);
         }
         return res;
+    }
+
+    /** The id of the upstream record created by a scrobble (IE atproto rkey), if the Client can determine it from the scrobble response */
+    protected getScrobbledRecordId(play: PlayObject): string | undefined {
+        return undefined;
     }
 }
