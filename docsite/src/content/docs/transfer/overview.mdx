@@ -44,12 +44,6 @@ On the **Job** page, **skipped** is the number of imported Plays that were not a
 
 </details>
 
-<Aside type="note">
-
-Only Last.fm data sources are available now because of the [API key deadline](/configuration/clients/lastfm). More sources will come later.
-
-</Aside>
-
 ## 3. Export to a Client
 
 In the **Export** section, select the Clients that get the Plays. Each Client exports separately and has its own progress and controls.
@@ -255,10 +249,11 @@ flowchart TB
 
 Multi-Scrobbler accepts files from these export tools:
 
-| Exporter | Format | Notes |
-|---|---|---|
-| [lastfm.ghan.nl](https://lastfm.ghan.nl/export/) | JSON or CSV | Recommended. Timestamps to the second, and MusicBrainz IDs are kept. |
-| [benjaminbenben](https://benjaminbenben.com/lastfm-to-csv/) | CSV | Timestamps only to the minute. See the note below. |
+| Exporter                                                    | Type    | Format      | Notes                                                                |
+| :---------------------------------------------------------- | ------- | ----------- | -------------------------------------------------------------------- |
+| [lastfm.ghan.nl](https://lastfm.ghan.nl/export/)            | Last.fm | JSON or CSV | Recommended. Timestamps to the second, and MusicBrainz IDs are kept. |
+| [benjaminbenben](https://benjaminbenben.com/lastfm-to-csv/) | Last.fm | CSV         | Timestamps only to the minute. See the note below.                   |
+| Koito Export                                                | Koito   | JSON        | Native Koito export functionality                                    |
 
 <DetailsAdmo type="note" summary="benjaminbenben files">
 
