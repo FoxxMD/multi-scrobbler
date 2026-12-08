@@ -191,6 +191,14 @@ export type SubmitPayload = z.infer<typeof submitPayloadSchema>;
 //
 
 export interface AdditionalTrackInfoResponse extends SubmitListenAdditionalTrackInfo {
+    /** MessyBrainz msid
+     * 
+     * This is built from (recording, artist_credit, release, track_number, duration) tuple.
+     * It returns the earliest existing MSID for that tuple.
+     * Identical submitted metadata therefore gets the same MSID every time.
+     * 
+     * DO NOT use this as an atomic ID for a listenbrainz listen
+     * */
     recording_msid?: RecordingMsid;
 }
 
@@ -203,6 +211,14 @@ export interface ListenResponse {
 
     inserted_at?: number;
     listened_at: number;
+    /** MessyBrainz msid
+     * 
+     * This is built from (recording, artist_credit, release, track_number, duration) tuple.
+     * It returns the earliest existing MSID for that tuple.
+     * Identical submitted metadata therefore gets the same MSID every time.
+     * 
+     * DO NOT use this as an atomic ID for a listenbrainz listen
+     * */
     recording_msid?: RecordingMsid;
     track_metadata: TrackResponse;
 }

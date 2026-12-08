@@ -484,7 +484,10 @@ export const listenToNaivePlayWithDecisions = (listen: ListenResponse, opts?: Li
             extractArtists = true
         } = opts ?? {};
 
-        const playId = recording_msid ?? aRecordingMsid;
+        // the MSID identifies the submitted track metadata, not the listen: identical metadata gets the same MSID every time.
+        // ListenBrainz identifies a listen by user + listened_at + MSID, so playId (atomic per play) needs the timestamp too
+        const msid = recording_msid ?? aRecordingMsid;
+        const playId = msid !== undefined ? `${msid}-${listened_at}` : undefined;
         const trackId = aRecordingMbid ?? mRecordingMbid;
         let dur = aDuration;
         if (dur === undefined && aDurationMs !== undefined) {

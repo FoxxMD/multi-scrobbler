@@ -281,6 +281,28 @@ describe('Listenbrainz Response Behavior', function() {
     })
 });
 
+describe('#PlayParse Listenbrainz playId', function() {
+
+    const listen = (listened_at: number, msid?: string): ListenPayload => ({
+        listened_at,
+        track_metadata: {artist_name: 'Artist A', track_name: 'Track A', additional_info: {recording_msid: msid}}
+    });
+
+    it('Differs for the same MSID at different listened_at', function() {
+        const a = listenPayloadToPlay(listen(1000, 'msid-1'));
+        const b = listenPayloadToPlay(listen(2000, 'msid-1'));
+        expect(a.meta.playId).to.not.eq(b.meta.playId);
+    });
+
+    it('Is stable for the same MSID and listened_at', function() {
+        expect(listenPayloadToPlay(listen(1000, 'msid-1')).meta.playId).eq(listenPayloadToPlay(listen(1000, 'msid-1')).meta.playId);
+    });
+
+    it('Is undefined without an MSID', function() {
+        expect(listenPayloadToPlay(listen(1000)).meta.playId).is.undefined;
+    });
+});
+
 describe('Listenbrainz Endpoint Behavior', function() {
 
     it('Passes through unused additionalInfo properties to additional_info', function() {
