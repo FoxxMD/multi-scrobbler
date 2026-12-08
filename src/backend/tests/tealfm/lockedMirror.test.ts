@@ -231,6 +231,49 @@ describe('#tealfm Locked mirror', function () {
         expect(mirror.coverage).eql([[now - 36 * day, now - 32 * day], [from, to]]);
     });
 
+    it('a full sync with wipe deletes the whole mirror and its coverage first, then mirrors the window', async function () {
+        const {t, mirrors} = await buildTeal();
+        const day = 24 * 60 * 60 * 1000;
+        const now = Date.now();
+        // a wrongly stored play (IE keyed by a source playId) inside the window and an old one outside of it
+        await seed(t, now - 10 * day);
+        await seed(t, now - 40 * day);
+        t.synced = true;
+        t.lastImportSuccess = dayjs(now - day);
+        await t.useLockedMirror();
+        await mirrors.addCoverage(t.mirrorId, [now - 50 * day, now - day], t.coverageTag);
+
+        const seenAtParse: number[] = [];
+        t.getCarFile = async () => 'car';
+        t.parseScrobblesFromCar = async () => {
+            // the wipe happened before the CAR is read
+            seenAtParse.push((await t.db.select().from(playsHistorical).where(eq(playsHistorical.mirrorId, t.mirrorId))).length);
+            await seed(t, now - 10 * day + 1, t.mirrorId);
+        };
+        t.hydrateHistoricalScrobbles(false, true, true);
+        await t.importPromise;
+
+        expect(t.synced).true;
+        expect(seenAtParse).eql([0]);
+        const mirrorRows = await t.db.select().from(playsHistorical).where(eq(playsHistorical.mirrorId, t.mirrorId));
+        expect(mirrorRows.map((x: any) => x.uid)).eql([`rkey${now - 10 * day + 1}`]);
+        // only the window is covered again, the 50 day old coverage is gone
+        const [[from, to]] = (await mirrors.getById(t.mirrorId))!.coverage;
+        expect(to - from).eq(30 * day);
+    });
+
+    it('a full sync without wipe keeps stored plays', async function () {
+        const {t} = await buildTeal();
+        const now = Date.now();
+        await seed(t, now - 1000);
+        await t.useLockedMirror();
+        t.getCarFile = async () => 'car';
+        t.parseScrobblesFromCar = async () => undefined;
+        t.hydrateHistoricalScrobbles();
+        await t.importPromise;
+        expect(await t.db.select().from(playsHistorical)).length(1);
+    });
+
     it('with keepAllHistory, syncs again when only the window was mirrored, then keeps everything', async function () {
         const {t, mirrors} = await buildTeal('did:plc:abc', {keepAllHistory: true});
         const day = 24 * 60 * 60 * 1000;

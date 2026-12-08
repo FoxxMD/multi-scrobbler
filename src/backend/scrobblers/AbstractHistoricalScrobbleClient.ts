@@ -351,7 +351,33 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }
     }
 
-    hydrateHistoricalScrobbles(allowFailures: boolean = false, cleanup: boolean = true): void {
+    /**
+     * Delete every play of the mirror and all of its coverage. Call inside withCarLock.
+     * The plays are rebuildable from the PDS: a sync after this restores them, and anything not synced yet is mirrored on demand by an ensure pass.
+     * Returns how many plays were deleted
+     * */
+    protected async wipeMirror(): Promise<number> {
+        if(this.mirrorId === undefined) {
+            this.logger.warn('Cannot wipe the mirror because historical plays are not kept in one');
+            return 0;
+        }
+        // first, so an interrupted wipe never claims plays that are gone
+        await this.mirrorRepo.removeCoverage(this.mirrorId);
+        let deleted = 0;
+        while(true) {
+            const ids = await this.playsHistoricalRepo.findMirrorIds({mirrorId: this.mirrorId, limit: 1000});
+            if(ids.length === 0) {
+                break;
+            }
+            await this.playsHistoricalRepo.deleteWithInputs(ids);
+            deleted += ids.length;
+        }
+        this.logger.info(`Wiped ${deleted} plays from the mirror`);
+        return deleted;
+    }
+
+    /** @param wipe Delete everything in the mirror before the sync, so plays that were stored wrongly (IE duplicates) are not kept */
+    hydrateHistoricalScrobbles(allowFailures: boolean = false, cleanup: boolean = true, wipe: boolean = false): void {
         if(this.importAbortController !== undefined) {
             throw new Error('Cannot start a new import while one is already running');
         }
@@ -371,9 +397,12 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
             const startedAt = Date.now();
             const windowStart = this.windowStart(startedAt);
             try {
-                this.setStatus('Starting full mirror rebuild...');
+                this.setStatus(wipe ? 'Wiping mirror and starting full mirror rebuild...' : 'Starting full mirror rebuild...');
                 // coverage inside the lock, so a waiting pass sees what this sync covered
                 await this.withCarLock(async () => {
+                    if(wipe) {
+                        await this.wipeMirror();
+                    }
                     await this.doHydrateHistoricalScrobbles({signal, allowFailures, ranges: [[windowStart, startedAt]]});
                     if(this.mirrorId !== undefined) {
                         await this.mirrorRepo.addCoverage(this.mirrorId, [windowStart, startedAt], this.coverageTag);

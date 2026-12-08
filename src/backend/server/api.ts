@@ -833,22 +833,28 @@ Note: this is only supported by some components.`
         middleware: [componentAwareMiddle,jsonParser],
         tags: ['Plays'],
         summary: 'Hydrate Historical Plays',
-        bodySchema: z.object({type: z.enum(['full','recent']).optional().meta({
-            description: `Use \`full\` to initiate a complete sync of all history or \`recent\` to sync the last ~100 plays.`
-        })}).optional(),
+        bodySchema: z.object({
+            type: z.enum(['full','recent']).optional().meta({
+                description: `Use \`full\` to initiate a complete sync of all history or \`recent\` to sync the last ~100 plays.`
+            }),
+            wipe: z.boolean().optional().meta({
+                description: `With \`full\`, delete everything in the local mirror before syncing, so wrongly stored plays (IE duplicates) are removed. Ignored for \`recent\`.`
+            })
+        }).optional(),
         description: 'If the Source/Client supports Historical Play capabilities, this route requests a manual hydration of historical Plays'
     }, async (req, res, next) => {
         const {
             component,
             body: {
-                type: syncType = 'recent'
+                type: syncType = 'recent',
+                wipe = false
             }
         } = req as Omit<typeof req, 'body'> & {body: NonNullable<typeof req.body>};
 
         if(component instanceof AbstractHistoricalScrobbleClient) {
             component.logger.info('User requested historical play hydration');
             if(syncType === 'full') {
-                component.hydrateHistoricalScrobbles();
+                component.hydrateHistoricalScrobbles(false, true, wipe);
             } else {
                 component.syncRecentHistoricalScrobbles()
                 .then(() => null)
