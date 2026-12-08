@@ -10,8 +10,10 @@ import { asc, eq } from 'drizzle-orm';
 import { loggerTest } from '@foxxmd/logging';
 import TealScrobbler from '../../scrobblers/TealfmScrobbler.ts';
 import AbstractScrobbleClient from '../../scrobblers/AbstractScrobbleClient.ts';
+import { generatePlayHistoricalEntity } from '../../common/database/drizzle/entityUtils.ts';
 import { playsHistorical } from '../../common/database/drizzle/schema/schema.ts';
 import { generatePlay } from '../../../core/tests/utils/PlayTestUtils.ts';
+import { MirrorInsertError } from '../../common/errors/MSErrors.ts';
 import type { PlayObject } from '../../../core/PlaySchema.ts';
 
 const buildTeal = async () => {
@@ -65,5 +67,50 @@ describe('#tealfm Mirroring a scrobble', function () {
 
         const rows = await t.db.select().from(playsHistorical).orderBy(asc(playsHistorical.playedAt));
         expect(rows.map((x: {uid: string | null}) => x.uid)).eql(['rkeyA', 'rkeyB']);
+    });
+
+    it('returns the scrobbled play when it cannot be added to the mirror', async function () {
+        const t = await buildTeal();
+        const play = generatePlay({playDate: dayjs().subtract(5, 'minutes')}, {playId: 'source-play-id'});
+        // the mirror already has this record, so its uid is taken
+        await t.db.insert(playsHistorical).values(
+            generatePlayHistoricalEntity(play, {componentId: t.dbComponent.id, uid: 'rkeyTaken', mirrorId: null}));
+        const scrobbled = withResponse(play, 'rkeyTaken');
+        sinon.stub(AbstractScrobbleClient.prototype, 'scrobble').resolves(scrobbled);
+
+        const res = await t.scrobble(play);
+
+        expect(res).eq(scrobbled);
+        expect(await t.db.select().from(playsHistorical).where(eq(playsHistorical.uid, 'rkeyTaken'))).length(1);
+    });
+
+    it('returns the scrobbled play when the mirror insert throws', async function () {
+        const t = await buildTeal();
+        const play = generatePlay({playDate: dayjs().subtract(5, 'minutes')});
+        const scrobbled = withResponse(play, 'rkeyA');
+        sinon.stub(AbstractScrobbleClient.prototype, 'scrobble').resolves(scrobbled);
+        sinon.stub(t, 'createHistoricalPlays').rejects(new Error('db is gone'));
+
+        expect(await t.scrobble(play)).eq(scrobbled);
+    });
+
+    it('keeps only the latest mirror failure as a component warning', async function () {
+        const t = await buildTeal();
+        const first = generatePlay({playDate: dayjs().subtract(20, 'minutes')});
+        const second = generatePlay({playDate: dayjs().subtract(5, 'minutes')});
+        const other = new Error('unrelated warning');
+        t.warnings.push(other);
+        const stub = sinon.stub(AbstractScrobbleClient.prototype, 'scrobble');
+        stub.onFirstCall().resolves(withResponse(first, 'rkeyA'));
+        stub.onSecondCall().resolves(withResponse(second, 'rkeyB'));
+        sinon.stub(t, 'createHistoricalPlays').rejects(new Error('db is gone'));
+
+        await t.scrobble(first);
+        await t.scrobble(second);
+
+        const mirrorWarnings = t.warnings.filter((x: Error) => x instanceof MirrorInsertError);
+        expect(mirrorWarnings).length(1);
+        expect(mirrorWarnings[0].message).contains(second.data.track!.name);
+        expect(t.warnings).includes(other);
     });
 });

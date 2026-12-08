@@ -5,7 +5,7 @@ import type {ComponentMigrationSelect} from "../common/database/drizzle/drizzleT
 import type {ErrorIsh} from "../../core/ErrorUtils.ts";
 import { DrizzlePlayHistoricalRepository, playToRepositoryCreatePlayHistoricalOpts, type RepositoryCreatePlayHistoricalOpts } from "../common/database/drizzle/repositories/PlayHistoricalRepository.ts";
 import { spawn, isAbortError, abortable } from 'abort-controller-x';
-import { generateLoggableAbortReason, PlayParkedError } from "../common/errors/MSErrors.ts";
+import { generateLoggableAbortReason, MirrorInsertError, PlayParkedError } from "../common/errors/MSErrors.ts";
 import { childLogger, type Logger } from "@foxxmd/logging";
 import { buildTrackString } from "../../core/MusicMetadata.ts";
 import type { PlayObject } from "../../core/PlaySchema.ts";
@@ -705,7 +705,17 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
             // the mirror keys plays by their upstream record id (same as the sync), not the source's playId which may be shared with other plays
             const recordId = this.getScrobbledRecordId(res);
             const mirrorPlay = recordId !== undefined ? {...res, meta: {...res.meta, playId: recordId}} : res;
-            await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: mirrorPlay})]);
+            // the play is already scrobbled upstream: throwing here would make the queue retry it and scrobble it again.
+            // A missing mirror row is recoverable with a mirror resync, a duplicate upstream scrobble is not
+            try {
+                await this.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: mirrorPlay})], {allowFailures: true});
+            } catch (e) {
+                const err = new MirrorInsertError(`Scrobbled but could not add it to the historical mirror => ${buildTrackString(res)}`, {cause: e});
+                this.logger.warn(err);
+                // only the latest one is kept, so the dashboard shows the most recent issue
+                this.warnings = [...this.warnings.filter(x => !(x instanceof MirrorInsertError)), err];
+                this.emitComponentUpdate<Partial<ComponentClientApiJson>>({warnings: this.warnings});
+            }
         }
         return res;
     }
