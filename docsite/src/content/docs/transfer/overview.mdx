@@ -266,9 +266,11 @@ Multi-Scrobbler cannot match minute-only timestamps reliably against other sourc
 
 Request the export on the [Listenbrainz export page](https://listenbrainz.org/settings/export/). Upload the `.zip` as it is. Multi-Scrobbler reads the `listens` files inside it (feedback and pinned recordings are not currently used).
 
-Multi-Scrobbler only accepts the full `.zip`. To import a smaller part of your history, select your Listenbrainz Source/Client instead, and use **Between dates**. This reads from the Listenbrainz API, newest Plays first.
+Multi-Scrobbler only accepts the full `.zip`. **Between dates** works with the `.zip` too, and imports only the Plays in that range.
 
-LZ API and file imports use the same data format so they can be used in combination without risk of duplicates
+Use the export to import your whole history. Listenbrainz asks that you do not read a full history through its API. Select your Listenbrainz Source/Client instead to import recent or short date ranges, for example to add the Plays made after the date of your export. This reads from the Listenbrainz API, newest Plays first.
+
+LZ API and file imports use the same data format so they can be used in combination without risk of duplicates.
 
 </DetailsAdmo>
 
