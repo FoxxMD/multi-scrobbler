@@ -473,7 +473,7 @@ export class ChromecastSource extends MemoryPositionalSource {
                     if(apps.every((x => x.playerId !== playerId))) {
                         this.deletePlayer(playerId, reason);
                     }// or that all actually have bad data
-                    else if(!apps.some(x => x.playerId === x.playerId && !x.badData)) {
+                    else if(!apps.some(x => x.playerId === playerId && !x.badData)) {
                         this.deletePlayer(playerId, reason);
                     }
                 }
