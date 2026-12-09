@@ -15,6 +15,7 @@ import { fastPasswordHasher } from '../utils/authTestUtils.ts';
 import { JobManager } from '../../jobs/JobManager.ts';
 import { projectRootDir } from '../../common/infrastructure/Atomic.ts';
 import { createTmpDir } from '../utils/tmpDir.ts';
+import { ListenbrainzApiClient } from '../../common/vendor/ListenbrainzApiClient.ts';
 import { KoitoApiClient } from '../../common/vendor/koito/KoitoApiClient.ts';
 import LastfmApiClient from '../../common/vendor/LastfmApiClient.ts';
 import { JobRepository } from '../../common/database/drizzle/repositories/JobRepository.ts';
@@ -206,6 +207,20 @@ describe('Job API', function () {
         expect(res.body.mirror).to.deep.include({name: 'My Koito', account: null});
         expect(res.body.persistInputs).is.true;
         expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: koito.id});
+    });
+
+    it('creates a job from a Listenbrainz component and names the mirror after it', async function () {
+        await using tmp = await createTmpDir('jobLz');
+        const resolved: Record<number, object> = {};
+        const {app, db} = await buildApp(tmp.path, resolved);
+        const [lz] = await db.insert(components).values([fixtureCreateComponent({uid: 'lz1', type: 'listenbrainz'})]).returning();
+        const api = new ListenbrainzApiClient('test', {url: 'http://localhost:4110', token: 'token', username: 'admin'}, {logger: loggerTest});
+        resolved[lz.id] = {type: 'listenbrainz', name: 'My LZ', api, isReady: () => true};
+
+        const res = await request(app).post('/api/jobs').send({name: 'x', importFrom: {componentId: lz.id}});
+        expect(res.status, JSON.stringify(res.body)).eq(201);
+        expect(res.body.mirror).to.deep.include({name: 'My LZ', account: null});
+        expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: lz.id});
     });
 
     it('validates the payload', async function () {

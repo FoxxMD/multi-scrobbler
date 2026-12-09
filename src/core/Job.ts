@@ -365,7 +365,7 @@ export interface ClientJobPlaysSummaryJson {
 }
 
 export interface JobOptionsApiJson {
-    importComponents: { componentId: number, name: string, type: 'lastfm' | 'koito', mode: 'source' | 'client', ready: boolean, account: string | null }[]
+    importComponents: { componentId: number, name: string, type: 'lastfm' | 'koito' | 'listenbrainz', mode: 'source' | 'client', ready: boolean, account: string | null }[]
     /** locked mirrors can only be exported from (importFrom.mirrorId) */
     mirrors: { id: number, name: string, service: string, account: string | null, locked: boolean, coverage: [number, number][], playCount: number }[]
     /** files placed in the data directory's imports folder that no job uses yet */

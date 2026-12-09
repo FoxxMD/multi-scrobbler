@@ -267,7 +267,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
     ];
     const componentGroups: SelectFormGroup[] = [{items: options.importComponents.map(x => ({
         value: x.componentId.toString(),
-        label: `${x.name} (${x.type === 'koito' ? 'Koito ' : ''}${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
+        label: `${x.name} (${x.type === 'koito' ? 'Koito ' : x.type === 'listenbrainz' ? 'Listenbrainz ' : ''}${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
     }))}];
     const fileGroups: SelectFormGroup[] = [{items: options.importFiles.map(x => ({value: x.name, label: `${x.name} (${formatSize(x.size)})`}))}];
     const exportMirrorGroups: SelectFormGroup[] = [{items: options.mirrors.map(x => ({
@@ -325,7 +325,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                             name="componentId"
                             listeners={[{triggers: ['change'], run: ({value, formApi}) => syncNames(value, formApi.state.values)}]}
                             children={(field) => options.importComponents.length === 0
-                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm or Koito Sources or Clients are available to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
+                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm, Koito or Listenbrainz Sources or Clients are available to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
                                 : <FormNativeSelect field={field} label="Source/Client" groups={componentGroups} helperText="Imports the listening history of this component's account or server"/>}
                         /> : undefined}
                         {source === 'upload' ? <form.Field
