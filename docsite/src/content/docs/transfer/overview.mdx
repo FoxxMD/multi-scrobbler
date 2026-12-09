@@ -30,7 +30,7 @@ A **Mirror** is a saved copy of your Play history in the Multi-Scrobbler databas
 
 In the **Import** section:
 
-1. In **Import From**, select where your Plays come from. For this example, select your Last.fm Source/Client, or upload a [file](#import-from-a-file).
+1. In **Import From**, select where your Plays come from. For this example, select your Last.fm Source/Client (a Koito or Listenbrainz Source/Client also works), or upload a [file](#import-from-a-file).
 2. In **Mirror**, select **New mirror** and give it a name.
 3. In **Range**, keep **Everything**, or select **Between dates** to import part of your history.
 
@@ -249,15 +249,26 @@ flowchart TB
 
 Multi-Scrobbler accepts files from these export tools:
 
-| Exporter                                                    | Type    | Format      | Notes                                                                |
-| :---------------------------------------------------------- | ------- | ----------- | -------------------------------------------------------------------- |
-| [lastfm.ghan.nl](https://lastfm.ghan.nl/export/)            | Last.fm | JSON or CSV | Recommended. Timestamps to the second, and MusicBrainz IDs are kept. |
-| [benjaminbenben](https://benjaminbenben.com/lastfm-to-csv/) | Last.fm | CSV         | Timestamps only to the minute. See the note below.                   |
-| Koito Export                                                | Koito   | JSON        | Native Koito export functionality                                    |
+| Exporter                                                         | Type         | Format      | Notes                                                                |
+| :--------------------------------------------------------------- | ------------ | ----------- | -------------------------------------------------------------------- |
+| [lastfm.ghan.nl](https://lastfm.ghan.nl/export/)                 | Last.fm      | JSON or CSV | Recommended. Timestamps to the second, and MusicBrainz IDs are kept. |
+| [benjaminbenben](https://benjaminbenben.com/lastfm-to-csv/)      | Last.fm      | CSV         | Timestamps only to the minute. See the note below.                   |
+| Koito Export                                                     | Koito        | JSON        | Native Koito export functionality                                    |
+| [Listenbrainz Export](https://listenbrainz.org/settings/export/) | Listenbrainz | ZIP         | Native Listenbrainz export. Upload the whole `.zip`                  |
 
 <DetailsAdmo type="note" summary="benjaminbenben files">
 
 Multi-Scrobbler cannot match minute-only timestamps reliably against other sources. If a benjaminbenben file overlaps other Plays in the Mirror, use **Replace** for that range, or import it into a Mirror of its own. If you do not, the same Plays can be in the Mirror two times.
+
+</DetailsAdmo>
+
+<DetailsAdmo type="note" summary="Listenbrainz export files">
+
+Request the export on the [Listenbrainz export page](https://listenbrainz.org/settings/export/). Upload the `.zip` as it is. Multi-Scrobbler reads the `listens` files inside it (feedback and pinned recordings are not currently used).
+
+Multi-Scrobbler only accepts the full `.zip`. To import a smaller part of your history, select your Listenbrainz Source/Client instead, and use **Between dates**. This reads from the Listenbrainz API, newest Plays first.
+
+LZ API and file imports use the same data format so they can be used in combination without risk of duplicates
 
 </DetailsAdmo>
 
