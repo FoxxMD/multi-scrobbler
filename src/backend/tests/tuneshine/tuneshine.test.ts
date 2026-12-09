@@ -12,6 +12,7 @@ import { http, HttpResponse } from "msw";
 import { generatePlay } from '../../../core/tests/utils/PlayTestUtils.ts';
 import { TuneshineApiClient } from '../../common/vendor/tuneshine/TuneshineApiClient.ts';
 import fs from 'node:fs/promises';
+import { UpstreamError } from '../../common/errors/UpstreamError.ts';
 
 chai.use(asPromised);
 
@@ -48,6 +49,22 @@ describe('Tuneshine API', function () {
                 ], async function() {
                     await client.sendNowPlaying(play);
                     const f = 1;
+                }
+            )();
+        });
+
+    });
+
+    describe('Connection', function () {
+
+        it('rejects with UpstreamError when /health is unreachable', async function () {
+            const client = new TuneshineApiClient('test', {data: {host: 'https://test.local'}}, {cache: memorycache(), logger: loggerTest});
+            await client.buildData();
+
+            await withRequestInterception(
+                [http.get('https://test.local/health', () => HttpResponse.error())],
+                async function() {
+                    await chai.expect(client.checkConnection()).to.be.rejectedWith(UpstreamError);
                 }
             )();
         });

@@ -52,7 +52,7 @@ export class TuneshineApiClient extends AbstractApiClient {
             await this.api.GET('/health');
             //await isPortReachableConnect(this.host.port, { host: this.host.url.hostname });
         } catch (e) {
-            new UpstreamError('Unable to reach Tuneshine /health endpoint', { cause: e })
+            throw new UpstreamError('Unable to reach Tuneshine /health endpoint', { cause: e });
         }
     }
 

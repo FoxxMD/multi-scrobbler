@@ -288,6 +288,14 @@ export default defineConfig({
                 ...unusedImportsRules
             }
         },
+        {
+            // swallowed errors: `new Error(...)` in a catch block that is never thrown
+            files: ["src/**/*.{ts,tsx}"],
+            jsPlugins: ["eslint-plugin-reliability"],
+            rules: {
+                "reliability/no-unthrown-error": "error"
+            }
+        },
         // this ruleset helps keep backend, frontend, and core keep imports isolated
         // in order to prevent frontend (vite) from accidentally bundling backend files + backend packages when importing directly (backend) or transitively (through core)
         //
