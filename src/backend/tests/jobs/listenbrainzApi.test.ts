@@ -11,7 +11,7 @@ import { JobManager } from '../../jobs/JobManager.ts';
 import { ListenbrainzApiImportProvider, type ListenbrainzImportSource } from '../../jobs/listenbrainz/ListenbrainzApiImportProvider.ts';
 import { fixtureCreateComponent } from '../utils/databaseFixtures.ts';
 
-/** Simulates Listenbrainz /listens: newest first, `min_ts`/`max_ts` unix seconds both exclusive, no pages */
+/** Simulates Listenbrainz /listens: `min_ts`/`max_ts` unix seconds both exclusive, no pages. Like the server, `min_ts` selects the OLDEST `count` listens above it, always returned newest first */
 class FakeLzApi {
     calls: {min_ts?: number, max_ts?: number, count?: number}[] = [];
     listens: {uts: number, n: number}[];
@@ -23,7 +23,8 @@ class FakeLzApi {
     getUserListens = async (opts: {min_ts?: number, max_ts?: number, count?: number}) => {
         this.calls.push(opts);
         const {min_ts = 0, max_ts = Infinity, count = 25} = opts;
-        const items = this.listens.filter(x => x.uts > min_ts && x.uts < max_ts).slice(0, count);
+        const matched = this.listens.filter(x => x.uts > min_ts && x.uts < max_ts);
+        const items = opts.min_ts !== undefined ? matched.slice(-count) : matched.slice(0, count);
         return {
             count: items.length,
             latest_listen_ts: items[0]?.uts,
@@ -71,7 +72,17 @@ describe('Listenbrainz API import provider', function () {
         const {db, jobs, job} = await runImport(api, {rangeFrom: 200_000, rangeTo: 400_000});
         expect((await jobs.getById(job.id))!.importStatus).eq('completed');
         expect(await db.select().from(playsHistorical)).length(3);
-        expect(api.calls[0]).to.deep.include({min_ts: 199, max_ts: 401});
+        expect(api.calls[0]).to.deep.eq({max_ts: 401, count: 1000});
+    });
+
+    it('imports a range with more than one page above its start', async function () {
+        const api = new FakeLzApi(uts(3000));
+        const from = 1_600_000_000 + 200 * 37;
+        const {db, jobs, job} = await runImport(api, {rangeFrom: from * 1000});
+        expect((await jobs.getById(job.id))!.importStatus).eq('completed');
+        // listens 0..399 are older than `from`
+        expect(await db.select().from(playsHistorical)).length(2600);
+        expect(api.calls.every(c => c.min_ts === undefined)).is.true;
     });
 
     it('completes with nothing to import', async function () {
