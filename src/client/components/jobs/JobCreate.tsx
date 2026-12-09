@@ -61,7 +61,7 @@ const formSchema = z.object({
     start: z.boolean(),
 }).superRefine((v, ctx) => {
     if (v.source === 'component' && v.componentId === '') {
-        ctx.addIssue({code: 'custom', path: ['componentId'], message: 'Choose a Last.fm Source or Client'});
+        ctx.addIssue({code: 'custom', path: ['componentId'], message: 'Choose a Source or Client'});
     }
     if (v.source === 'upload' && v.file === null) {
         ctx.addIssue({code: 'custom', path: ['file'], message: 'Choose an export file'});
@@ -211,14 +211,14 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
     const form = useForm({
         ...formOptions.strictSchema(formSchema, {
             defaultValues: {
-                name: 'Last.fm import',
+                name: firstComponent !== undefined ? `${firstComponent.name} import` : 'Last.fm import',
                 source: (firstComponent !== undefined ? 'component' : 'upload') as Source,
                 componentId: firstComponent?.componentId.toString() ?? '',
                 file: null as File | null,
                 existingFile: options.importFiles[0]?.name ?? '',
                 exportMirror: options.mirrors[0]?.id.toString() ?? '',
                 mirror: 'new',
-                mirrorName: 'Last.fm',
+                mirrorName: firstComponent?.name ?? 'Last.fm',
                 overlap: 'skip' as JobImportOverlap,
                 confirmReplace: false,
                 range: 'all' as 'all' | 'custom',
@@ -245,15 +245,29 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
         onSubmit: ({ schemaOutputs }) => onSubmit(schemaOutputs[0]),
     });
 
+    // job and mirror names follow the chosen component, unless the user has typed their own
+    const syncNames = (componentId: string, current: {name: string, mirrorName: string}) => {
+        const chosen = options.importComponents.find(x => x.componentId.toString() === componentId);
+        if (chosen === undefined) {
+            return;
+        }
+        if (options.importComponents.some(x => current.name === `${x.name} import`)) {
+            form.setFieldValue('name', `${chosen.name} import`);
+        }
+        if (options.importComponents.some(x => current.mirrorName === x.name)) {
+            form.setFieldValue('mirrorName', chosen.name);
+        }
+    };
+
     const sourceItems: RadioFormItem<Source>[] = [
-        {value: 'component', label: 'Last.fm Source/Client'},
+        {value: 'component', label: 'Source/Client'},
         {value: 'upload', label: 'Upload a file'},
         {value: 'existing', label: 'File in imports folder'},
         ...(options.mirrors.length > 0 ? [{value: 'mirror' as const, label: 'Existing mirror'}] : []),
     ];
     const componentGroups: SelectFormGroup[] = [{items: options.importComponents.map(x => ({
         value: x.componentId.toString(),
-        label: `${x.name} (${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
+        label: `${x.name} (${x.type === 'koito' ? 'Koito ' : ''}${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
     }))}];
     const fileGroups: SelectFormGroup[] = [{items: options.importFiles.map(x => ({value: x.name, label: `${x.name} (${formatSize(x.size)})`}))}];
     const exportMirrorGroups: SelectFormGroup[] = [{items: options.mirrors.map(x => ({
@@ -309,9 +323,10 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                     children={(source) => <Stack gap="5">
                         {source === 'component' ? <form.Field
                             name="componentId"
+                            listeners={[{triggers: ['change'], run: ({value, formApi}) => syncNames(value, formApi.state.values)}]}
                             children={(field) => options.importComponents.length === 0
-                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm Sources or Clients are ready to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
-                                : <FormNativeSelect field={field} label="Last.fm Source/Client" groups={componentGroups} helperText="Imports through this component's Last.fm account"/>}
+                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm or Koito Sources or Clients are available to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
+                                : <FormNativeSelect field={field} label="Source/Client" groups={componentGroups} helperText="Imports the listening history of this component's account or server"/>}
                         /> : undefined}
                         {source === 'upload' ? <form.Field
                             name="file"
@@ -325,7 +340,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                     <FileUpload.List showSize/>
                                 </FileUpload.Root>
                                 <Field.HelperText>
-                                    A CSV or JSON export from lastfm.ghan.nl, or a CSV from benjaminbenben. Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
+                                    A CSV or JSON export from lastfm.ghan.nl, a CSV from benjaminbenben, or a JSON export from Koito. Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
                                 </Field.HelperText>
                                 <FormFieldErrors field={field}/>
                             </Field.Root>}
@@ -343,7 +358,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                         {source !== 'mirror' ? <Stack gap="3">
                             <form.Field
                                 name="mirror"
-                                children={(field) => <FormNativeSelect field={field} label="Mirror" groups={mirrorGroups} helperText="Where imported Plays are stored. A mirror can hold Plays from different sources, IE Last.fm for older years and a file for the rest."/>}
+                                children={(field) => <FormNativeSelect field={field} label="Mirror" groups={mirrorGroups} helperText="Where imported Plays are stored. A mirror can hold Plays from different sources, IE Last.fm or Koito for older years and a file for the rest."/>}
                             />
                             <form.Subscribe
                                 selector={(state) => state.values.mirror}
@@ -379,7 +394,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                             name="persistInputs"
                             children={(field) => <Field.Root>
                                 <Checkbox.Root
-                                    // unset follows the server default: on for Last.fm components, off for files
+                                    // unset follows the server default: on for Source/Client imports, off for files
                                     checked={field.value ?? source === 'component'}
                                     onCheckedChange={(details) => field.handleChange(!!details.checked)}
                                     onBlur={field.handleBlur}

@@ -1,4 +1,4 @@
-import type { LastfmFileFormat } from "../../../core/Job.ts";
+import type { ImportFileFormat } from "../../../core/Job.ts";
 
 /** Resume position of a time-range (API) import. All times are unix ms */
 export interface JobImportCursorApi {
@@ -8,7 +8,7 @@ export interface JobImportCursorApi {
     to: number
     /** upstream reported total for this gap, set once */
     gapTotal?: number
-    /** only used when paging inside a single second that has more records than one page holds */
+    /** next page to request (1-based). Last.fm only uses it when paging inside a single second that has more records than one page holds */
     page?: number
 }
 
@@ -24,7 +24,7 @@ export interface JobImportFile {
     /** absolute path */
     path: string
     originalName: string
-    format: LastfmFileFormat
+    format: ImportFileFormat
     /** bytes */
     size: number
     /** true => uploaded through MS and deleted with the job. false => placed by the user, never deleted */

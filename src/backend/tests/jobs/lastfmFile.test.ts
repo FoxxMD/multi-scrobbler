@@ -5,10 +5,10 @@ import { readFile, writeFile } from 'fs/promises';
 import dayjs from 'dayjs';
 import { loggerTest } from '@foxxmd/logging';
 import { projectRootDir } from '../../common/infrastructure/Atomic.ts';
-import { detectLastfmFileFormat, readLastfmFile, UnsupportedFileError } from '../../jobs/lastfm/lastfmFiles.ts';
+import { detectImportFileFormat, readLastfmFile, UnsupportedFileError } from '../../jobs/lastfm/lastfmFiles.ts';
 import { lastfmTrackToRecord, type LastfmTrackLike } from '../../jobs/lastfm/lastfmRecords.ts';
 import { LastfmFileImportProvider } from '../../jobs/lastfm/LastfmFileImportProvider.ts';
-import type { LastfmFileFormat } from '../../../core/Job.ts';
+import type { ImportFileFormat } from '../../../core/Job.ts';
 import type { ImportBatch } from '../../jobs/ImportProvider.ts';
 import { createTmpDir } from '../utils/tmpDir.ts';
 import { transientDb } from '../utils/TransientTestUtils.ts';
@@ -20,7 +20,7 @@ import { playsHistorical } from '../../common/database/drizzle/schema/schema.ts'
 
 const fixture = (name: string) => path.resolve(projectRootDir, 'src/backend/tests/jobs/fixtures', name);
 
-const readAll = async (file: string, format: LastfmFileFormat) => {
+const readAll = async (file: string, format: ImportFileFormat) => {
     const stream = readLastfmFile(file, format);
     const tracks: LastfmTrackLike[] = [];
     for await (const t of stream.tracks) {
@@ -29,7 +29,7 @@ const readAll = async (file: string, format: LastfmFileFormat) => {
     return tracks;
 }
 
-const fileOpts = async (name: string, format: LastfmFileFormat) => ({
+const fileOpts = async (name: string, format: ImportFileFormat) => ({
     path: fixture(name),
     originalName: name,
     format,
@@ -54,9 +54,9 @@ describe('Last.fm export files', function () {
 
     describe('format detection', function () {
         it('detects each supported format', async function () {
-            expect(await detectLastfmFileFormat(fixture('ghan.json'))).eq('lastfm-ghan-json');
-            expect(await detectLastfmFileFormat(fixture('ghan.csv'))).eq('lastfm-ghan-csv');
-            expect(await detectLastfmFileFormat(fixture('benjamin.csv'))).eq('lastfm-benjamin-csv');
+            expect(await detectImportFileFormat(fixture('ghan.json'))).eq('lastfm-ghan-json');
+            expect(await detectImportFileFormat(fixture('ghan.csv'))).eq('lastfm-ghan-csv');
+            expect(await detectImportFileFormat(fixture('benjamin.csv'))).eq('lastfm-benjamin-csv');
         });
 
         it('rejects unknown files', async function () {
@@ -65,7 +65,7 @@ describe('Last.fm export files', function () {
             await writeFile(f, 'a,b,c\n1,2,3\n');
             let err: unknown;
             try {
-                await detectLastfmFileFormat(f);
+                await detectImportFileFormat(f);
             } catch (e) {
                 err = e;
             }

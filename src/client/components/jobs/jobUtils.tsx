@@ -5,7 +5,7 @@ import dayjs from 'dayjs';
 import { HTTPError } from 'ky';
 import { useEffect, useState } from 'react';
 import { asJobSseEvent, type MsSseEvent } from "../../../core/Api";
-import { deriveJobStatus, type JobApiJson, type JobImportOriginJson, type JobProcessStatus, type JobTargetApiJson, type LastfmFileFormat } from "../../../core/Job";
+import { deriveJobStatus, type JobApiJson, type JobImportOriginJson, type JobProcessStatus, type JobTargetApiJson, type ImportFileFormat } from "../../../core/Job";
 import { capitalize } from "../../../core/StringUtils";
 import { tanQueries } from "../../queries";
 import { isoToHuman, shortTodayAwareFormat } from "../../utils";
@@ -27,16 +27,17 @@ export const JobStatusBadge = (props: BadgeProps & { status: JobProcessStatus })
     return <Badge variant="surface" colorPalette={statusPalette[status]} {...rest}>{capitalize(status)}</Badge>;
 }
 
-export const FILE_FORMAT_NAMES: Record<LastfmFileFormat, string> = {
+export const FILE_FORMAT_NAMES: Record<ImportFileFormat, string> = {
     'lastfm-ghan-json': 'lastfm.ghan.nl JSON',
     'lastfm-ghan-csv': 'lastfm.ghan.nl CSV',
     'lastfm-benjamin-csv': 'benjaminbenben CSV',
+    'koito-json': 'Koito JSON export',
 };
 
 export const importOriginText = (origin: JobImportOriginJson): string => {
     switch (origin.kind) {
         case 'component':
-            return origin.componentId === null ? 'Last.fm (component removed)' : `Last.fm API: ${origin.name ?? `component ${origin.componentId}`}`;
+            return origin.componentId === null ? 'Source/Client removed' : `Source/Client: ${origin.name ?? `component ${origin.componentId}`}`;
         case 'file':
             return `File: ${origin.originalName}`;
         default:

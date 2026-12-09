@@ -20,10 +20,10 @@ import type { JobImportFile, JobTargetStats } from "../common/infrastructure/Job
 import type ScrobbleSources from "../sources/ScrobbleSources.ts";
 import type ScrobbleClients from "../scrobblers/ScrobbleClients.ts";
 import { toJobApiJson } from "../jobs/jobApi.ts";
-import { componentHookStages, isLastfmImportSource, JobConfigError, jobUploadsDir, type JobManager } from "../jobs/JobManager.ts";
+import { componentHookStages, isKoitoImportSource, isLastfmImportSource, JobConfigError, jobUploadsDir, type JobManager } from "../jobs/JobManager.ts";
 import { JobConflictError, mirrorLockKey } from "../jobs/JobRunner.ts";
 import type { StartedTask } from "../jobs/MirrorService.ts";
-import { detectLastfmFileFormat, UnsupportedFileError } from "../jobs/lastfm/lastfmFiles.ts";
+import { detectImportFileFormat, UnsupportedFileError } from "../jobs/lastfm/lastfmFiles.ts";
 
 type Router = ReturnType<typeof createTypedRouter>;
 
@@ -117,10 +117,14 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
         const importComponents: JobOptionsApiJson['importComponents'] = [];
         for (const [mode, list] of [['source', sources.sources], ['client', clients.clients]] as const) {
             for (const c of list) {
-                if (c.type !== 'lastfm' || !c.databaseOK || !isLastfmImportSource(c)) {
+                if (!c.databaseOK) {
                     continue;
                 }
-                importComponents.push({componentId: c.componentId, name: c.name, mode, ready: c.isReady(), account: c.api.user ?? null});
+                if (isLastfmImportSource(c)) {
+                    importComponents.push({componentId: c.componentId, name: c.name, type: 'lastfm', mode, ready: c.isReady(), account: c.api.user ?? null});
+                } else if (isKoitoImportSource(c)) {
+                    importComponents.push({componentId: c.componentId, name: c.name, type: 'koito', mode, ready: c.isReady(), account: null});
+                }
             }
         }
         const userMirrors = await mirrorRepo.findForUser(req.auth!.userId);
@@ -336,11 +340,13 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                     if (!component.api.isPro) {
                         throw new JobRequestError('Last.fm component must be authenticated with a pro account before importing from it');
                     }
+                    resolveMirror = await importMirror(`Last.fm ${component.api.user}`);
+                } else if (isKoitoImportSource(component)) {
+                    resolveMirror = await importMirror(component.name);
                 } else {
-                    throw new JobRequestError('Component is not a configured Last.fm Source or Client');
+                    throw new JobRequestError('Component is not a configured Last.fm or Koito Source or Client');
                 }
                 componentFromId = payload.importFrom.componentId;
-                resolveMirror = await importMirror(`Last.fm ${component.api.user}`);
             } else {
                 let filePath: string;
                 let originalName: string;
@@ -370,7 +376,7 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                     originalName = name;
                     managed = false;
                 }
-                const format = await detectLastfmFileFormat(filePath);
+                const format = await detectImportFileFormat(filePath);
                 importFile = {path: filePath, originalName, format, size: (await stat(filePath)).size, managed};
                 resolveMirror = await importMirror();
             }

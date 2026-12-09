@@ -16,9 +16,12 @@ import { JobPlayCleanup, type JobPlayCleanupProgress, type JobPlayCleanupResult 
 import { randomUUID } from "node:crypto";
 import { DrizzlePlayRepository } from "../common/database/drizzle/repositories/PlayRepository.ts";
 import { type ClientJobPlaysSummaryJson, isLockedMirror } from "../../core/Job.ts";
+import { KoitoFileImportProvider } from "./koito/KoitoFileImportProvider.ts";
 import { LastfmFileImportProvider } from "./lastfm/LastfmFileImportProvider.ts";
 import { LastfmApiImportProvider, type LastfmImportSource } from "./lastfm/LastfmApiImportProvider.ts";
 import LastfmApiClient from "../common/vendor/LastfmApiClient.ts";
+import { KoitoApiClient } from "../common/vendor/koito/KoitoApiClient.ts";
+import { KoitoApiImportProvider, type KoitoImportSource } from "./koito/KoitoApiImportProvider.ts";
 import pMap from "p-map";
 import type * as z from "zod";
 import type { JobTransformSource, jobTransformsSchema } from "../../core/Job.ts";
@@ -29,9 +32,9 @@ import { getRoot } from "../ioc.ts";
 export interface JobManagerOpts {
     db: DbConcrete
     logger: Logger
-    /** returns undefined for mirror-only jobs, throws if the job's import origin can't be used. Defaults to Last.fm file/API providers */
+    /** returns undefined for mirror-only jobs, throws if the job's import origin can't be used. Defaults to Last.fm file/API and Koito API providers */
     createProvider?: (job: JobSelect) => ImportProvider | undefined
-    /** used by the default provider factory to find a job's Last.fm Source/Client */
+    /** used by the default provider factory to find a job's Last.fm or Koito Source/Client */
     resolveComponent?: ComponentResolver
     /** finds the running Client a job exports to */
     resolveClient?: (componentId: number) => ExportClient | undefined
@@ -62,6 +65,9 @@ export type ComponentResolver = (componentId: number) => object | undefined;
 /** Last.fm only. Libre.fm uses the same api client but would need its own mirror service */
 export const isLastfmImportSource = (c: object | undefined): c is LastfmImportSource => c !== undefined && 'type' in c && c.type === 'lastfm' && 'api' in c && c.api instanceof LastfmApiClient && c.api.isPro !== false && 'isReady' in c;
 
+/** A Koito Source or Client */
+export const isKoitoImportSource = (c: object | undefined): c is KoitoImportSource => c !== undefined && 'type' in c && c.type === 'koito' && 'api' in c && c.api instanceof KoitoApiClient && 'isReady' in c;
+
 /** A component's raw playTransform stages for a hook, always as a list. undefined if it has none */
 export const componentHookStages = (component: object | undefined, hook: 'preCompare' | 'postCompare'): unknown[] | undefined => {
     const raw = (component as {config?: {options?: {playTransform?: Record<string, unknown>}}} | undefined)?.config?.options?.playTransform?.[hook];
@@ -74,6 +80,9 @@ export const componentHookStages = (component: object | undefined, hook: 'preCom
 
 export const createDefaultProvider = (job: JobSelect, resolveComponent: ComponentResolver): ImportProvider | undefined => {
     if(job.importFile !== null) {
+        if(job.importFile.format === 'koito-json') {
+            return new KoitoFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
+        }
         return new LastfmFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
     }
     if(job.componentFromId === null) {
@@ -83,10 +92,13 @@ export const createDefaultProvider = (job: JobSelect, resolveComponent: Componen
     if(component === undefined) {
         throw new JobConfigError(`The Source/Client to import from (component ${job.componentFromId}) is not configured`);
     }
-    if(!isLastfmImportSource(component)) {
-        throw new JobConfigError(`Component ${job.componentFromId} is not a Last.fm Source or Client`);
+    if(isLastfmImportSource(component)) {
+        return new LastfmApiImportProvider(component);
     }
-    return new LastfmApiImportProvider(component);
+    if(isKoitoImportSource(component)) {
+        return new KoitoApiImportProvider(component);
+    }
+    throw new JobConfigError(`Component ${job.componentFromId} is not a Last.fm or Koito Source or Client`);
 }
 
 /**

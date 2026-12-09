@@ -15,6 +15,7 @@ import { fastPasswordHasher } from '../utils/authTestUtils.ts';
 import { JobManager } from '../../jobs/JobManager.ts';
 import { projectRootDir } from '../../common/infrastructure/Atomic.ts';
 import { createTmpDir } from '../utils/tmpDir.ts';
+import { KoitoApiClient } from '../../common/vendor/koito/KoitoApiClient.ts';
 import LastfmApiClient from '../../common/vendor/LastfmApiClient.ts';
 import { JobRepository } from '../../common/database/drizzle/repositories/JobRepository.ts';
 import { MirrorRepository } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
@@ -40,6 +41,11 @@ const fakeLastfmComponent = (user: string | undefined, isPro?: boolean) => {
     api.user = user;
     api.isPro = isPro ?? false;
     return {type: 'lastfm', name: 'My Last.fm', api, isReady: () => true};
+}
+
+const fakeKoitoComponent = () => {
+    const api = new KoitoApiClient('test', {url: 'http://localhost:4110', token: 'token', username: 'admin'}, {logger: loggerTest});
+    return {type: 'koito', name: 'My Koito', api, isReady: () => true};
 }
 
 const buildApp = async (importsDir: string, components: Record<number, object> = {}, opts: {transformersPresets?: Record<string, PlayTransformHookConfig>, clients?: object[]} = {}) => {
@@ -186,6 +192,20 @@ describe('Job API', function () {
         expect(into.body.mirror.id).eq(res.body.mirror.id);
         expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: authed.id});
         expect(res.body.rangeFrom).eq('2014-01-01T00:00:00.000Z');
+    });
+
+    it('creates a job from a Koito component and names the mirror after it', async function () {
+        await using tmp = await createTmpDir('jobKoito');
+        const resolved: Record<number, object> = {};
+        const {app, db} = await buildApp(tmp.path, resolved);
+        const [koito] = await db.insert(components).values([fixtureCreateComponent({uid: 'koito1', type: 'koito'})]).returning();
+        resolved[koito.id] = fakeKoitoComponent();
+
+        const res = await request(app).post('/api/jobs').send({name: 'x', importFrom: {componentId: koito.id}});
+        expect(res.status, JSON.stringify(res.body)).eq(201);
+        expect(res.body.mirror).to.deep.include({name: 'My Koito', account: null});
+        expect(res.body.persistInputs).is.true;
+        expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: koito.id});
     });
 
     it('validates the payload', async function () {

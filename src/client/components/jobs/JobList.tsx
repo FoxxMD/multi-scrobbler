@@ -59,7 +59,7 @@ export const JobList = (props: { jobs: JobApiJson[] }) => (
                         <Link to="/jobs/new">New Job</Link>
                     </Button>
                 </Flex>
-                {props.jobs.length === 0 ? <TextMuted>No jobs yet. Create one to import your Last.fm history and export it to your Clients.</TextMuted> : undefined}
+                {props.jobs.length === 0 ? <TextMuted>No jobs yet. Create one to import your listening history and export it to your Clients.</TextMuted> : undefined}
                 <Box gridColumnGap="2" gridRowGap="2" display="grid" gridTemplateColumns={{mdDown: "repeat(1, minmax(295px, 1fr))", base: "repeat(auto-fill, minmax(295px, 1fr))"}}>
                     {props.jobs.map(x => <MSErrorBoundary key={x.id}><JobSummary job={x}/></MSErrorBoundary>)}
                 </Box>
