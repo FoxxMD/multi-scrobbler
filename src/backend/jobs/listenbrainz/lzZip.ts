@@ -21,7 +21,10 @@ export const openLzZip = (path: string): Promise<LzZipListens> => new Promise((r
         }
         const found: (LzZipListens['entries'][number] & {key: number})[] = [];
         let hasUser = false;
-        zip.on('error', reject);
+        zip.on('error', (e) => {
+            zip.close();
+            reject(e);
+        });
         zip.on('entry', (entry: yauzl.Entry) => {
             // other files (feedback, pins) are ignored on purpose
             if (entry.fileName === 'user.json') {

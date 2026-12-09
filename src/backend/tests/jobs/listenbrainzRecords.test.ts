@@ -28,6 +28,11 @@ describe('Listenbrainz import records', function () {
         }
     });
 
+    it('uses a non-null mbid_mapping', function () {
+        const rec = lzListenToRecord(LzExportListenSchema.parse(newFormat));
+        expect(rec.play.data.track?.metadata?.[0]).to.deep.include({id: mapping.recording_mbid});
+    });
+
     it('handles a null mbid_mapping', function () {
         const rec = lzListenToRecord(LzExportListenSchema.parse(unmapped));
         expect(rec.play.data.artists?.[0].name).eq('Röyksopp');

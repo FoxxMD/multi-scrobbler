@@ -16,13 +16,19 @@ interface ListenLine {
 
 async function* readLines(zip: LzZipListens): AsyncGenerator<ListenLine> {
     for (const e of zip.entries) {
-        const rl = createInterface({input: await zip.open(e.entry), crlfDelay: Infinity});
+        const input = await zip.open(e.entry);
+        const rl = createInterface({input, crlfDelay: Infinity});
         let lineNo = 0;
-        for await (const line of rl) {
-            lineNo++;
-            if (line.trim() !== '') {
-                yield {line, name: e.name, lineNo};
+        try {
+            for await (const line of rl) {
+                lineNo++;
+                if (line.trim() !== '') {
+                    yield {line, name: e.name, lineNo};
+                }
             }
+        } finally {
+            // readline does not destroy its input, and yauzl only frees the file once every entry stream has ended
+            input.destroy();
         }
     }
 }
