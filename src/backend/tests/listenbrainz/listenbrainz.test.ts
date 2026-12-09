@@ -343,6 +343,30 @@ describe('Listenbrainz Endpoint Behavior', function() {
         
     });
 
+    it('Should prefer music_service_name from Brainz additionalInfo over source', function() {
+        const play = generatePlay(
+            {
+                artists: namesToCredits(['Artist A']),
+                albumArtists: [],
+                meta: {
+                    brainz: {
+                        additionalInfo: {
+                            music_service_name: 'Spotify'
+                        }
+                    }
+                }
+            },
+            {source: 'Plex'}
+        );
+
+        const submitPayload = playToListenPayload(play);
+
+        expect(
+            submitPayload.track_metadata.additional_info!.music_service_name
+        ).to.be.eql('Spotify');
+    });
+
+
     it('Should set music_service_name from source', function() {
 
         const play = generatePlay({artists: namesToCredits(['Artist A']), albumArtists: []}, {source: 'Plex'});
