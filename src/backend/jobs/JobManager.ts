@@ -23,6 +23,7 @@ import LastfmApiClient from "../common/vendor/LastfmApiClient.ts";
 import { KoitoApiClient } from "../common/vendor/koito/KoitoApiClient.ts";
 import { KoitoApiImportProvider, type KoitoImportSource } from "./koito/KoitoApiImportProvider.ts";
 import { ListenbrainzApiClient } from "../common/vendor/ListenbrainzApiClient.ts";
+import { ListenbrainzFileImportProvider } from "./listenbrainz/ListenbrainzFileImportProvider.ts";
 import { ListenbrainzApiImportProvider, type ListenbrainzImportSource } from "./listenbrainz/ListenbrainzApiImportProvider.ts";
 import pMap from "p-map";
 import type * as z from "zod";
@@ -87,6 +88,9 @@ export const createDefaultProvider = (job: JobSelect, resolveComponent: Componen
     if(job.importFile !== null) {
         if(job.importFile.format === 'koito-json') {
             return new KoitoFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
+        }
+        if(job.importFile.format === 'listenbrainz-zip') {
+            return new ListenbrainzFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
         }
         return new LastfmFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
     }
