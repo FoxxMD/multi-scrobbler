@@ -40,7 +40,7 @@ export const detectImportFileFormat = async (path: string): Promise<ImportFileFo
         return 'listenbrainz-zip';
     }
     const trimmed = head.trimStart();
-    if (trimmed.startsWith('{') && head.includes('"listens"')) {
+    if (trimmed.startsWith('{') && head.includes('"version"') && head.includes('"listens"')) {
         return 'koito-json';
     }
     if (trimmed.startsWith('[')) {

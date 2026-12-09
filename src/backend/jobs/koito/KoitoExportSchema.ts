@@ -1,9 +1,7 @@
 import * as z from "zod";
 
 const AliasSchema = z.object({
-    id: z.number(),
     alias: z.string(),
-    source: z.string(),
     is_primary: z.boolean()
 });
 
@@ -30,20 +28,12 @@ export const KoitoExportTrackSchema = z.object({
 });
 
 export const KoitoExportListenSchema = z.object({
-    listened_at: z.iso.datetime(),
+    listened_at: z.iso.datetime({offset: true}),
     client: z.string().nullish(),
     track: KoitoExportTrackSchema,
     album: KoitoExportAlbumSchema.nullish(),
     artists: z.array(KoitoExportArtistSchema)
 });
 
-export const KoitoExportFileSchema = z.object({
-    version: z.string(),
-    exported_at: z.iso.datetime(),
-    user: z.string(),
-    listens: z.array(KoitoExportListenSchema)
-});
-
 export type KoitoExportAlias = z.infer<typeof AliasSchema>;
 export type KoitoExportListen = z.infer<typeof KoitoExportListenSchema>;
-export type KoitoExportFile = z.infer<typeof KoitoExportFileSchema>;

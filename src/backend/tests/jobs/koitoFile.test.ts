@@ -37,4 +37,24 @@ describe('Koito file import', function () {
         expect(batch.covered).eql([Date.parse('2007-01-23T22:21:00Z'), Date.parse('2026-12-07T00:23:39Z')]);
         expect(batch.records[0].key).match(/^koito:/);
     });
+
+    it('accepts timestamps with a timezone offset', async function () {
+        await using tmp = await createTmpDir('koitoFileOffset');
+        const f = path.join(tmp.path, 'koito.json');
+        const raw = JSON.stringify({...file, listens: [{...file.listens[1], listened_at: '2026-12-06T19:23:39-05:00'}]});
+        await writeFile(f, raw);
+        const provider = new KoitoFileImportProvider({path: f, originalName: 'koito.json', format: 'koito-json', size: raw.length, managed: false}, [0, Date.now()]);
+        const batch = await provider.fetch({signal: new AbortController().signal});
+        expect(batch.records).length(1);
+        expect(batch.covered[0]).eq(Date.parse('2026-12-07T00:23:39Z'));
+    });
+
+    it('does not detect a non-export JSON containing listens', async function () {
+        await using tmp = await createTmpDir('koitoFileDetect');
+        const f = path.join(tmp.path, 'other.json');
+        await writeFile(f, JSON.stringify({payload: {listens: []}}));
+        let err: Error | undefined;
+        try { await detectImportFileFormat(f); } catch (e) { err = e as Error; }
+        expect(err).exist;
+    });
 });
