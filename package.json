@@ -226,6 +226,7 @@
     "eslint-plugin-boundaries": "^7.0.2",
     "eslint-plugin-mocha": "^12.0.2",
     "eslint-plugin-prefer-arrow-functions": "^3.2.4",
+    "eslint-plugin-reliability": "5.4.0",
     "eslint-plugin-unicorn": "^72.0.0",
     "eslint-plugin-unused-imports": "^4.4.1",
     "git-cliff": "^2.12.0",

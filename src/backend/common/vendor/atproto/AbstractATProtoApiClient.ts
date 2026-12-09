@@ -51,7 +51,7 @@ export abstract class AbstractATProtoApiClient extends AbstractApiClient {
                     this.config.identifier = identifierToAtProtoHandle(this.config.identifier, {logger: this.logger, defaultDomain: 'bsky.social'});
                 }
             } catch (e) {
-                new Error('Unable to resolve identifier', {cause: e})
+                throw new Error('Unable to resolve identifier', {cause: e});
             }
         }
     }
