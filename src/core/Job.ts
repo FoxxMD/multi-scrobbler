@@ -35,7 +35,7 @@ export interface MirrorSegment {
     jobId: number | null
 }
 
-export const IMPORT_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv', 'koito-json'] as const;
+export const IMPORT_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv', 'koito-json', 'listenbrainz-zip'] as const;
 export type ImportFileFormat = typeof IMPORT_FILE_FORMATS[number];
 
 

@@ -8,6 +8,7 @@ import parser from "stream-json/parser.js";
 import pick from "stream-json/filters/pick.js";
 import streamValues from "stream-json/streamers/stream-values.js";
 import type { ImportFileFormat } from "../../../core/Job.ts";
+import { isLzExportZip } from "../listenbrainz/lzZip.ts";
 import type { LastfmTrackLike } from "./lastfmRecords.ts";
 
 dayjs.extend(utc);
@@ -34,6 +35,10 @@ const readHead = (path: string): string => {
 /** Sniff the start of a file. Throws UnsupportedFileError when no known export format matches */
 export const detectImportFileFormat = async (path: string): Promise<ImportFileFormat> => {
     const head = readHead(path);
+    // zip local file header
+    if (head.startsWith('PK\u0003\u0004') && await isLzExportZip(path)) {
+        return 'listenbrainz-zip';
+    }
     const trimmed = head.trimStart();
     if (trimmed.startsWith('{') && head.includes('"listens"')) {
         return 'koito-json';
@@ -50,7 +55,7 @@ export const detectImportFileFormat = async (path: string): Promise<ImportFileFo
     if (dateMatch !== null && dayjs.utc(dateMatch[1], BENJAMIN_DATE_FORMAT, true).isValid()) {
         return 'lastfm-benjamin-csv';
     }
-    throw new UnsupportedFileError('File is not a supported export. Supported: Koito JSON, Last.fm lastfm.ghan.nl JSON or CSV, benjaminbenben.com CSV');
+    throw new UnsupportedFileError('File is not a supported export. Supported: Listenbrainz export ZIP, Koito JSON, Last.fm lastfm.ghan.nl JSON or CSV, benjaminbenben.com CSV');
 }
 
 export interface FileTrackStream {
