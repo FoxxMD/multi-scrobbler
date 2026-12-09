@@ -123,7 +123,7 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
         media_player: mediaPlayerName ?? msMediaPlayer ?? matchDeviceLabel(deviceId, allowDeviceList),
         media_player_version: mediaPlayerVersion ?? msMediaPlayerVersion,
         music_service: musicService !== undefined ? musicServiceToCononical(musicService) : msMusicService,
-        music_service_name: musicService ?? source ?? msMusicServiceName,
+        music_service_name: musicService ?? msMusicServiceName ?? source,
         spotify_id: msSpotifyId,
         spotify_album_id: msSpotifyAlbumId,
         spotify_artist_ids: msSpotifyArtistIds,
