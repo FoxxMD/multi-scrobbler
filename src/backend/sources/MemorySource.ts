@@ -131,6 +131,11 @@ export default class MemorySource extends AbstractSource {
         }
     }
 
+    /** Source-specific veto for a tracked listen, IE a user blocklist. Applies to listens ended by events and by cleanup ticks */
+    protected allowsListenScrobble(_play: PlayObject): boolean {
+        return true;
+    }
+
     /** Plays for the listens a player handed over that pass the scrobble threshold */
     protected discoverEndedListens = async (player: PlayerTracker, ended: ListenEnded[]): Promise<PlayObject[]> => {
         if(!player.profile.scrobbles) {
@@ -139,6 +144,9 @@ export default class MemorySource extends AbstractSource {
         const discovered: PlayObject[] = [];
         for(const {listen, provisional} of ended) {
             const play = player.toPlayObject(listen, true);
+            if(!this.allowsListenScrobble(play)) {
+                continue;
+            }
             const [discoverable, reason] = await this.isListenedPlayDiscoverable(play);
             if(this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
                 player.logger.verbose(`${provisional ? '(Player is stale) ' : ''}${reason}`);

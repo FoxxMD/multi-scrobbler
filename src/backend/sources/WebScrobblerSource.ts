@@ -185,6 +185,10 @@ export class WebScrobblerSource extends MemorySource {
         return true;
     }
 
+    protected allowsListenScrobble(play: WebScrobblerPlayObject): boolean {
+        return this.isValidScrobble(play);
+    }
+
     /** The tracker decides when to scrobble (inferred progress) instead of scrobbling every scrobble event */
     get infersProgress() {
         return this.config.data?.inferProgress === true;
@@ -193,11 +197,8 @@ export class WebScrobblerSource extends MemorySource {
     handle = async (stateData: PlayerStateData) => {
 
         const discovered = await this.processRecentPlays([stateData]);
-        if(this.infersProgress) {
-            const valid = discovered.filter(x => this.isValidScrobble(x));
-            if(valid.length > 0) {
-                await this.queuePlay(valid);
-            }
+        if(this.infersProgress && discovered.length > 0) {
+            await this.queuePlay(discovered);
         }
 
         if(this.isValidScrobble(stateData.play)) {
