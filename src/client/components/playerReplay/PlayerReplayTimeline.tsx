@@ -19,7 +19,9 @@ export interface PlayerReplayTimelineProps {
 export const PlayerReplayTimeline = (props: PlayerReplayTimelineProps) => {
     const {replay} = props;
     const model = useMemo(() => buildReplayModel(replay), [replay]);
-    const [offsetSeconds, setOffsetSeconds] = useState(0);
+    // start on the listen's first step, skipping context steps from before it
+    const startOffset = model.entries.find(x => !x.beforeListen)?.offsetSeconds ?? 0;
+    const [offsetSeconds, setOffsetSeconds] = useState(startOffset);
 
     if (model.entries.length === 0) {
         return <TextMuted>This replay has no steps.</TextMuted>;

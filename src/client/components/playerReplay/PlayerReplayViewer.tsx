@@ -10,11 +10,14 @@ import { parseReplay } from "./replayModel";
 export const PlayerReplayViewer = () => {
     const [text, setText] = useState('');
     const [replay, setReplay] = useState<PlayerReplayJson | undefined>(undefined);
+    // changes with every parse so a newly shown replay remounts and starts at its own first step
+    const [shown, setShown] = useState(0);
     const [error, setError] = useState<Error | undefined>(undefined);
 
     const show = () => {
         try {
             setReplay(parseReplay(text));
+            setShown(n => n + 1);
             setError(undefined);
         } catch (e) {
             setReplay(undefined);
@@ -39,7 +42,7 @@ export const PlayerReplayViewer = () => {
             />
             <Button alignSelf="start" onClick={show} disabled={text.trim() === ''}>Show replay</Button>
             {error !== undefined ? <ErrorAlert error={error} /> : null}
-            {replay !== undefined ? <PlayerReplayTimeline replay={replay} /> : <TextMuted>Nothing to show yet.</TextMuted>}
+            {replay !== undefined ? <PlayerReplayTimeline key={shown} replay={replay} /> : <TextMuted>Nothing to show yet.</TextMuted>}
         </Stack>
     );
 }
