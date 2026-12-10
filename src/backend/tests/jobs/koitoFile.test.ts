@@ -46,7 +46,7 @@ describe('Koito file import', function () {
         const provider = new KoitoFileImportProvider({path: f, originalName: 'koito.json', format: 'koito-json', size: raw.length, managed: false}, [0, Date.now()]);
         const batch = await provider.fetch({signal: new AbortController().signal});
         expect(batch.records).length(1);
-        expect(batch.covered[0]).eq(Date.parse('2026-12-07T00:23:39Z'));
+        expect(batch.covered![0]).eq(Date.parse('2026-12-07T00:23:39Z'));
     });
 
     it('does not detect a non-export JSON containing listens', async function () {
