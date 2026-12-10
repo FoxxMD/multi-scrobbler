@@ -14,7 +14,6 @@ import dayjs from "dayjs";
 import { REPORTED_PLAYER_STATUSES } from '../../../core/Atomic.ts';
 import type {SourceConfig} from "../../common/infrastructure/config/source/sources.ts";
 import type MemorySource from "../../sources/MemorySource.ts";
-import { RT_TICK_DEFAULT, setRtTick } from "../../sources/PlayerState/RealtimePlayer.ts";
 import { sleep } from "../../utils.ts";
 import DeezerInternalSource from "../../sources/DeezerInternalSource.ts";
 import type {DeezerInternalSourceOptions} from "../../common/infrastructure/config/source/deezer.ts";
@@ -422,10 +421,6 @@ describe('Player Cleanup', function () {
 
     this.afterEach(() => {
         MockDate.reset();
-        setRtTick(RT_TICK_DEFAULT);
-    });
-    this.beforeEach(() => {
-        setRtTick(1);
     });
 
     const cleanedUpDuration = async (generateSource: (config: MarkOptional<SourceConfig, 'id'>) => Promise<MemorySource>) => {

@@ -247,10 +247,10 @@ describe('Listen tracker', function () {
         it('counts the rest of the track when the player vanishes near its end', function () {
             const tracker = newTracker({staleAfter: 20, orphanedAfter: 100});
             const song = track(100);
-            tracker.observe(update(song, {status: 'playing', position: 80}), at(0));
-            tracker.observe(update(song, {status: 'playing', position: 90}), at(10));
+            tracker.observe(update(song, {status: 'playing', position: 87}), at(0));
+            tracker.observe(update(song, {status: 'playing', position: 97}), at(10));
             tracker.tick(at(40));
-            expect(listenedSeconds(tracker.state.listen!)).to.eq(20);
+            expect(listenedSeconds(tracker.state.listen!)).to.eq(13);
         });
 
         it('uses the last known position when the player vanishes mid-track', function () {

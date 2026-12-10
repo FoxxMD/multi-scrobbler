@@ -2,7 +2,7 @@ import type EventEmitter from "events";
 import { COMPONENT_AUTH_TYPE, PARSED_FROM, SOURCE_SOT } from "../../core/Atomic.ts";
 import type { PlayObject } from "../../core/PlaySchema.ts";
 import type {FormatPlayObjectOptions, InternalConfig, TimeRangeListensFetcher} from "../common/infrastructure/Atomic.ts";
-import type {ComponentAuthType, PlayPlatformId} from '../../core/Atomic.ts';
+import type {ComponentAuthType} from '../../core/Atomic.ts';
 import type {SourceType} from "../../core/Atomic.ts";
 import type {LastfmSourceConfig} from "../common/infrastructure/config/source/lastfm.ts";
 import { AuthError } from "../common/errors/MSErrors.ts";
@@ -10,9 +10,8 @@ import LastfmApiClient, { formatPlayObj, LastfmProRequiredError } from "../commo
 import { sortByOldestPlayDate } from "../utils.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import MemorySource from "./MemorySource.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
+import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
 import { createGetScrobblesForTimeRangeFunc } from "../utils/ListenFetchUtils.ts";
 
 export default class LastfmSource extends MemorySource {
@@ -125,5 +124,5 @@ export default class LastfmSource extends MemorySource {
 
     protected getBackloggedPlays = async (options: RecentlyPlayedOptions = {}) => await this.getRecentlyPlayed({formatted: true, ...options})
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
+    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }

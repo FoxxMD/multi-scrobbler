@@ -11,15 +11,13 @@ import type {
 import { NO_DEVICE, NO_USER } from '../../core/Atomic.ts';
 import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
 import type {ReportedPlayerStatus} from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import type {WebScrobblerSourceConfig} from "../common/infrastructure/config/source/webscrobbler.ts";
 import type {WebScrobblerHookEvent, WebScrobblerPayload, WebScrobblerSong} from "../common/vendor/webscrobbler/interfaces.ts";
 
 import { joinedUrl } from "../utils/NetworkUtils.ts";
 import MemorySource from "./MemorySource.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
+import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 
@@ -214,5 +212,5 @@ export class WebScrobblerSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
+    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }

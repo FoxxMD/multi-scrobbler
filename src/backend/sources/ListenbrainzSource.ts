@@ -3,15 +3,14 @@ import { COMPONENT_AUTH_TYPE, PARSED_FROM, SOURCE_SOT } from "../../core/Atomic.
 import type { PlayObject } from "../../core/PlaySchema.ts";
 import { isNodeNetworkException } from "../common/errors/NodeErrors.ts";
 import type {FormatPlayObjectOptions, InternalConfig, TimeRangeListensFetcher} from "../common/infrastructure/Atomic.ts";
-import type {ComponentAuthType, PlayPlatformId} from '../../core/Atomic.ts';
+import type {ComponentAuthType} from '../../core/Atomic.ts';
 import type {ListenBrainzSourceConfig} from "../common/infrastructure/config/source/listenbrainz.ts";
 import { ListenbrainzApiClient } from "../common/vendor/ListenbrainzApiClient.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import MemorySource from "./MemorySource.ts";
 import { isPortReachableConnect } from "../utils/NetworkUtils.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
+import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
 import type {ManipulateType} from "dayjs";
 import { createGetScrobblesForTimeRangeFunc } from "../utils/ListenFetchUtils.ts";
 
@@ -116,5 +115,5 @@ export default class ListenbrainzSource extends MemorySource {
 
     protected getBackloggedPlays = async (options: RecentlyPlayedOptions = {}) =>  await this.getUpstreamRecentlyPlayed({formatted: true, ...options})
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
+    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }

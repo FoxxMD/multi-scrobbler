@@ -10,16 +10,9 @@ import type {PlayerStateDataMaybePlay} from '../../common/infrastructure/Atomic.
 import type {SubSonicSourceConfig} from '../../common/infrastructure/config/source/subsonic.ts';
 import { UpstreamError } from '../../common/errors/UpstreamError.ts';
 import {isSubsonicNowPlayingExpired, SubsonicSource} from '../../sources/SubsonicSource.ts';
-import { SubsonicPlayerState } from '../../sources/PlayerState/SubsonicPlayerState.ts';
 import { withRequestInterception } from '../utils/networking.ts';
 
 class TestSubsonicSource extends SubsonicSource {
-
-    // Prevent mocked timestamps during tests to be interpreted as seek, by increasing the allowed drift range
-    getNewPlayer = (...[logger, id, opts]: Parameters<SubsonicSource['getNewPlayer']>) => new SubsonicPlayerState(logger, id, {
-        ...opts,
-        allowedDrift: 30_000
-    });
 
     // make protected method available for tests
     doCheckConnection(): Promise<true | string | undefined> {
@@ -226,7 +219,7 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(0)], at(0));
         await source.processRecentPlays([state(10)], at(10));
 
-        expect(player(source).getPlayedObject()!.data.listenedFor).to.equal(10);
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(10);
     });
 
     it('tracks reported playback using position deltas', async () => {
@@ -236,7 +229,7 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(10, {state: 'playing', positionMs: 10000})], at(10));
         await source.processRecentPlays([state(20, {state: 'playing', positionMs: 10000})], at(20));
 
-        expect(player(source).getPlayedObject()!.data.listenedFor).to.equal(10);
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(10);
     });
 
     it('ends a timestamp range before switching to reported positions', async () => {
@@ -247,7 +240,7 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(20, {state: 'playing', positionMs: 100000})], at(20));
         await source.processRecentPlays([state(30, {state: 'playing', positionMs: 110000})], at(30));
 
-        expect(player(source).getPlayedObject()!.data.listenedFor).to.equal(20);
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(20);
     });
 
     it('ends a reported-position range before switching to timestamps', async () => {
@@ -258,7 +251,7 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(20)], at(20));
         await source.processRecentPlays([state(30)], at(30));
 
-        expect(player(source).getPlayedObject()!.data.listenedFor).to.equal(20);
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(20);
     });
 
     it('does not apply the legacy repeat fallback to positioned playback', async () => {
@@ -269,16 +262,15 @@ describe('Subsonic player tracking', () => {
         const plays = await source.processRecentPlays([state(65, {state: 'playing', positionMs: 65000})], at(65));
 
         expect(plays).to.be.empty;
-        expect(player(source).getPlayedObject()!.data.repeat).to.be.false;
+        expect(player(source).getApiState(at(0)).play!.data.repeat).to.be.false;
     });
 
-    it('supports timestamp ranges when realtime position tracking is enabled', () => {
-        const playerState = new SubsonicPlayerState(loggerTest, ['player-id', 'user'], {rtTruth: true});
+    it('reports no position for positionless legacy playback', async () => {
+        using source = createSource();
 
-        playerState.update(state(0), at(0));
+        await source.processRecentPlays([state(0)], at(0));
 
-        expect(() => playerState.getPosition()).not.to.throw();
-        expect(playerState.getPosition()).to.be.undefined;
+        expect(player(source).getApiState(at(0)).position).to.be.undefined;
     });
 });
 

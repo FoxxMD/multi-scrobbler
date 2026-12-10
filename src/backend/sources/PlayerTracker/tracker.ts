@@ -645,7 +645,7 @@ const applyTick = (draft: Draft, at: Dayjs) => {
         draft.notes.push(`No update for ${Math.round(silentSeconds)}s (staleAfter ${profile.staleAfter}s), player is stale`);
         const listen = state.listen;
         if (listen !== undefined) {
-            creditStaleTail(draft, silentSeconds);
+            creditStaleTail(draft);
             if (!listen.emitted && listenPassesThreshold(listen, policy)) {
                 listen.emitted = true;
                 draft.notes.push(`Listen #${listen.seq} already passes the scrobble threshold, discovering it now`);
@@ -663,13 +663,13 @@ const applyTick = (draft: Draft, at: Dayjs) => {
 }
 
 /**
- * The player went silent while playing. If it would have reached the end of the track before we noticed, assume it did:
- * players often vanish (queue cleared, app closed) right as a track ends.
+ * The player went silent while playing within `positionTolerance` of the end of the track: assume it played to the end.
+ * Players often vanish (queue cleared, app closed) right as a track ends, and the last update rarely lands exactly on the end.
  *
  * The anchor moves to the end of the track as `stopped`, so if the same track is reported again later it is treated as a replay
  * and the assumed time isn't counted twice.
  * */
-const creditStaleTail = (draft: Draft, silentSeconds: number) => {
+const creditStaleTail = (draft: Draft) => {
     const {state, context} = draft;
     const listen = state.listen;
     const anchor = state.anchor;
@@ -681,11 +681,11 @@ const creditStaleTail = (draft: Draft, silentSeconds: number) => {
         return;
     }
     const remainingSeconds = trackDuration - anchor.position;
-    if (remainingSeconds > 0 && anchor.position + silentSeconds >= trackDuration - context.profile.positionTolerance) {
+    if (remainingSeconds > 0 && remainingSeconds <= context.profile.positionTolerance) {
         const endOfTrack = pointAfter(anchor, remainingSeconds);
         addPlayback(listen, anchor, endOfTrack, 'interpolated');
         state.anchor = {...endOfTrack, activity: 'stopped'};
-        draft.notes.push(`Track would have ended ${Math.round(remainingSeconds)}s after the last update, counting it as played to the end`);
+        draft.notes.push(`Last update was ${Math.round(remainingSeconds * 10) / 10}s from the end of the track, counting it as played to the end`);
     }
 }
 

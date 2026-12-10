@@ -12,7 +12,6 @@ import {
     MBID_VARIOUS_ARTISTS,
     type PlayerStateDataMaybePlay} from "../common/infrastructure/Atomic.ts";
 import { COMPONENT_AUTH_TYPE, NO_DEVICE, REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import { getFirstNonEmptyString, isDebugMode, } from "../utils.ts";
 import { buildStatePlayerPlayIdententifyingInfo, hashObject, parseArrayFromMaybeString } from "../utils/StringUtils.ts";
 import type {GetSessionsMetadata} from "@lukehagar/plexjs/sdk/models/operations/getsessions.js";
@@ -23,10 +22,8 @@ import { isPortReachable, normalizeWebAddress } from '../utils/NetworkUtils.ts';
 import type {GetTokenDetailsUserPlexAccount} from '@lukehagar/plexjs/sdk/models/operations/gettokendetails.js';
 import { parseRegexSingle } from '@foxxmd/regex-buddy-core';
 import { Readable } from 'node:stream';
-import { PlexPlayerState } from './PlayerState/PlexPlayerState.ts';
-import type { AbstractPlayerState} from './PlayerState/AbstractPlayerState.ts';
-import type {PlayerStateOptions} from './PlayerState/AbstractPlayerState.ts';
-import type {Logger} from '@foxxmd/logging';
+import type { PlayerTracker } from './PlayerTracker/PlayerTracker.ts';
+import type { SourceProfile } from '../../core/PlayerTrackerSchema.ts';
 import { MemoryPositionalSource } from './MemoryPositionalSource.ts';
 import { FixedSizeList } from 'fixed-size-list';
 import { SDKValidationError } from '@lukehagar/plexjs/sdk/models/errors/sdkvalidationerror.js';
@@ -493,7 +490,7 @@ export default class PlexApiSource extends MemoryPositionalSource {
         }
     }
 
-    pickPlatformSession = (sessions: (PlayObject | PlayerStateDataMaybePlay)[], player: AbstractPlayerState): PlayObject | PlayerStateDataMaybePlay => {
+    pickPlatformSession = (sessions: (PlayObject | PlayerStateDataMaybePlay)[], player: PlayerTracker): PlayObject | PlayerStateDataMaybePlay => {
         if(sessions.length === 1) {
             return sessions[0];
         }
@@ -551,7 +548,8 @@ ${JSON.stringify(obj)}`);
         }
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new PlexPlayerState(logger, id, opts);
+    // Plex positions lag and jump: count wall-clock time and only treat big jumps as seeks
+    protected playerProfile: Partial<SourceProfile> = {position: 'coarse', positionTolerance: 35};
     
     getMusicBrainzId = async (ratingKey: string | undefined): Promise<string | undefined> => {
         if (ratingKey === undefined) {

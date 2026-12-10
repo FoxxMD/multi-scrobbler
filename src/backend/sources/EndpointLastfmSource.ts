@@ -9,13 +9,11 @@ import type {
     PlayerStateData} from "../common/infrastructure/Atomic.ts";
 import { NO_DEVICE, NO_USER } from '../../core/Atomic.ts';
 import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import MemorySource from "./MemorySource.ts";
 import type {LastFMEndpointSourceConfig} from "../common/infrastructure/config/source/endpointlfm.ts";
 import { ingressPayloads, type LastFmSingleSubmitPayload, type LastFmSubmitPayload, scrobblePayloadToPlay } from "../common/vendor/LastfmApiClient.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
+import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
 import { parseRegexSingle } from "@foxxmd/regex-buddy-core";
 import { AUTH_HEADER_DEFAULT_REGEX, parseSlugFromRequest, type RequestIdentifierRegexes } from "../utils/RequestUtils.ts";
 
@@ -105,7 +103,7 @@ export class EndpointLastfmSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
+    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }
 
 export const playStateFromRequest = (obj: LastFmSubmitPayload): PlayerStateData[] => {

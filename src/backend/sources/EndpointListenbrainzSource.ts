@@ -10,15 +10,13 @@ import type {
 import { NO_DEVICE, NO_USER } from '../../core/Atomic.ts';
 import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
 import type {ReportedPlayerStatus} from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import type {ListenbrainzEndpointSourceConfig} from "../common/infrastructure/config/source/endpointlz.ts";
 import { listenPayloadToPlay, type ListenPayloadParseOptions } from "../common/vendor/ListenbrainzApiClient.ts";
 import type {SubmitPayload} from '../../core/vendor/listenbrainz/interfaces.ts';
 import type {ListenPayload} from '../../core/vendor/listenbrainz/interfaces.ts';
 import MemorySource from "./MemorySource.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
+import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
 import { AUTH_HEADER_DEFAULT_REGEX, parseSlugFromRequest, parseTokenFromRequest, type RequestIdentifierRegexes } from "../utils/RequestUtils.ts";
 
 const noSlugMatch = new RegExp(/\/api\/listenbrainz\/?$|(\/1\/?|\/1\/.+)$/i);
@@ -133,7 +131,7 @@ export class EndpointListenbrainzSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
+    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }
 
 export const playStateFromRequest = (obj: SubmitPayload, opts?: ListenPayloadParseOptions): PlayerStateData[] => {
