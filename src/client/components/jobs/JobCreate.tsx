@@ -267,7 +267,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
     ];
     const componentGroups: SelectFormGroup[] = [{items: options.importComponents.map(x => ({
         value: x.componentId.toString(),
-        label: `${x.name} (${x.type === 'koito' ? 'Koito ' : ''}${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
+        label: `${x.name} (${x.type === 'koito' ? 'Koito ' : x.type === 'listenbrainz' ? 'Listenbrainz ' : ''}${x.mode}${x.account !== null ? `, ${x.account}` : ''})${x.ready ? '' : ' - not ready'}`
     }))}];
     const fileGroups: SelectFormGroup[] = [{items: options.importFiles.map(x => ({value: x.name, label: `${x.name} (${formatSize(x.size)})`}))}];
     const exportMirrorGroups: SelectFormGroup[] = [{items: options.mirrors.map(x => ({
@@ -325,14 +325,14 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                             name="componentId"
                             listeners={[{triggers: ['change'], run: ({value, formApi}) => syncNames(value, formApi.state.values)}]}
                             children={(field) => options.importComponents.length === 0
-                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm or Koito Sources or Clients are available to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
+                                ? <Field.Root invalid={field.errors.length > 0}><Text color="fg.warning">No Last.fm, Koito or Listenbrainz Sources or Clients are available to import from. Import from an export file instead.</Text><FormFieldErrors field={field}/></Field.Root>
                                 : <FormNativeSelect field={field} label="Source/Client" groups={componentGroups} helperText="Imports the listening history of this component's account or server"/>}
                         /> : undefined}
                         {source === 'upload' ? <form.Field
                             name="file"
                             children={(field) => <Field.Root invalid={field.errors.length > 0}>
                                 <Field.Label>Export File</Field.Label>
-                                <FileUpload.Root accept={['.csv', '.json', 'text/csv', 'application/json']} maxFiles={1} onFileAccept={(details) => field.handleChange(details.files[0] ?? null)} onFileReject={(details) => details.files.length > 0 && toaster.create({type: 'error', title: 'File not accepted', description: 'Choose a .csv or .json export file'})}>
+                                <FileUpload.Root accept={['.csv', '.json', '.zip', 'text/csv', 'application/json', 'application/zip']} maxFiles={1} onFileAccept={(details) => field.handleChange(details.files[0] ?? null)} onFileReject={(details) => details.files.length > 0 && toaster.create({type: 'error', title: 'File not accepted', description: 'Choose a .csv, .json or .zip export file'})}>
                                     <FileUpload.HiddenInput/>
                                     <FileUpload.Trigger asChild>
                                         <Button variant="outline" size="sm"><LuUpload/> Choose file</Button>
@@ -340,7 +340,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                     <FileUpload.List showSize/>
                                 </FileUpload.Root>
                                 <Field.HelperText>
-                                    A CSV or JSON export from lastfm.ghan.nl, a CSV from benjaminbenben, or a JSON export from Koito. Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
+                                    A CSV or JSON export from lastfm.ghan.nl, a CSV from benjaminbenben, a JSON export from Koito, or the ZIP export from Listenbrainz (upload the whole ZIP). Very large files may be refused by a reverse proxy, place those in the imports folder instead. See the <ChakraLink textDecoration="underline" href={TRANSFER_DOCS} target="_blank">import docs</ChakraLink>.
                                 </Field.HelperText>
                                 <FormFieldErrors field={field}/>
                             </Field.Root>}
@@ -358,7 +358,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                         {source !== 'mirror' ? <Stack gap="3">
                             <form.Field
                                 name="mirror"
-                                children={(field) => <FormNativeSelect field={field} label="Mirror" groups={mirrorGroups} helperText="Where imported Plays are stored. A mirror can hold Plays from different sources, IE Last.fm or Koito for older years and a file for the rest."/>}
+                                children={(field) => <FormNativeSelect field={field} label="Mirror" groups={mirrorGroups} helperText="Where imported Plays are stored. A mirror can hold Plays from different sources, IE Last.fm, Listenbrainz or Koito for older years and a file for the rest."/>}
                             />
                             <form.Subscribe
                                 selector={(state) => state.values.mirror}

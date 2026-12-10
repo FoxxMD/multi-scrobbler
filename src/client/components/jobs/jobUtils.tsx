@@ -32,6 +32,7 @@ export const FILE_FORMAT_NAMES: Record<ImportFileFormat, string> = {
     'lastfm-ghan-csv': 'lastfm.ghan.nl CSV',
     'lastfm-benjamin-csv': 'benjaminbenben CSV',
     'koito-json': 'Koito JSON export',
+    'listenbrainz-zip': 'Listenbrainz export ZIP',
 };
 
 export const importOriginText = (origin: JobImportOriginJson): string => {

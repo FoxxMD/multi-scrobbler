@@ -35,7 +35,7 @@ export interface MirrorSegment {
     jobId: number | null
 }
 
-export const IMPORT_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv', 'koito-json'] as const;
+export const IMPORT_FILE_FORMATS = ['lastfm-ghan-json', 'lastfm-ghan-csv', 'lastfm-benjamin-csv', 'koito-json', 'listenbrainz-zip'] as const;
 export type ImportFileFormat = typeof IMPORT_FILE_FORMATS[number];
 
 
@@ -365,7 +365,7 @@ export interface ClientJobPlaysSummaryJson {
 }
 
 export interface JobOptionsApiJson {
-    importComponents: { componentId: number, name: string, type: 'lastfm' | 'koito', mode: 'source' | 'client', ready: boolean, account: string | null }[]
+    importComponents: { componentId: number, name: string, type: 'lastfm' | 'koito' | 'listenbrainz', mode: 'source' | 'client', ready: boolean, account: string | null }[]
     /** locked mirrors can only be exported from (importFrom.mirrorId) */
     mirrors: { id: number, name: string, service: string, account: string | null, locked: boolean, coverage: [number, number][], playCount: number }[]
     /** files placed in the data directory's imports folder that no job uses yet */

@@ -22,6 +22,9 @@ import { LastfmApiImportProvider, type LastfmImportSource } from "./lastfm/Lastf
 import LastfmApiClient from "../common/vendor/LastfmApiClient.ts";
 import { KoitoApiClient } from "../common/vendor/koito/KoitoApiClient.ts";
 import { KoitoApiImportProvider, type KoitoImportSource } from "./koito/KoitoApiImportProvider.ts";
+import { ListenbrainzApiClient } from "../common/vendor/ListenbrainzApiClient.ts";
+import { ListenbrainzFileImportProvider } from "./listenbrainz/ListenbrainzFileImportProvider.ts";
+import { ListenbrainzApiImportProvider, type ListenbrainzImportSource } from "./listenbrainz/ListenbrainzApiImportProvider.ts";
 import pMap from "p-map";
 import type * as z from "zod";
 import type { JobTransformSource, jobTransformsSchema } from "../../core/Job.ts";
@@ -32,9 +35,9 @@ import { getRoot } from "../ioc.ts";
 export interface JobManagerOpts {
     db: DbConcrete
     logger: Logger
-    /** returns undefined for mirror-only jobs, throws if the job's import origin can't be used. Defaults to Last.fm file/API and Koito API providers */
+    /** returns undefined for mirror-only jobs, throws if the job's import origin can't be used. Defaults to Last.fm file/API, Koito and Listenbrainz API providers */
     createProvider?: (job: JobSelect) => ImportProvider | undefined
-    /** used by the default provider factory to find a job's Last.fm or Koito Source/Client */
+    /** used by the default provider factory to find a job's Last.fm, Koito or Listenbrainz Source/Client */
     resolveComponent?: ComponentResolver
     /** finds the running Client a job exports to */
     resolveClient?: (componentId: number) => ExportClient | undefined
@@ -68,6 +71,9 @@ export const isLastfmImportSource = (c: object | undefined): c is LastfmImportSo
 /** A Koito Source or Client */
 export const isKoitoImportSource = (c: object | undefined): c is KoitoImportSource => c !== undefined && 'type' in c && c.type === 'koito' && 'api' in c && c.api instanceof KoitoApiClient && 'isReady' in c;
 
+/** A Listenbrainz Source or Client */
+export const isListenbrainzImportSource = (c: object | undefined): c is ListenbrainzImportSource => c !== undefined && 'type' in c && c.type === 'listenbrainz' && 'api' in c && c.api instanceof ListenbrainzApiClient && 'isReady' in c;
+
 /** A component's raw playTransform stages for a hook, always as a list. undefined if it has none */
 export const componentHookStages = (component: object | undefined, hook: 'preCompare' | 'postCompare'): unknown[] | undefined => {
     const raw = (component as {config?: {options?: {playTransform?: Record<string, unknown>}}} | undefined)?.config?.options?.playTransform?.[hook];
@@ -82,6 +88,9 @@ export const createDefaultProvider = (job: JobSelect, resolveComponent: Componen
     if(job.importFile !== null) {
         if(job.importFile.format === 'koito-json') {
             return new KoitoFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
+        }
+        if(job.importFile.format === 'listenbrainz-zip') {
+            return new ListenbrainzFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
         }
         return new LastfmFileImportProvider(job.importFile, [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()]);
     }
@@ -98,7 +107,10 @@ export const createDefaultProvider = (job: JobSelect, resolveComponent: Componen
     if(isKoitoImportSource(component)) {
         return new KoitoApiImportProvider(component);
     }
-    throw new JobConfigError(`Component ${job.componentFromId} is not a Last.fm or Koito Source or Client`);
+    if(isListenbrainzImportSource(component)) {
+        return new ListenbrainzApiImportProvider(component);
+    }
+    throw new JobConfigError(`Component ${job.componentFromId} is not a Last.fm, Koito or Listenbrainz Source or Client`);
 }
 
 /**

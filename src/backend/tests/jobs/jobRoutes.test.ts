@@ -15,6 +15,8 @@ import { fastPasswordHasher } from '../utils/authTestUtils.ts';
 import { JobManager } from '../../jobs/JobManager.ts';
 import { projectRootDir } from '../../common/infrastructure/Atomic.ts';
 import { createTmpDir } from '../utils/tmpDir.ts';
+import { writeZip } from '../utils/zipFixture.ts';
+import { ListenbrainzApiClient } from '../../common/vendor/ListenbrainzApiClient.ts';
 import { KoitoApiClient } from '../../common/vendor/koito/KoitoApiClient.ts';
 import LastfmApiClient from '../../common/vendor/LastfmApiClient.ts';
 import { JobRepository } from '../../common/database/drizzle/repositories/JobRepository.ts';
@@ -92,6 +94,24 @@ describe('Job API', function () {
         expect(done.imported).eq(6);
         expect(done.mirrorPlaysInRange).eq(6);
         expect(done.status).eq('completed');
+    });
+
+    it('creates a job from an uploaded Listenbrainz export zip and imports it', async function () {
+        await using tmp = await createTmpDir('jobLzUpload');
+        const {app} = await buildApp(tmp.path);
+        const line = (uts: number, n: number) => JSON.stringify({inserted_at: uts, listened_at: uts + 0.0, track_metadata: {artist_name: `Artist ${n}`, track_name: `Track ${n}`, mbid_mapping: null}});
+        const zip = path.join(tmp.path, 'lz-export.zip');
+        await writeZip(zip, {'user.json': '{"user_id": 1, "username": "x"}', 'listens/2021/4.jsonl': `${line(1617235200, 1)}\n${line(1617321600, 2)}\n`, 'listens/2021/10.jsonl': `${line(1633046400, 3)}\n`});
+        const res = await request(app).post('/api/jobs')
+            .field('payload', JSON.stringify({name: 'lz', importFrom: {upload: true}, mirror: {new: {name: 'LZ export'}}, start: true}))
+            .attach('file', zip);
+        expect(res.status, JSON.stringify(res.body)).eq(201);
+        expect(res.body.importFrom).to.deep.include({kind: 'file', originalName: 'lz-export.zip', format: 'listenbrainz-zip'});
+
+        const done = await waitForImport(app, res.body.id);
+        expect(done.status).eq('completed');
+        expect(done.imported).eq(3);
+        expect(done.mirrorPlaysInRange).eq(3);
     });
 
     it('creates a job from a file already in the imports folder and hides it from options afterwards', async function () {
@@ -206,6 +226,20 @@ describe('Job API', function () {
         expect(res.body.mirror).to.deep.include({name: 'My Koito', account: null});
         expect(res.body.persistInputs).is.true;
         expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: koito.id});
+    });
+
+    it('creates a job from a Listenbrainz component and names the mirror after it', async function () {
+        await using tmp = await createTmpDir('jobLz');
+        const resolved: Record<number, object> = {};
+        const {app, db} = await buildApp(tmp.path, resolved);
+        const [lz] = await db.insert(components).values([fixtureCreateComponent({uid: 'lz1', type: 'listenbrainz'})]).returning();
+        const api = new ListenbrainzApiClient('test', {url: 'http://localhost:4110', token: 'token', username: 'admin'}, {logger: loggerTest});
+        resolved[lz.id] = {type: 'listenbrainz', name: 'My LZ', api, isReady: () => true};
+
+        const res = await request(app).post('/api/jobs').send({name: 'x', importFrom: {componentId: lz.id}});
+        expect(res.status, JSON.stringify(res.body)).eq(201);
+        expect(res.body.mirror).to.deep.include({name: 'My LZ', account: null});
+        expect(res.body.importFrom).to.deep.include({kind: 'component', componentId: lz.id});
     });
 
     it('validates the payload', async function () {

@@ -163,6 +163,7 @@
     "vite-express": "^0.22.1",
     "vlc-client": "^1.1.1",
     "xml2js": "0.6.2",
+    "yauzl": "^3.4.0",
     "youtubei.js": "^15.0.1"
   },
   "devDependencies": {
@@ -215,6 +216,8 @@
     "@types/superagent": "^8.1.9",
     "@types/supertest": "^7.2.1",
     "@types/xml2js": "^0.4.11",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^6.0.2",
     "@welldone-software/why-did-you-render": "^10.0.1",
     "ansi-to-react": "^6.2.6",
@@ -255,6 +258,7 @@
     "usehooks-ts": "^3.1.1",
     "vite": "^8.0.12",
     "vite-plugin-svgr": "^5.2.0",
+    "yazl": "^3.3.1",
     "zocker": "^3.0.0",
     "zod": "^4.6.7"
   },

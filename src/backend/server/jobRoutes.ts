@@ -20,7 +20,7 @@ import type { JobImportFile, JobTargetStats } from "../common/infrastructure/Job
 import type ScrobbleSources from "../sources/ScrobbleSources.ts";
 import type ScrobbleClients from "../scrobblers/ScrobbleClients.ts";
 import { toJobApiJson } from "../jobs/jobApi.ts";
-import { componentHookStages, isKoitoImportSource, isLastfmImportSource, JobConfigError, jobUploadsDir, type JobManager } from "../jobs/JobManager.ts";
+import { componentHookStages, isKoitoImportSource, isLastfmImportSource, isListenbrainzImportSource, JobConfigError, jobUploadsDir, type JobManager } from "../jobs/JobManager.ts";
 import { JobConflictError, mirrorLockKey } from "../jobs/JobRunner.ts";
 import type { StartedTask } from "../jobs/MirrorService.ts";
 import { detectImportFileFormat, UnsupportedFileError } from "../jobs/lastfm/lastfmFiles.ts";
@@ -124,6 +124,8 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                     importComponents.push({componentId: c.componentId, name: c.name, type: 'lastfm', mode, ready: c.isReady(), account: c.api.user ?? null});
                 } else if (isKoitoImportSource(c)) {
                     importComponents.push({componentId: c.componentId, name: c.name, type: 'koito', mode, ready: c.isReady(), account: null});
+                } else if (isListenbrainzImportSource(c)) {
+                    importComponents.push({componentId: c.componentId, name: c.name, type: 'listenbrainz', mode, ready: c.isReady(), account: null});
                 }
             }
         }
@@ -341,10 +343,10 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                         throw new JobRequestError('Last.fm component must be authenticated with a pro account before importing from it');
                     }
                     resolveMirror = await importMirror(`Last.fm ${component.api.user}`);
-                } else if (isKoitoImportSource(component)) {
+                } else if (isKoitoImportSource(component) || isListenbrainzImportSource(component)) {
                     resolveMirror = await importMirror(component.name);
                 } else {
-                    throw new JobRequestError('Component is not a configured Last.fm or Koito Source or Client');
+                    throw new JobRequestError('Component is not a configured Last.fm, Koito or Listenbrainz Source or Client');
                 }
                 componentFromId = payload.importFrom.componentId;
             } else {
