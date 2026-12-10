@@ -256,13 +256,23 @@ const applyObservation = (draft: Draft, observation: Observation) => {
     const anchor = state.anchor;
     const hasPositions = anchor?.position !== undefined && observation.position !== undefined;
     if (anchor === undefined || (anchor.position === undefined) !== (observation.position === undefined)) {
-        // The Source switched between reporting positions and not (Subsonic does this). The two can't be compared,
-        // so start measuring again from this update without counting the time in between
+        // The Source switched between reporting positions and not (Subsonic, Jellyfin do this). The two can't be compared,
+        // so measure from this update. If it was playing on both sides, count the wall-clock time in between like a status-only update
+        const activity = activityFromStatus(observation);
         if (anchor !== undefined) {
-            draft.notes.push('Source switched between reporting positions and not, measuring from this update');
+            const elapsedSeconds = secondsBetween(anchor.at, observation.at);
+            const trackDuration = trackDurationOf(listen.play);
+            const remainingSeconds = trackDuration === undefined || anchor.position === undefined ? elapsedSeconds : Math.max(0, trackDuration - anchor.position);
+            const creditSeconds = Math.min(elapsedSeconds, remainingSeconds);
+            if (isProgressingActivity(anchor.activity) && isProgressingActivity(activity) && elapsedSeconds <= draft.context.profile.staleAfter && creditSeconds > 0) {
+                addPlayback(listen, anchor, pointAfter(anchor, creditSeconds), 'interpolated');
+                draft.notes.push(`Source switched between reporting positions and not, counted ${Math.round(creditSeconds * 10) / 10}s played in between and measuring from this update`);
+            } else {
+                draft.notes.push('Source switched between reporting positions and not, measuring from this update');
+            }
         }
-        state.anchor = {at: observation.at, position: observation.position, activity: activityFromStatus(observation)};
-        state.activity = state.anchor.activity;
+        state.anchor = {at: observation.at, position: observation.position, activity};
+        state.activity = activity;
         return;
     }
     if (hasPositions) {

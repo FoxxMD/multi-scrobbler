@@ -208,6 +208,16 @@ describe('Listen tracker', function () {
             expect(listenedSeconds(tracker.state.listen!)).to.eq(10);
         });
 
+        it('counts the time played while the Source stops and starts reporting positions', function () {
+            // Subsonic and Jellyfin sometimes omit the position
+            const tracker = newTracker({position: 'precise'});
+            const song = track(300);
+            for (const [time, position] of [[0, 0], [10, 10], [20, undefined], [30, undefined], [40, 40], [50, 50]] as const) {
+                tracker.observe(update(song, {status: 'playing', position}), at(time));
+            }
+            expect(listenedSeconds(tracker.state.listen!)).to.eq(50);
+        });
+
         it('splits a looping track at the end of the track', function () {
             const tracker = newTracker({position: 'none'});
             const song = track(60);

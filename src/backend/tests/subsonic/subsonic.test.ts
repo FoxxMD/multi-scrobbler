@@ -240,7 +240,8 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(20, {state: 'playing', positionMs: 100000})], at(20));
         await source.processRecentPlays([state(30, {state: 'playing', positionMs: 110000})], at(30));
 
-        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(20);
+        // played the whole time: the 10s across the switch counts too
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(30);
     });
 
     it('ends a reported-position range before switching to timestamps', async () => {
@@ -251,7 +252,8 @@ describe('Subsonic player tracking', () => {
         await source.processRecentPlays([state(20)], at(20));
         await source.processRecentPlays([state(30)], at(30));
 
-        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(20);
+        // played the whole time: the 10s across the switch counts too
+        expect(player(source).getApiState(at(0)).play!.data.listenedFor).to.equal(30);
     });
 
     it('does not apply the legacy repeat fallback to positioned playback', async () => {
