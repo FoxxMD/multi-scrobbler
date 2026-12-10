@@ -159,7 +159,8 @@ export class PlayerTracker {
                     start: {timestamp: x.start.at, position: x.start.position},
                     end: {timestamp: x.end.at, position: x.end.position}
                 })),
-                playDateCompleted: completed ? (listen.endedAt ?? now) : undefined,
+                // a listen discovered while still open (player went stale) completed when its playback was last seen, not when staleness was noticed
+                playDateCompleted: completed ? (listen.endedAt ?? listen.segments.at(-1)?.end.at ?? now) : undefined,
                 repeat: listen.repeat,
             },
             meta: {

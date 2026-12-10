@@ -387,7 +387,18 @@ describe('Listen tracker', function () {
             expect(listenedSeconds(ended[0].listen)).to.eq(240);
         });
 
-        describe('A scrobble sent when the track finishes is not a second playthrough', function () {
+        it('completes a listen discovered while stale when its playback was last seen', function () {
+        const tracker = newTracker();
+        const song = track(150);
+        for (let time = 0; time <= 100; time += 10) {
+            tracker.observe(update(song, {status: 'playing', position: time}), at(time));
+        }
+        const [stale] = tracker.tick(at(140));
+        expect(stale.provisional).to.eq(true);
+        expect(tracker.toPlayObject(stale.listen, true, at(140)).data.playDateCompleted!.isSame(at(100))).to.eq(true);
+    });
+
+    describe('A scrobble sent when the track finishes is not a second playthrough', function () {
             const song = track(200);
 
             it('when the listen already ended at its expected end', function () {
@@ -434,12 +445,32 @@ describe('Listen tracker', function () {
                 tracker.tick(at(time));
             }
             expect(tracker.state.link).to.eq('orphaned');
+            // a paused inferred player is kept well past the usual 2x orphanedAfter so it can still be resumed
+            expect(tracker.isDead(at(300))).to.eq(false);
+            expect(tracker.isDead(at(120 + 30 * 60))).to.eq(true);
+            const orphanedState = tracker.state;
             tracker.observe(update(song, {status: 'playing'}), at(300));
             expect(tracker.state.listen!.seq).to.eq(1);
+            // earlier states (replay snapshots) are not changed by the reopen
+            expect(orphanedState.previousListen!.endReason).to.eq('orphaned');
             // it passed the threshold (120s of 200) when it was orphaned, so it was discovered then
             expect(tracker.tick(at(400))).to.have.length(0);
             expect(tracker.state.listen).to.be.undefined;
             expect(listenedSeconds(tracker.state.previousListen!)).to.eq(200);
+        });
+
+        it('keeps the player after the listen reaches its expected end so a late scrobble confirms it', function () {
+            const tracker = newTracker(inferred);
+            const song = track(200);
+            tracker.observe(nowPlaying(song), at(0));
+            const ended = [];
+            for (let time = 10; time <= 200; time += 10) {
+                ended.push(...tracker.tick(at(time)));
+            }
+            expect(ended).to.have.length(1);
+            // silence counts from the expected end, not the now playing event at 0
+            expect(tracker.state.link).to.eq('fresh');
+            expect(tracker.isDead(at(200))).to.eq(false);
         });
 
         it('hands over a resumed listen that did not pass the threshold before the pause', function () {

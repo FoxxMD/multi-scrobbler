@@ -183,10 +183,12 @@ const closeListen = (draft: Draft, reason: ListenEndReason, endedAt: Dayjs) => {
  * */
 const reopenListen = (draft: Draft, listen: Listen) => {
     const {state, context} = draft;
-    listen.emitted = listen.emitted || listenPassesThreshold(listen, context.policy);
-    listen.endReason = undefined;
-    listen.endedAt = undefined;
-    state.listen = listen;
+    // previousListen is shared with earlier states (replay snapshots), so change a copy
+    const reopened = cloneListen(listen);
+    reopened.emitted = reopened.emitted || listenPassesThreshold(reopened, context.policy);
+    reopened.endReason = undefined;
+    reopened.endedAt = undefined;
+    state.listen = reopened;
     draft.notes.push(`Reopened listen #${listen.seq}, the player resumed it`);
 }
 
@@ -686,12 +688,9 @@ const applyTick = (draft: Draft, at: Dayjs) => {
         }
     }
 
-    if (state.lastObservedAt === undefined) {
+    const silenceStartedAt = silenceStartOf(state);
+    if (silenceStartedAt === undefined) {
         return;
-    }
-    let silenceStartedAt = state.lastObservedAt;
-    if (state.listen?.expectedEndAt !== undefined && state.listen.expectedEndAt.isAfter(silenceStartedAt)) {
-        silenceStartedAt = state.listen.expectedEndAt;
     }
     const silentSeconds = secondsBetween(silenceStartedAt, at);
 
@@ -769,6 +768,36 @@ export const positionAt = (state: TrackerState, profile: SourceProfile, now: Day
     return anchor.position;
 }
 
+/**
+ * When the player's current silence started. No updates are expected while an inferred listen plays,
+ * so silence counts from its (expected) end, not from the "now playing" event that started it.
+ * */
+const silenceStartOf = (state: TrackerState): Dayjs | undefined => {
+    const {lastObservedAt, listen, previousListen} = state;
+    if (lastObservedAt === undefined) {
+        return undefined;
+    }
+    // without this, the tick that closes a listen at expectedEnd also orphans and deletes the player (silent since the track started),
+    // and the upstream's scrobble for that track, sent at its end, opens a second listen on a new player
+    const inferredEnd = listen !== undefined ? listen.expectedEndAt : (previousListen?.basis === 'inferred' ? previousListen.endedAt : undefined);
+    return inferredEnd !== undefined && inferredEnd.isAfter(lastObservedAt) ? inferredEnd : lastObservedAt;
+}
+
+/** How long a paused inferred listen that was orphaned can still be resumed (reopenListen) before the player is deleted */
+export const PAUSED_INFERRED_RESUMABLE_FOR = 30 * 60;
+
 /** The player has no open listen and has been silent for twice `orphanedAfter`: MemorySource deletes it */
-export const isDeadAt = (state: TrackerState, profile: SourceProfile, now: Dayjs): boolean =>
-    state.lastObservedAt !== undefined && state.listen === undefined && secondsBetween(state.lastObservedAt, now) >= profile.orphanedAfter * 2;
+export const isDeadAt = (state: TrackerState, profile: SourceProfile, now: Dayjs): boolean => {
+    const silenceStartedAt = silenceStartOf(state);
+    if (silenceStartedAt === undefined || state.listen !== undefined) {
+        return false;
+    }
+    const silentSeconds = secondsBetween(silenceStartedAt, now);
+    // inferred Sources (WebScrobbler) send nothing while paused. Keep the player so a resume continues the same listen
+    // instead of a new player starting a second, fully credited playthrough
+    const previous = state.previousListen;
+    if (state.activity === 'paused' && previous?.basis === 'inferred' && previous.endReason === 'orphaned') {
+        return silentSeconds >= Math.max(profile.orphanedAfter * 2, PAUSED_INFERRED_RESUMABLE_FOR);
+    }
+    return silentSeconds >= profile.orphanedAfter * 2;
+}
