@@ -16,8 +16,7 @@ import type {WebScrobblerHookEvent, WebScrobblerPayload, WebScrobblerSong} from 
 
 import { joinedUrl } from "../utils/NetworkUtils.ts";
 import MemorySource from "./MemorySource.ts";
-import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
-import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 
@@ -33,6 +32,7 @@ export class WebScrobblerSource extends MemorySource {
 
     constructor(name: any, config: WebScrobblerSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         super('webscrobbler', name, config, internal, emitter);
+        this.playerProfile = eventSourceProfile(config.data);
         this.multiPlatform = true;
         this.playerSourceOfTruth = SOURCE_SOT.INGRESS;
         this.logger.info(`Note: The player for this source is an analogue for the 'Now Playing' status exposed by ${this.type} which is NOT used for scrobbling. Instead, the 'recently played' or 'history' information provided by this source is used for scrobbles.`)
@@ -185,9 +185,20 @@ export class WebScrobblerSource extends MemorySource {
         return true;
     }
 
+    /** The tracker decides when to scrobble (inferred progress) instead of scrobbling every scrobble event */
+    get infersProgress() {
+        return this.config.data?.inferProgress === true;
+    }
+
     handle = async (stateData: PlayerStateData) => {
 
-        await this.processRecentPlays([stateData]);
+        const discovered = await this.processRecentPlays([stateData]);
+        if(this.infersProgress) {
+            const valid = discovered.filter(x => this.isValidScrobble(x));
+            if(valid.length > 0) {
+                await this.queuePlay(valid);
+            }
+        }
 
         if(this.isValidScrobble(stateData.play)) {
             if(stateData.play.meta.nowPlaying === true) {
@@ -195,7 +206,7 @@ export class WebScrobblerSource extends MemorySource {
             } else {
                 this.setStatus('Received Play');
             }
-            if (stateData.play.meta.nowPlaying === false) {
+            if (stateData.play.meta.nowPlaying === false && !this.infersProgress) {
                 await this.queuePlay([stateData.play]);
                 // const discovered = await this.discover([stateData.play]);
                 // if (discovered.length > 0) {
@@ -212,5 +223,4 @@ export class WebScrobblerSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }

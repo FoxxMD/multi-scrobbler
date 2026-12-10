@@ -20,6 +20,19 @@ export const NOW_PLAYING_PROFILE: Partial<SourceProfile> = {
 };
 
 /**
+ * Profile for a Source that only sends "now playing"/"scrobble" events (WebScrobbler, Listenbrainz/Last.fm endpoints).
+ *
+ * Mirrors Now Playing only, unless the user enabled `inferProgress`: then the tracker creates progress from the events,
+ * reports a position, and its listens are discovered (gated by scrobble thresholds) instead of every scrobble event.
+ * */
+export const eventSourceProfile = (data: {inferProgress?: boolean, inferProgressOffset?: number} = {}): Partial<SourceProfile> => {
+    if (data.inferProgress !== true) {
+        return NOW_PLAYING_PROFILE;
+    }
+    return {scrobbles: true, position: 'inferred', inference: {scrobbleOffset: data.inferProgressOffset ?? 0.5}};
+}
+
+/**
  * Seconds without an update before a player is stale/orphaned, from the Source's polling config.
  *
  * Users can set `staleAfter`/`orphanedAfter` directly. Otherwise they are multiples of the polling interval.

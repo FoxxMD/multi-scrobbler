@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, maxBodySizeSchema, type EnvSourceSchema} from "./index.ts";
+import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, inferredProgressDataSchema, maxBodySizeSchema, type EnvSourceSchema} from "./index.ts";
 
 export const lastFmEndpointDataSchema = z.object({
     /**
@@ -24,6 +24,7 @@ export const lastFmEndpointDataSchema = z.object({
         description: 'A fake api key to differentiate LFM Endpoint Sources'
     }),
     ...commonSourceDataSchema.shape,
+    ...inferredProgressDataSchema.shape,
 });
 
 export type LastFMEndpointData = z.infer<typeof lastFmEndpointDataSchema>;

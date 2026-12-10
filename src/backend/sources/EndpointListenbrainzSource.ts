@@ -15,8 +15,7 @@ import { listenPayloadToPlay, type ListenPayloadParseOptions } from "../common/v
 import type {SubmitPayload} from '../../core/vendor/listenbrainz/interfaces.ts';
 import type {ListenPayload} from '../../core/vendor/listenbrainz/interfaces.ts';
 import MemorySource from "./MemorySource.ts";
-import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
-import { NOW_PLAYING_PROFILE } from "./PlayerTracker/profiles.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { AUTH_HEADER_DEFAULT_REGEX, parseSlugFromRequest, parseTokenFromRequest, type RequestIdentifierRegexes } from "../utils/RequestUtils.ts";
 
 const noSlugMatch = new RegExp(/\/api\/listenbrainz\/?$|(\/1\/?|\/1\/.+)$/i);
@@ -36,6 +35,7 @@ export class EndpointListenbrainzSource extends MemorySource {
 
     constructor(name: any, config: ListenbrainzEndpointSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         super('endpointlz', name, config, internal, emitter);
+        this.playerProfile = eventSourceProfile(config.data);
         this.multiPlatform = false;
         this.playerSourceOfTruth = SOURCE_SOT.INGRESS;
 
@@ -112,7 +112,16 @@ export class EndpointListenbrainzSource extends MemorySource {
             } else {
                 this.setStatus('Received single Play');
             }
-            await this.processRecentPlays(stateData);
+            const discovered = await this.processRecentPlays(stateData);
+            if(this.config.data?.inferProgress === true) {
+                // the tracker decides when to scrobble (inferred progress) instead of scrobbling every scrobble event
+                if(discovered.length > 0) {
+                    await this.queuePlay(discovered);
+                }
+                this.componentRepo.updateById(this.dbComponent.id, {lastActiveAt: dayjs()});
+                this.setStatus('Waiting for Plays');
+                return;
+            }
         } else {
             this.setStatus('Received batch Plays');
         }
@@ -131,7 +140,6 @@ export class EndpointListenbrainzSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    protected playerProfile: Partial<SourceProfile> = NOW_PLAYING_PROFILE;
 }
 
 export const playStateFromRequest = (obj: SubmitPayload, opts?: ListenPayloadParseOptions): PlayerStateData[] => {
