@@ -232,6 +232,19 @@ describe('Listen tracker', function () {
             expect(listenedSeconds(tracker.state.listen!)).to.eq(20);
             expect(tracker.state.activity).to.eq('playing');
         });
+
+        it('predicts from the paused position when it resumes with a lagging position', function () {
+            const tracker = newTracker({position: 'coarse', positionTolerance: 35});
+            const song = track(300);
+            tracker.observe(update(song, {status: 'playing', position: 0}), at(0));
+            tracker.observe(update(song, {status: 'playing', position: 60}), at(60));
+            tracker.observe(update(song, {status: 'paused', position: 60}), at(70));
+            tracker.observe(update(song, {status: 'paused', position: 60}), at(200));
+            // Plex still reports a position from before the pause
+            tracker.observe(update(song, {status: 'playing', position: 58}), at(210));
+            // paused at 70 (coarse positions count wall-clock time up to the pause), then played 10s
+            expect(tracker.getApiState(at(220)).position).to.eq(80);
+        });
     });
 
     describe('Liveness', function () {
@@ -344,6 +357,24 @@ describe('Listen tracker', function () {
             expect(tracker.state.listen!.expectedEndAt!.isSame(at(300))).to.be.true;
             const ended = tracker.tick(at(300));
             expect(listenedSeconds(ended[0].listen)).to.eq(200);
+        });
+
+        it('reports a projected position as of now, so consumers do not add the time since the update again', function () {
+            const tracker = newTracker(inferred);
+            tracker.observe(nowPlaying(track(200)), at(0));
+            const state = tracker.getApiState(at(50));
+            expect(state.position).to.eq(50);
+            expect(dayjs(state.playerLastUpdatedAt).isSame(at(50))).to.be.true;
+        });
+
+        it('assumes a typical track length for a track without a duration', function () {
+            const tracker = newTracker({...inferred, inference: {scrobbleOffset: 0.5, defaultDuration: 240}});
+            tracker.observe(nowPlaying(generatePlay({duration: undefined})), at(0));
+            expect(tracker.tick(at(200))).to.have.length(0);
+            expect(tracker.state.link).to.eq('fresh');
+            const ended = tracker.tick(at(250));
+            expect(ended.map(x => x.listen.endReason)).to.eql(['expectedEnd']);
+            expect(listenedSeconds(ended[0].listen)).to.eq(240);
         });
 
         describe('A scrobble sent when the track finishes is not a second playthrough', function () {

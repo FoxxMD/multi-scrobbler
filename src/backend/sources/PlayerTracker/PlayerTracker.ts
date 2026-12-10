@@ -25,6 +25,7 @@ import { toObservation } from "./profiles.ts";
 import {
     initialTrackerState,
     isDeadAt,
+    isPositionProjected,
     isProgressingActivity,
     listenedSeconds,
     positionAt,
@@ -176,7 +177,8 @@ export class PlayerTracker {
             play: listen === undefined ? undefined : this.toPlayObject(listen, false, now),
             playFirstSeenAt: listen?.startedAt.toISOString(),
             playLastUpdatedAt: lastObservedAt?.toISOString(),
-            playerLastUpdatedAt: (lastObservedAt ?? now).toISOString(),
+            // when the position is as of. Consumers (Discord) add the time since this to the position, so a projected position is as of now
+            playerLastUpdatedAt: (isPositionProjected(this.state, this.profile) ? now : lastObservedAt ?? now).toISOString(),
             createdAt: now.unix(),
             position: positionAt(this.state, this.profile, now),
             listenedDuration: listen === undefined ? 0 : listenedSeconds(listen),

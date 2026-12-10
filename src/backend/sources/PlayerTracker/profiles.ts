@@ -11,12 +11,18 @@ import type { PollingOptions } from "../../common/infrastructure/config/common.t
 /** Default seconds a precise position may differ from the real-time prediction */
 export const DEFAULT_POSITION_TOLERANCE = 3;
 
+/**
+ * Track length, in seconds, assumed for an event without a duration. Keeps the player (and an inferred listen) alive for a
+ * typical track instead of going stale after `staleAfter`. Only the inferred end uses it, not scrobble thresholds
+ * */
+export const DEFAULT_INFERRED_DURATION = 240;
+
 /** Profile settings shared by Sources that only mirror "Now Playing" (Last.fm/ListenBrainz polling and endpoints, WebScrobbler) */
 export const NOW_PLAYING_PROFILE: Partial<SourceProfile> = {
     scrobbles: false,
     position: 'none',
     // "now playing" events are sent at track start. Used to keep the player alive until the track should have ended
-    inference: {scrobbleOffset: 0.5},
+    inference: {scrobbleOffset: 0.5, defaultDuration: DEFAULT_INFERRED_DURATION},
 };
 
 /**
@@ -29,7 +35,7 @@ export const eventSourceProfile = (data: {inferProgress?: boolean, inferProgress
     if (data.inferProgress !== true) {
         return NOW_PLAYING_PROFILE;
     }
-    return {scrobbles: true, position: 'inferred', inference: {scrobbleOffset: data.inferProgressOffset ?? 0.5}};
+    return {scrobbles: true, position: 'inferred', inference: {scrobbleOffset: data.inferProgressOffset ?? 0.5, defaultDuration: DEFAULT_INFERRED_DURATION}};
 }
 
 /**

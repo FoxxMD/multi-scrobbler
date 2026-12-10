@@ -428,8 +428,9 @@ const applyPositionalUpdate = (draft: Draft, observation: Observation) => {
 
     state.activity = positionalActivity(draft, explanation.kind, previousPosition, observedPosition, elapsedSeconds, observation);
     state.anchor = {at: observation.at, position: nextAnchorPosition, activity: state.activity};
-    if (explanation.kind === 'jitter') {
-        // the anchor's time stays with its position, otherwise the prediction would run behind
+    if (explanation.kind === 'jitter' && previousWasPlaying && isProgressingActivity(state.activity)) {
+        // the anchor's time stays with its position, otherwise the prediction would run behind.
+        // Not when it resumed from a pause: the position did not move while paused, so it is anchored now
         state.anchor.at = anchor.at;
     }
 }
@@ -735,6 +736,10 @@ const creditStaleTail = (draft: Draft) => {
 
 // --- derived values ---
 
+/** For coarse and inferred positions while playing, positionAt extrapolates to `now` instead of returning the last known position */
+export const isPositionProjected = (state: TrackerState, profile: SourceProfile): boolean =>
+    (profile.position === 'coarse' || profile.position === 'inferred') && state.activity === 'playing';
+
 /**
  * Position of the player at `now`, in seconds.
  *
@@ -746,7 +751,7 @@ export const positionAt = (state: TrackerState, profile: SourceProfile, now: Day
     if (profile.position === 'none' || anchor?.position === undefined || state.listen === undefined) {
         return undefined;
     }
-    if ((profile.position === 'coarse' || profile.position === 'inferred') && state.activity === 'playing') {
+    if (isPositionProjected(state, profile)) {
         const predicted = anchor.position + Math.max(0, secondsBetween(anchor.at, now));
         const trackDuration = trackDurationOf(state.listen.play);
         return trackDuration === undefined ? predicted : Math.min(trackDuration, predicted);
