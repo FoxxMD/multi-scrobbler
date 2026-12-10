@@ -44,6 +44,7 @@ describe('Replay model', function () {
             expect(entry.gapSeconds).eq(10);
         }
         expect(model.totalSeconds).eq(90);
+        expect(model.entries[0].title).match(/^Update · ".+" · playing · at 0s$/);
     });
 
     it('keeps listening past the last entry only while the player is playing', function () {

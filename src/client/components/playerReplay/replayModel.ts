@@ -54,7 +54,7 @@ const titleFor = (input: PlayerReplayJson['entries'][number]['input'], replay: P
         return 'Time passed with no update';
     }
     const {status, position, event, playIndex: observedIndex} = input.observation;
-    const track = observedIndex === undefined ? undefined : replay.plays[observedIndex]?.data.track;
+    const track = observedIndex === undefined ? undefined : replay.plays[observedIndex]?.data.track?.name;
     const parts = [
         event === 'scrobble' ? 'Scrobble event' : event === 'nowPlaying' ? 'Now playing event' : 'Update',
         track === undefined ? 'nothing loaded' : `"${track}"`,
