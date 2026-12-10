@@ -8,6 +8,12 @@ export const entryKindColor: Record<ReplayEntryKind, string> = {
     decision: 'orange.solid',
 };
 
+/**
+ * Chakra places a marker's top edge at (track center - half a marker dot). The ticks are taller than a dot and of different heights,
+ * so each is pulled back by half its own height to sit centered on the track
+ * */
+const centeredOnTrack = {mt: "calc(var(--slider-marker-size) / 2)", translate: "0 -50%"} as const;
+
 export interface ReplayScrubberProps {
     model: ReplayModel
     /** Seconds since the first entry */
@@ -58,12 +64,12 @@ export const ReplayScrubber = (props: ReplayScrubberProps) => {
                     <Slider.MarkerGroup>
                         {model.entries.map(entry => (
                             <Slider.Marker key={`entry-${entry.index}`} value={entry.offsetSeconds}>
-                                <Box title={entry.title} w="2px" h="2" bg={entryKindColor[entry.kind]} />
+                                <Box title={entry.title} w="2px" h="2" bg={entryKindColor[entry.kind]} {...centeredOnTrack} />
                             </Slider.Marker>
                         ))}
                         {model.markers.map((marker, i) => (
                             <Slider.Marker key={`threshold-${i}`} value={marker.offsetSeconds}>
-                                <Box title={`Scrobble threshold reached: ${marker.label}`} w="2px" h="4" bg="green.solid" />
+                                <Box title={`Scrobble threshold reached: ${marker.label}`} w="2px" h="4" bg="green.solid" {...centeredOnTrack} />
                             </Slider.Marker>
                         ))}
                     </Slider.MarkerGroup>
