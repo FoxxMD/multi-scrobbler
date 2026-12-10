@@ -183,7 +183,8 @@ export class PlayerTracker {
             nowPlayingMode: this.profile.scrobbles ? undefined : true,
             status: {
                 reported: this.state.reportedStatus,
-                calculated: this.state.activity,
+                // consumers (Now Playing clients, UI) read stale/orphaned from calculated, as with the old player state
+                calculated: this.state.link === 'fresh' ? this.state.activity : this.state.link,
                 stale: this.state.link !== 'fresh',
                 orphaned: this.state.link === 'orphaned',
             }

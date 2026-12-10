@@ -245,6 +245,8 @@ describe('Listen tracker', function () {
             expect(staleEnded).to.have.length(1);
             expect(staleEnded[0].provisional).to.be.true;
             expect(tracker.state.link).to.eq('stale');
+            // Now Playing clients clear the player based on this
+            expect(tracker.getApiState(at(90)).status.calculated).to.eq('stale');
 
             // network blip: it kept playing
             tracker.observe(update(song, {status: 'playing', position: 95}), at(95));
@@ -279,6 +281,7 @@ describe('Listen tracker', function () {
             tracker.observe(update(track(300), {status: 'playing', position: 0}), at(0));
             const ended = tracker.tick(at(41));
             expect(ended.map(x => x.listen.endReason)).to.eql(['orphaned']);
+            expect(tracker.getApiState(at(41)).status.calculated).to.eq('orphaned');
             expect(tracker.isDead(at(60))).to.be.false;
             expect(tracker.isDead(at(80))).to.be.true;
         });
