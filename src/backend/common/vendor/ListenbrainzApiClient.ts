@@ -278,6 +278,15 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
                 })
                 .query(options));
             const {body: {payload}} = resp as any;
+            // sometimes (maybe under load?) listenbrainz returns a 200
+            // but body is empty?? I haven't been able to catch it in debug
+            // but it does report as an error in logs with
+            // caused by: TypeError: Cannot read properties of undefined (reading 'count') -- from ListensResponse
+            //
+            // so we will do an extra check here to make sure payload actually exists
+            if(payload === undefined) {
+                throw new UpstreamError('LZ returned 200 response but body payload was missing', {showStopper: false});
+            }
             return payload as ListensResponse;
         } catch (e) {
             throw new UpstreamError('Getting user listens failed', {cause: e});
