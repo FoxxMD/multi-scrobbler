@@ -1,12 +1,15 @@
 import { Box, Slider } from "@chakra-ui/react";
 import type { KeyboardEvent } from "react";
-import { entryAt, type ReplayEntryKind, type ReplayModel } from "./replayModel";
+import { entryAt, type ReplayEntryKind, type ReplayEntryView, type ReplayModel } from "./replayModel";
 
 export const entryKindColor: Record<ReplayEntryKind, string> = {
     tick: 'gray.emphasized',
     update: 'blue.solid',
     decision: 'orange.solid',
 };
+
+/** Steps from before the replay's listen began (the previous track) are all one color, so the Play's own steps stand out */
+export const entryColor = (entry: Pick<ReplayEntryView, 'kind' | 'beforeListen'>) => entry.beforeListen ? 'purple.muted' : entryKindColor[entry.kind];
 
 /**
  * Chakra places a marker's top edge at (track center - half a marker dot). The ticks are taller than a dot and of different heights,
@@ -23,7 +26,7 @@ export interface ReplayScrubberProps {
 
 /**
  * Scrubs through the replay on a real-time axis. Every entry is a tick on the track (blue: the Source reported, orange: the tracker made a decision,
- * gray: time passed) and the scrobble thresholds are green flags where the listened time reached them.
+ * gray: time passed, purple: before this listen began) and the scrobble thresholds are green flags where the listened time reached them.
  * */
 export const ReplayScrubber = (props: ReplayScrubberProps) => {
     const {model, offsetSeconds, onChange} = props;
@@ -64,7 +67,7 @@ export const ReplayScrubber = (props: ReplayScrubberProps) => {
                     <Slider.MarkerGroup>
                         {model.entries.map(entry => (
                             <Slider.Marker key={`entry-${entry.index}`} value={entry.offsetSeconds}>
-                                <Box title={entry.title} w="2px" h="2" bg={entryKindColor[entry.kind]} {...centeredOnTrack} />
+                                <Box title={entry.title} w="2px" h="2" bg={entryColor(entry)} {...centeredOnTrack} />
                             </Slider.Marker>
                         ))}
                         {model.markers.map((marker, i) => (

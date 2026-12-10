@@ -525,7 +525,8 @@ export const ActivityStateActions = (props: {activity: PlayApiCommonDetailed, co
             primaryAction = <RetryButton size={{base: '2xs', smTo2xl: 'xs'}} margin="1px" variant="subtle" onClick={() => mutate({action: 'queue'})}/>;
             menuItems = [
             <MenuItemRetryWith disabled={isPending} />,
-            <MenuItemTrash disabled={isPending}  color="fg.error" _hover={{ bg: "bg.error", color: "fg.error" }}/>
+            <MenuItemTrash disabled={isPending}  color="fg.error" _hover={{ bg: "bg.error", color: "fg.error" }}/>,
+            <MenuItemDebug/>
         ];
             break
 

@@ -14,7 +14,7 @@
   },
   "scrobbleThresholds": {},
   "stateBefore": {
-    "tracker": "NoDevice-SingleUser-1796919368136",
+    "tracker": "NoDevice-SingleUser-1796922043825",
     "activity": "unknown",
     "reportedStatus": "unknown",
     "link": "fresh",
@@ -32,15 +32,15 @@
           }
         ],
         "album": {
-          "name": "JackBoys"
+          "name": "Nostalgia"
         },
         "duration": 200,
-        "playDate": "2026-12-10T16:16:07.542Z",
-        "listenedFor": 231
+        "playDate": "2026-12-10T17:00:43.558Z",
+        "listenedFor": 124
       },
       "meta": {
-        "source": "Spotify",
-        "seenAt": "2026-12-10T16:16:08.136Z",
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.825Z",
         "url": {
           "web": "https://example.com",
           "origin": "https://example.com"
@@ -59,15 +59,15 @@
           }
         ],
         "album": {
-          "name": "JackBoys"
+          "name": "Nostalgia"
         },
         "duration": 200,
-        "playDate": "2026-12-10T16:16:07.542Z",
-        "listenedFor": 231
+        "playDate": "2026-12-10T17:00:43.558Z",
+        "listenedFor": 124
       },
       "meta": {
-        "source": "Spotify",
-        "seenAt": "2026-12-10T16:16:08.136Z",
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.825Z",
         "url": {
           "web": "https://example.com",
           "origin": "https://example.com"
@@ -219,5 +219,6 @@
         }
       }
     }
-  ]
+  ],
+  "listenStartIndex": 0
 }

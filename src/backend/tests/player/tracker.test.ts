@@ -505,6 +505,23 @@ describe('Listen tracker', function () {
             expect(replay!.entries[0].player.status.calculated).to.be.a('string');
         });
 
+        it('keeps only a few steps from before the listen, not the whole previous listen', function () {
+            const tracker = newTracker();
+            const song = track(300);
+            for (let time = 0; time <= 100; time += 10) {
+                tracker.observe(update(clone(song), {status: 'playing', position: time}), at(time));
+            }
+            // a different track: opens listen #2 at step index 11
+            const other = track(300);
+            tracker.observe(update(clone(other), {status: 'playing', position: 0}), at(110));
+            tracker.observe(update(clone(other), {status: 'playing', position: 10}), at(120));
+            const replay = tracker.replayFor(tracker.state.listen!)!;
+            expect(replay.listenSeq).eq(2);
+            expect(replay.listenStartIndex).eq(3);
+            expect(replay.entries).to.have.length(5);
+            expect(replay.entries[replay.listenStartIndex!].notes.join(' ')).to.include('Started listen #2');
+        });
+
         it('stores each distinct play once, though Sources build a new PlayObject every poll', function () {
             const tracker = newTracker();
             const song = track(100);

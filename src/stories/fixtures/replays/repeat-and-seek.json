@@ -10,7 +10,7 @@
   },
   "scrobbleThresholds": {},
   "stateBefore": {
-    "tracker": "NoDevice-SingleUser-1796919368125",
+    "tracker": "NoDevice-SingleUser-1796922043811",
     "activity": "unknown",
     "reportedStatus": "unknown",
     "link": "fresh",
@@ -28,15 +28,15 @@
           }
         ],
         "album": {
-          "name": "Ten"
+          "name": "Mellon Collie And The Infinite Sadness"
         },
         "duration": 120,
-        "playDate": "2026-12-10T16:16:07.669Z",
-        "listenedFor": 131
+        "playDate": "2026-12-10T17:00:43.527Z",
+        "listenedFor": 172
       },
       "meta": {
-        "source": "Listenbrainz",
-        "seenAt": "2026-12-10T16:16:08.124Z",
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.810Z",
         "url": {
           "web": "https://example.com",
           "origin": "https://example.com"
@@ -677,5 +677,6 @@
         "playIndex": 0
       }
     }
-  ]
+  ],
+  "listenStartIndex": 0
 }

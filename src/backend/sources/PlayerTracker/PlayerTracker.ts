@@ -50,6 +50,9 @@ interface ReplayStep {
 /** Most steps kept per player. A player left paused and polled for hours would otherwise grow without limit */
 const MAX_REPLAY_STEPS = 300;
 
+/** Steps from before a listen began that its replay keeps, to show what the player was doing when the listen started */
+const REPLAY_CONTEXT_STEPS = 3;
+
 /** seq of the most recently opened listen (0 = none yet) */
 const latestListenSeq = (state: TrackerState) => state.nextSeq - 1;
 
@@ -209,11 +212,10 @@ export class PlayerTracker {
      * */
     replayFor(listen: Listen): PlayerReplayJson | undefined {
         try {
-            // from the step that opened the listen before this one, so the decision that started this listen is included
-            let startIndex = this.replaySteps.findIndex(x => latestListenSeq(x.stateAfter) >= listen.seq - 1);
-            if (startIndex === -1) {
-                startIndex = 0;
-            }
+            // the step that opened this listen holds the decision that started it (track change, loop, restart...)
+            const openedIndex = Math.max(0, this.replaySteps.findIndex(x => latestListenSeq(x.stateAfter) >= listen.seq));
+            // plus a few steps before it for context, not the whole previous listen (it would be most of the replay)
+            const startIndex = Math.max(0, openedIndex - REPLAY_CONTEXT_STEPS);
             const steps = this.replaySteps.slice(startIndex);
             if (steps.length === 0) {
                 return undefined;
@@ -258,6 +260,7 @@ export class PlayerTracker {
                 stateBefore: stripState(steps[0].stateBefore),
                 plays,
                 entries,
+                listenStartIndex: openedIndex - startIndex,
                 truncated: this.replayCapped && startIndex === 0 ? true : undefined,
             };
             return playerReplaySchema.encode(replay as Parameters<typeof playerReplaySchema.encode>[0]);

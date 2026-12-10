@@ -10,7 +10,7 @@
   },
   "scrobbleThresholds": {},
   "stateBefore": {
-    "tracker": "NoDevice-SingleUser-1796919368137",
+    "tracker": "NoDevice-SingleUser-1796922043828",
     "activity": "unknown",
     "reportedStatus": "unknown",
     "link": "fresh",
@@ -28,15 +28,15 @@
           }
         ],
         "album": {
-          "name": "Pegasus / Neon Shark VS Pegasus"
+          "name": "Discovery"
         },
         "duration": 300,
-        "playDate": "2026-12-10T16:16:07.592Z",
-        "listenedFor": 156
+        "playDate": "2026-12-10T17:00:43.619Z",
+        "listenedFor": 89
       },
       "meta": {
-        "source": "Plex",
-        "seenAt": "2026-12-10T16:16:08.137Z",
+        "source": "Listenbrainz",
+        "seenAt": "2026-12-10T17:00:43.828Z",
         "url": {
           "web": "https://example.com",
           "origin": "https://example.com"
@@ -183,5 +183,6 @@
         }
       }
     }
-  ]
+  ],
+  "listenStartIndex": 0
 }

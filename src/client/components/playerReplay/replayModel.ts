@@ -22,6 +22,8 @@ export interface ReplayEntryView {
     offsetSeconds: number
     at: string
     kind: ReplayEntryKind
+    /** The step happened before the replay's listen began: context for how it started, not part of it */
+    beforeListen: boolean
     /** One-line description of what the tracker was given */
     title: string
     /** What the tracker decided, in order */
@@ -94,6 +96,7 @@ export const buildReplayModel = (replay: PlayerReplayJson): ReplayModel => {
         index,
         offsetSeconds: first === undefined ? 0 : times[index].diff(first, 'ms') / 1000,
         at: times[index].toISOString(),
+        beforeListen: index < (replay.listenStartIndex ?? 0),
         kind: entry.input.kind === 'tick' ? 'tick' : entry.notes.length > 0 ? 'decision' : 'update',
         title: titleFor(entry.input, replay),
         notes: entry.notes,
@@ -119,6 +122,10 @@ const thresholdMarkers = (replay: PlayerReplayJson, entries: ReplayEntryView[]):
     for (let i = 1; i < entries.length; i++) {
         const before = entries[i - 1];
         const after = entries[i];
+        // steps from before the listen are the previous track's: its thresholds aren't this Play's
+        if (after.beforeListen) {
+            continue;
+        }
         const trackDuration = replay.plays[after.player.playIndex ?? -1]?.data.duration;
         const percentSeconds = percent === null || percent === undefined || trackDuration === undefined ? undefined : trackDuration * (percent / 100);
         const thresholds: [ThresholdMarker['kind'], number | undefined, string][] = [

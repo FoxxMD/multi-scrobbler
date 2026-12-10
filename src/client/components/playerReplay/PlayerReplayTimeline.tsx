@@ -41,7 +41,7 @@ export const PlayerReplayTimeline = (props: PlayerReplayTimelineProps) => {
             <ChakraPlayer frozen data={playerAt(model, offsetSeconds)} />
             <ReplayScrubber model={model} offsetSeconds={offsetSeconds} onChange={setOffsetSeconds} />
             <Text textStyle="xs" color="fg.muted">
-                {Math.round(offsetSeconds)}s of {Math.round(model.totalSeconds)}s. Green marks are where listened time reached a scrobble threshold, listed in the steps below.
+                {Math.round(offsetSeconds)}s of {Math.round(model.totalSeconds)}s. Green marks are where listened time reached a scrobble threshold, listed in the steps below.{model.entries.some(x => x.beforeListen) ? ' Purple marks are steps from before this listen began.' : ''}
             </Text>
             <ReplayEntryTimeline model={model} activeIndex={active.index} onSelect={setOffsetSeconds} />
         </Stack>

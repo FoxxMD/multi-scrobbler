@@ -2,7 +2,7 @@ import { Box, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 import { LuClock, LuFlag, LuRadio, LuSplit } from "react-icons/lu";
 import { TextMuted } from "../TextMuted";
-import { entryKindColor } from "./ReplayScrubber";
+import { entryColor } from "./ReplayScrubber";
 import type { ReplayEntryKind, ReplayModel } from "./replayModel";
 
 const entryIcons: Record<ReplayEntryKind, typeof LuClock> = {
@@ -47,16 +47,16 @@ export const ReplayEntryTimeline = (props: ReplayEntryTimelineProps) => {
                     const thresholds = model.markers.filter(marker => marker.afterEntryIndex === entry.index);
                     const active = entry.index === activeIndex;
                     const item = (
-                        <Timeline.Item key={entry.index} data-entry={entry.index} onClick={() => onSelect(entry.offsetSeconds)} cursor="pointer">
+                        <Timeline.Item key={entry.index} data-entry={entry.index} onClick={() => onSelect(entry.offsetSeconds)} cursor="pointer" opacity={entry.beforeListen && !active ? 0.7 : undefined}>
                             <Timeline.Connector>
                                 <Timeline.Separator />
-                                <Timeline.Indicator bg={active ? entryKindColor[entry.kind] : undefined}>
+                                <Timeline.Indicator bg={active || entry.beforeListen ? entryColor(entry) : undefined}>
                                     <Icon as={entryIcons[entry.kind]} />
                                 </Timeline.Indicator>
                             </Timeline.Connector>
                             <Timeline.Content bg={active ? 'bg.emphasized' : undefined} rounded="md" px="2" py="1" mb="1">
                                 {entry.gapSeconds !== undefined && entry.gapSeconds > 0 ? <TextMuted>{formatGap(entry.gapSeconds)} later</TextMuted> : null}
-                                <Timeline.Title textStyle="sm">{entry.title}</Timeline.Title>
+                                <Timeline.Title textStyle="sm">{entry.beforeListen ? <Text as="span" color="purple.fg">Before this listen · </Text> : null}{entry.title}</Timeline.Title>
                                 {entry.notes.length > 0
                                     ? <Stack gap="0">{entry.notes.map((note, i) => <Text key={i} textStyle="sm" color="fg.muted">{note}</Text>)}</Stack>
                                     : null}

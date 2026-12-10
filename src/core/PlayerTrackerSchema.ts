@@ -266,8 +266,8 @@ export const replayEntrySchema = z.object({
 /**
  * Everything needed to re-run, or display, the tracker steps that produced one discovered Play.
  *
- * Covers the listen that became the Play and the listen before it, so the decision that started this listen
- * (track change, loop, restart...) is included. Persisted as the `playerReplay` PlayEvent and removed by the
+ * Covers the listen that became the Play, preceded by a few steps of whatever came before it so the decision
+ * that started this listen (track change, loop, restart...) is included. Persisted as the `playerReplay` PlayEvent and removed by the
  * `playerReplayAfter` retention policy (default 1 day).
  * */
 export const playerReplaySchema = z.object({
@@ -282,6 +282,8 @@ export const playerReplaySchema = z.object({
     /** Distinct tracks referenced by entries (`playIndex`), without their `original` source data */
     plays: playObjectInternalSchema.array(),
     entries: replayEntrySchema.array(),
+    /** Index of the first entry that belongs to the listen. Earlier entries are context from before it. Absent in older replays: all entries belong */
+    listenStartIndex: z.int().optional(),
     /** true when older entries were dropped to keep the replay small. `stateBefore` still matches the first kept entry */
     truncated: z.boolean().optional(),
 });
