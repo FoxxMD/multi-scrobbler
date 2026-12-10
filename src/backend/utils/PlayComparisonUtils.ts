@@ -580,8 +580,9 @@ export const existingScrobble = async (playObjPre: PlayObject, existingScrobbles
                 // was actually live-tracked (has real listenRanges) then also accept a candidate whose
                 // timestamp simply falls within that play's own start-to-duration window, since that gap
                 // can't exceed the track's own length for a genuine duplicate of the same listen
-                const candidateConfirmedLive = playObj.meta.newFromSource === true
-                    || (playObj.data.listenRanges !== undefined && playObj.data.listenRanges.length > 0);
+                // inferred listens (progress estimated from now playing/scrobble events) only have estimated timestamps
+                const candidateConfirmedLive = playObj.meta.listen?.basis !== 'inferred' && (playObj.meta.newFromSource === true
+                    || (playObj.data.listenRanges !== undefined && playObj.data.listenRanges.length > 0));
                 const existingIsLiveTracked = x.data.listenRanges !== undefined && x.data.listenRanges.length > 0;
                 const duringReferences: AcceptableTemporalDuringReference | undefined = !candidateConfirmedLive && existingIsLiveTracked
                     ? ['range', 'listenedFor', 'duration']

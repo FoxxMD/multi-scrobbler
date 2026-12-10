@@ -177,6 +177,19 @@ const closeListen = (draft: Draft, reason: ListenEndReason, endedAt: Dayjs) => {
     }
 }
 
+/**
+ * Make an ended listen the open listen again (same seq), IE a paused player that was orphaned resumes.
+ * If it already passed the threshold when it ended it was discovered then, so it is not handed over a second time.
+ * */
+const reopenListen = (draft: Draft, listen: Listen) => {
+    const {state, context} = draft;
+    listen.emitted = listen.emitted || listenPassesThreshold(listen, context.policy);
+    listen.endReason = undefined;
+    listen.endedAt = undefined;
+    state.listen = listen;
+    draft.notes.push(`Reopened listen #${listen.seq}, the player resumed it`);
+}
+
 // --- step ---
 
 export const step = (state: TrackerState, input: TrackerInput, context: TrackerContext): StepResult => {
@@ -515,9 +528,18 @@ const applyInferredObservation = (draft: Draft, observation: Observation) => {
         return;
     }
 
-    const listen = state.listen;
     const trackDuration = trackDurationOf(play) ?? inference.defaultDuration;
     const tolerance = context.profile.positionTolerance;
+
+    // Resumed after a pause long enough to orphan the player: continue that listen (same seq) instead of starting a new playthrough.
+    // shortcut: a new "now playing" of the same track after a paused player was abandoned also continues it, distinguishing them needs the raw event name
+    const previous = state.previousListen;
+    if (state.listen === undefined && state.activity === 'paused' && isProgressingStatus(observation.status) && observation.event !== 'scrobble'
+        && previous !== undefined && previous.basis === 'inferred' && previous.endReason === 'orphaned' && playObjDataMatch(previous.play, play)) {
+        reopenListen(draft, previous);
+    }
+
+    const listen = state.listen;
 
     if (listen !== undefined && playObjDataMatch(listen.play, play)) {
         // Pause/resume events (WebScrobbler sends these) move the inferred end
@@ -555,6 +577,16 @@ const applyInferredObservation = (draft: Draft, observation: Observation) => {
 
     const startedAt = estimateInferredStart(observation, play, trackDuration, inference.scrobbleOffset);
 
+    // A scrobble for a playthrough we already track: the open listen, or the one before it.
+    // Players often scrobble when the track finishes, after we ended the listen or the next track started
+    const scrobbled = observation.event !== 'scrobble' ? undefined : [listen, previous].find(x => x !== undefined && x.basis === 'inferred'
+        && isSamePlaythrough(x, play, startedAt, trackDuration, tolerance));
+    if (scrobbled !== undefined) {
+        draft.notes.push(`Scrobble event for listen #${scrobbled.seq}, which is already tracked`);
+        growInferredListen(draft, observation.at);
+        return;
+    }
+
     if (listen !== undefined) {
         // the new event replaces the current listen. It played until the new one started (or its own end, if earlier)
         const replacedAt = listen.expectedEndAt !== undefined && listen.expectedEndAt.isBefore(startedAt) ? listen.expectedEndAt : startedAt;
@@ -567,6 +599,14 @@ const applyInferredObservation = (draft: Draft, observation: Observation) => {
     state.activity = 'playing';
     state.anchor = {at: startedAt, position: 0, activity: 'playing'};
     growInferredListen(draft, observation.at);
+}
+
+/** The playthrough starting at `startedAt` overlaps `listen` by more than `tolerance`: it describes the same playthrough */
+const isSamePlaythrough = (listen: Listen, play: PlayObject, startedAt: Dayjs, trackDuration: number | undefined, toleranceSeconds: number): boolean => {
+    if (trackDuration === undefined || !playObjDataMatch(listen.play, play)) {
+        return false;
+    }
+    return Math.abs(secondsBetween(listen.startedAt, startedAt)) < trackDuration - toleranceSeconds;
 }
 
 /**

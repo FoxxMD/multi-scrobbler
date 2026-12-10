@@ -355,6 +355,16 @@ describe('Compare lists by order', function () {
                 assert.isFalse(res.match, 'a confirmed-live candidate should not gain the loosened duration/listenedFor match');
             });
 
+            it('matches the same window when the candidate is an inferred listen', async function() {
+                // an inferred listen carries listenRanges, but its timestamps are estimates from now playing/scrobble events
+                const inferredCandidate = clone(backlogCandidate);
+                inferredCandidate.data.listenRanges = [{ start: { timestamp: backlogTimestamp }, end: { timestamp: backlogTimestamp.add(trackDuration, 's') } }];
+                inferredCandidate.meta.listen = {tracker: 'webscrobbler-1', seq: 1, startReason: 'inferred', basis: 'inferred'};
+
+                const res = await existingScrobble(inferredCandidate, [existingLiveTrackedPlay]);
+                assert.isTrue(res.match, 'an inferred candidate should get the loosened duration/listenedFor match');
+            });
+
             // real observed duplicate: the live-tracked play was paused mid-listen (a gap in
             // listenRanges), so it took longer in wall-clock time to finish (playDateCompleted)
             // than its nominal duration -- the backlog candidate's timestamp falls after

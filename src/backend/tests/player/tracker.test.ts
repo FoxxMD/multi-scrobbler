@@ -344,6 +344,75 @@ describe('Listen tracker', function () {
             const ended = tracker.tick(at(300));
             expect(listenedSeconds(ended[0].listen)).to.eq(200);
         });
+
+        describe('A scrobble sent when the track finishes is not a second playthrough', function () {
+            const song = track(200);
+
+            it('when the listen already ended at its expected end', function () {
+                const tracker = newTracker(inferred);
+                tracker.observe(nowPlaying(song), at(0));
+                expect(tracker.tick(at(200))).to.have.length(1);
+                expect(tracker.observe(scrobble(song, at(0)), at(201))).to.have.length(0);
+                expect(tracker.observe(scrobble(song), at(202))).to.have.length(0);
+                expect(tracker.state.listen).to.be.undefined;
+                expect(tracker.tick(at(400))).to.have.length(0);
+            });
+
+            it('when no tick ended the listen first', function () {
+                const tracker = newTracker(inferred);
+                tracker.observe(nowPlaying(song), at(0));
+                tracker.observe(scrobble(song, at(0)), at(201));
+                const ended = tracker.tick(at(210));
+                expect(ended.map(x => x.listen.seq)).to.eql([1]);
+                expect(tracker.tick(at(400))).to.have.length(0);
+            });
+
+            it('when the next track already started', function () {
+                const tracker = newTracker(inferred);
+                tracker.observe(nowPlaying(song), at(0));
+                tracker.observe(nowPlaying(track(150)), at(200));
+                expect(tracker.observe(scrobble(song, at(0)), at(202))).to.have.length(0);
+                expect(tracker.state.listen!.seq).to.eq(2);
+            });
+
+            it('but a scrobble for a later playthrough is', function () {
+                const tracker = newTracker(inferred);
+                tracker.observe(scrobble(song), at(100));
+                tracker.observe(scrobble(song), at(300));
+                expect(tracker.state.listen!.seq).to.eq(2);
+            });
+        });
+
+        it('continues a paused listen when it resumes after the player was orphaned', function () {
+            const tracker = newTracker(inferred);
+            const song = track(200);
+            tracker.observe(nowPlaying(song), at(0));
+            tracker.observe(update(song, {status: 'paused'}), at(120));
+            for (let time = 130; time < 300; time += 10) {
+                tracker.tick(at(time));
+            }
+            expect(tracker.state.link).to.eq('orphaned');
+            tracker.observe(update(song, {status: 'playing'}), at(300));
+            expect(tracker.state.listen!.seq).to.eq(1);
+            // it passed the threshold (120s of 200) when it was orphaned, so it was discovered then
+            expect(tracker.tick(at(400))).to.have.length(0);
+            expect(tracker.state.listen).to.be.undefined;
+            expect(listenedSeconds(tracker.state.previousListen!)).to.eq(200);
+        });
+
+        it('hands over a resumed listen that did not pass the threshold before the pause', function () {
+            const tracker = newTracker(inferred);
+            const song = track(200);
+            tracker.observe(nowPlaying(song), at(0));
+            tracker.observe(update(song, {status: 'paused'}), at(20));
+            for (let time = 30; time < 200; time += 10) {
+                tracker.tick(at(time));
+            }
+            tracker.observe(update(song, {status: 'playing'}), at(200));
+            const ended = tracker.tick(at(400));
+            expect(ended.map(x => x.listen.seq)).to.eql([1]);
+            expect(listenedSeconds(ended[0].listen)).to.eq(200);
+        });
     });
 
     describe('Replay', function () {
