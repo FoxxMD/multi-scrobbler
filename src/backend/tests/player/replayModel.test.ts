@@ -29,6 +29,8 @@ describe('Replay model', function () {
         expect(parseReplay(json)).to.eql(json);
         expect(parseReplay(JSON.stringify(json))).to.eql(json);
         expect(parseReplay({eventName: 'playerReplay', data: json})).to.eql(json);
+        expect(parseReplay({data: {track: 'x'}, meta: {playerReplay: json}})).to.eql(json);
+        expect(parseReplay({play: {}, events: [{eventName: 'parse', data: {}}, {eventName: 'playerReplay', data: json}]})).to.eql(json);
     });
 
     it('rejects something that is not a replay', function () {
@@ -69,8 +71,14 @@ describe('Replay model', function () {
         // 50s are listened at the pause (t=50) and 60s at t=90: a 55s threshold is reached 5s after the resume at 80s, where no entry exists
         const model = buildReplayModel(replayJson({duration: 55, percent: null}));
         expect(model.markers).to.have.length(1);
-        expect(model.markers[0]).to.include({kind: 'duration'});
+        expect(model.markers[0]).to.include({kind: 'duration', label: 'Duration threshold reached: 55s listened'});
+        expect(model.markers[0].afterEntryIndex).eq(model.entries.findLast(x => x.offsetSeconds <= 85)!.index);
         expect(model.markers[0].offsetSeconds).closeTo(85, 0.01);
+    });
+
+    it('says which threshold a percent marker is and what it came to', function () {
+        const model = buildReplayModel(replayJson({duration: null, percent: 55}));
+        expect(model.markers[0]).to.include({kind: 'percent', label: 'Percent threshold reached: 55% of the track (55s) listened'});
     });
 
     it('has no marker for a threshold that is never reached', function () {

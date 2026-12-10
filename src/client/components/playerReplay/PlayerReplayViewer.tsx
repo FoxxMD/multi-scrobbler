@@ -6,7 +6,7 @@ import { TextMuted } from "../TextMuted";
 import { PlayerReplayTimeline } from "./PlayerReplayTimeline";
 import { parseReplay } from "./replayModel";
 
-/** Paste the `playerReplay` debug data of a Play (or a whole `playerReplay` event) to see what the tracker saw and decided */
+/** Paste the debug data of a Play (or its replay or `playerReplay` event) to see what the tracker saw and decided */
 export const PlayerReplayViewer = () => {
     const [text, setText] = useState('');
     const [replay, setReplay] = useState<PlayerReplayJson | undefined>(undefined);
@@ -26,7 +26,7 @@ export const PlayerReplayViewer = () => {
         <Stack gap="4">
             <Heading size="lg">Player Replay</Heading>
             <Text color="fg.muted">
-                Shows how multi-scrobbler followed a player and why it made its decisions. Paste the Player Replay debug data from a Play's activity, or from a bug report.
+                Shows how multi-scrobbler followed a player and why it made its decisions. Paste the debug data of a Play (or just its Player Replay) from the Play's activity or a bug report.
             </Text>
             <Textarea
                 aria-label="Player replay JSON"

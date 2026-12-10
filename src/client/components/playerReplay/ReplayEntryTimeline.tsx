@@ -1,6 +1,6 @@
 import { Box, Icon, Stack, Text, Timeline } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
-import { LuClock, LuRadio, LuSplit } from "react-icons/lu";
+import { LuClock, LuFlag, LuRadio, LuSplit } from "react-icons/lu";
 import { TextMuted } from "../TextMuted";
 import { entryKindColor } from "./ReplayScrubber";
 import type { ReplayEntryKind, ReplayModel } from "./replayModel";
@@ -44,8 +44,9 @@ export const ReplayEntryTimeline = (props: ReplayEntryTimelineProps) => {
         <Box ref={container} position="relative" maxH="96" overflowY="auto" pr="2">
             <Timeline.Root size="md">
                 {model.entries.map(entry => {
+                    const thresholds = model.markers.filter(marker => marker.afterEntryIndex === entry.index);
                     const active = entry.index === activeIndex;
-                    return (
+                    const item = (
                         <Timeline.Item key={entry.index} data-entry={entry.index} onClick={() => onSelect(entry.offsetSeconds)} cursor="pointer">
                             <Timeline.Connector>
                                 <Timeline.Separator />
@@ -62,6 +63,19 @@ export const ReplayEntryTimeline = (props: ReplayEntryTimelineProps) => {
                             </Timeline.Content>
                         </Timeline.Item>
                     );
+                    return [item, ...thresholds.map(marker => (
+                        <Timeline.Item key={`threshold-${marker.kind}-${entry.index}`} data-threshold={marker.kind} onClick={() => onSelect(marker.offsetSeconds)} cursor="pointer">
+                            <Timeline.Connector>
+                                <Timeline.Separator />
+                                <Timeline.Indicator bg="green.solid">
+                                    <Icon as={LuFlag} />
+                                </Timeline.Indicator>
+                            </Timeline.Connector>
+                            <Timeline.Content px="2" py="1" mb="1">
+                                <Timeline.Title textStyle="sm" color="green.fg">{marker.label}</Timeline.Title>
+                            </Timeline.Content>
+                        </Timeline.Item>
+                    ))];
                 })}
             </Timeline.Root>
         </Box>

@@ -1,6 +1,7 @@
 import { Alert, Badge, HStack, Stack, Text } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import type { PlayerReplayJson } from "../../../core/PlayerTrackerSchema";
+import { ChakraClip } from "../ChakraClipboard";
 import { ChakraPlayer } from "../chakraPlayer/Player";
 import { TextMuted } from "../TextMuted";
 import { ReplayEntryTimeline } from "./ReplayEntryTimeline";
@@ -35,11 +36,12 @@ export const PlayerReplayTimeline = (props: PlayerReplayTimelineProps) => {
                 <Badge>Stale after {profile.staleAfter}s</Badge>
                 <Badge>Orphaned after {profile.orphanedAfter}s</Badge>
                 <TextMuted>Listen #{replay.listenSeq}</TextMuted>
+                <ChakraClip value={replay} aria-label="Copy replay data" />
             </HStack>
             <ChakraPlayer frozen data={playerAt(model, offsetSeconds)} />
             <ReplayScrubber model={model} offsetSeconds={offsetSeconds} onChange={setOffsetSeconds} />
             <Text textStyle="xs" color="fg.muted">
-                {Math.round(offsetSeconds)}s of {Math.round(model.totalSeconds)}s. Green marks are where listened time reached a scrobble threshold.
+                {Math.round(offsetSeconds)}s of {Math.round(model.totalSeconds)}s. Green marks are where listened time reached a scrobble threshold, listed in the steps below.
             </Text>
             <ReplayEntryTimeline model={model} activeIndex={active.index} onSelect={setOffsetSeconds} />
         </Stack>

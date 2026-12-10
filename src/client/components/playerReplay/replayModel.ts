@@ -34,7 +34,10 @@ export interface ReplayEntryView {
 export interface ThresholdMarker {
     offsetSeconds: number
     kind: 'duration' | 'percent'
+    /** What was reached, e.g. "Duration threshold reached: 240s listened" */
     label: string
+    /** The marker sits between this entry and the next one */
+    afterEntryIndex: number
 }
 
 export interface ReplayModel {
@@ -64,11 +67,20 @@ const titleFor = (input: PlayerReplayJson['entries'][number]['input'], replay: P
     return parts.filter(x => x !== undefined).join(' · ');
 }
 
-/** Accepts the replay itself, or the whole `playerReplay` PlayEvent, as an object or JSON text. Throws if it is not a valid replay */
+/**
+ * Accepts the replay itself, the `playerReplay` PlayEvent, or a whole Play (its `meta.playerReplay`) / Play activity (its `events`),
+ * as an object or JSON text. Throws if it is not a valid replay
+ * */
 export const parseReplay = (raw: unknown): PlayerReplayJson => {
     let value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (value !== null && typeof value === 'object' && 'eventName' in value && 'data' in value) {
-        value = value.data;
+    if (value !== null && typeof value === 'object') {
+        if ('eventName' in value && 'data' in value) {
+            value = value.data;
+        } else if ('meta' in value && (value.meta as {playerReplay?: unknown} | null)?.playerReplay !== undefined) {
+            value = (value.meta as {playerReplay: unknown}).playerReplay;
+        } else if ('events' in value && Array.isArray(value.events)) {
+            value = (value.events as {eventName?: string, data?: unknown}[]).find(x => x?.eventName === 'playerReplay')?.data ?? value;
+        }
     }
     // validate only: the UI works with the JSON shape (ISO strings), which is what ChakraPlayer expects
     playerReplaySchema.decode(value as PlayerReplayJson);
@@ -108,9 +120,10 @@ const thresholdMarkers = (replay: PlayerReplayJson, entries: ReplayEntryView[]):
         const before = entries[i - 1];
         const after = entries[i];
         const trackDuration = replay.plays[after.player.playIndex ?? -1]?.data.duration;
+        const percentSeconds = percent === null || percent === undefined || trackDuration === undefined ? undefined : trackDuration * (percent / 100);
         const thresholds: [ThresholdMarker['kind'], number | undefined, string][] = [
-            ['duration', duration ?? undefined, `${duration}s listened`],
-            ['percent', percent === null || percent === undefined || trackDuration === undefined ? undefined : trackDuration * (percent / 100), `${percent}% listened`],
+            ['duration', duration ?? undefined, `Duration threshold reached: ${duration}s listened`],
+            ['percent', percentSeconds, `Percent threshold reached: ${percent}% of the track (${percentSeconds === undefined ? '' : round(percentSeconds)}s) listened`],
         ];
         for (const [kind, seconds, label] of thresholds) {
             // a listened time that went down is a new listen: it can't have crossed anything since the last entry
@@ -120,7 +133,7 @@ const thresholdMarkers = (replay: PlayerReplayJson, entries: ReplayEntryView[]):
             if (before.player.listenedDuration < seconds && after.player.listenedDuration >= seconds) {
                 // the time credited since the last entry was the latest listening, so count back from this entry
                 const offsetSeconds = after.offsetSeconds - (after.player.listenedDuration - seconds);
-                markers.push({kind, label, offsetSeconds: Math.max(before.offsetSeconds, offsetSeconds)});
+                markers.push({kind, label, afterEntryIndex: i - 1, offsetSeconds: Math.max(before.offsetSeconds, offsetSeconds)});
             }
         }
     }
