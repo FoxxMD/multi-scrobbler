@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "listenSeq": 1,
+  "profile": {
+    "position": "precise",
+    "positionTolerance": 3,
+    "staleAfter": 90,
+    "orphanedAfter": 150,
+    "scrobbles": true
+  },
+  "scrobbleThresholds": {},
+  "stateBefore": {
+    "tracker": "NoDevice-SingleUser-1796919368137",
+    "activity": "unknown",
+    "reportedStatus": "unknown",
+    "link": "fresh",
+    "nextSeq": 1
+  },
+  "plays": [
+    {
+      "data": {
+        "track": {
+          "name": "Ghost Signal"
+        },
+        "artists": [
+          {
+            "name": "The Examples"
+          }
+        ],
+        "album": {
+          "name": "Pegasus / Neon Shark VS Pegasus"
+        },
+        "duration": 300,
+        "playDate": "2026-12-10T16:16:07.592Z",
+        "listenedFor": 156
+      },
+      "meta": {
+        "source": "Plex",
+        "seenAt": "2026-12-10T16:16:08.137Z",
+        "url": {
+          "web": "https://example.com",
+          "origin": "https://example.com"
+        }
+      }
+    }
+  ],
+  "entries": [
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:00.000Z",
+          "status": "playing",
+          "position": 0,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Started listen #1 (new)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "createdAt": 1767268800,
+        "position": 0,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:30.000Z",
+          "status": "playing",
+          "position": 30,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 0s playing, 30s elapsed, predicted 30s, observed 30s, tolerance 3.6s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:30.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:30.000Z",
+        "createdAt": 1767268830,
+        "position": 30,
+        "listenedDuration": 30,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:00.000Z",
+          "status": "playing",
+          "position": 60,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 30s playing, 30s elapsed, predicted 60s, observed 60s, tolerance 3.6s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "createdAt": 1767268860,
+        "position": 60,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "tick",
+        "at": "2026-01-01T12:02:40.000Z"
+      },
+      "notes": [
+        "No update for 100s (staleAfter 90s), player is stale"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "createdAt": 1767268960,
+        "position": 60,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "playing",
+          "calculated": "stale",
+          "stale": true,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "tick",
+        "at": "2026-01-01T12:03:40.000Z"
+      },
+      "notes": [
+        "No update for 160s (orphanedAfter 150s), player is orphaned",
+        "Ended listen #1 (orphaned) after 60s"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "createdAt": 1767269020,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "orphaned",
+          "stale": true,
+          "orphaned": true
+        }
+      }
+    }
+  ]
+}
