@@ -144,7 +144,9 @@ export default class MemorySource extends AbstractSource {
                 player.logger.verbose(`${provisional ? '(Player is stale) ' : ''}${reason}`);
             }
             if(discoverable) {
-                discovered.push(play);
+                // debug data: the tracker steps that produced this listen. Becomes a 'playerReplay' PlayEvent when the play is persisted
+                const playerReplay = player.replayFor(listen);
+                discovered.push(playerReplay === undefined ? play : {...play, meta: {...play.meta, playerReplay}});
             }
         }
         return discovered;

@@ -3,8 +3,9 @@ import type { Changeset } from "json-diff-ts";
 import * as z from "zod";
 import { PLAY_STATES, parseRecordSchema, queueContextSchema, QUEUE_STATUSES, type DateLike, type ErrorLike, type LifecycleStep, type PlayState, type QueueStatus } from "./Atomic.ts";
 import { playMatchResultSchema, playObjectSchema, scrobbleResultSchema, zDayjs, type PlayMatchResult, type ScrobbleResult } from "./PlaySchema.ts";
+import type { PlayerReplayJson } from "./PlayerTrackerSchema.ts";
 
-export type PlayEventType = 'transform' | 'queueStateChange' | 'playStateChange' | 'dupeCheck' | 'scrobbleResult' | 'updatePlay' | 'parse';
+export type PlayEventType = 'transform' | 'queueStateChange' | 'playStateChange' | 'dupeCheck' | 'scrobbleResult' | 'updatePlay' | 'parse' | 'playerReplay';
 export const PLAY_EVENT_TYPE = {
     transform: 'transform',
     updatePlay: 'updatePlay',
@@ -12,7 +13,8 @@ export const PLAY_EVENT_TYPE = {
     playStateChange: 'playStateChange',
     dupeCheck: 'dupeCheck',
     scrobbleResult: 'scrobbleResult',
-    parse: 'parse'
+    parse: 'parse',
+    playerReplay: 'playerReplay'
 } as const satisfies Record<string, PlayEventType>;
 
 const errorLikeSchema = z.custom<ErrorLike>();
@@ -51,6 +53,8 @@ export const playEventSchema = z.discriminatedUnion('eventName', [
     basePlayEventSchema.extend({eventName: z.literal('scrobbleResult'), data: scrobbleResultSchema}).meta({title: 'Scrobble Result Event'}),
     basePlayEventSchema.extend({eventName: z.literal('updatePlay'), data: playEventUpdatePlayDataSchema}).meta({title: 'Update Play Event'}),
     basePlayEventSchema.extend({eventName: z.literal('parse'), data: parseRecordSchema}).meta({title: 'Parse Event'}),
+    // kept as plain JSON (not decoded): replays are large debug data and a replay stored by an older version must never break reading a play's events
+    basePlayEventSchema.extend({eventName: z.literal('playerReplay'), data: z.custom<PlayerReplayJson>()}).meta({title: 'Player Replay Event', description: 'Steps of the listen tracker that produced this Play. Removed by the playerReplayAfter retention policy'}),
 ]).meta({id: 'PlayEvent'});
 
 /** Selects the JSON (string dates) or backend (Dayjs dates) side of playEventSchema. Distributes over DateLike. */
@@ -77,3 +81,5 @@ export type PlayEventUpdatePlay<D extends DateLike = Dayjs> = PlayEventOf<'updat
 
 export type PlayEventParseData = z.output<typeof parseRecordSchema>;
 export type PlayEventParse<D extends DateLike = Dayjs> = PlayEventOf<'parse', D>;
+
+export type PlayEventPlayerReplay<D extends DateLike = Dayjs> = PlayEventOf<'playerReplay', D>;

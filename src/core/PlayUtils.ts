@@ -40,7 +40,7 @@ export const genGroupIdStr = (id: PlayPlatformId) => {
 export const statefulInvariantTransform = (play: PlayObject, withIds?: boolean): PlayObjectMinimal => {
     const {
         // only rides on a play until it is persisted
-        meta: {parseRecord: _parseRecord, ...meta},
+        meta: {parseRecord: _parseRecord, playerReplay: _playerReplay, ...meta},
         data,
         id,
         uid

@@ -845,6 +845,55 @@ Deleting all Play types after 3 days:
 
 </TabItem>
 
+<TabItem label="Player Replay" value="playerReplay">
+
+Plays discovered from a Source's player (Spotify, MPD, Jellyfin, Plex...) include a **player replay**: every update the player reported and what Multi-scrobbler decided at each step (track changed, repeated, paused, seeked...). It is shown as debug data for the Play and is the most useful thing to include when reporting a problem with missed or duplicated scrobbles.
+
+Replays are larger than the rest of the Play, so they are removed sooner than the Play itself.
+
+:::note[Defaults]
+
+When no Player Replay policy is provided, Multi-scrobbler removes player replays from Plays after 1 day.
+
+:::
+
+#### Configuring Player Replay Policy
+
+<details>
+
+<summary>Details</summary>
+
+The value can be a number of seconds, a duration like `12 hours`, or `false` to keep replays as long as the Play is kept.
+
+<Tabs groupId="configType" queryString>
+
+<TabItem value="env" label="ENV">
+
+* `RETENTION_PLAYER_REPLAY_AFTER` - Remove player replays from Plays after...
+
+```ini
+RETENTION_PLAYER_REPLAY_AFTER=3 days
+```
+
+</TabItem>
+<TabItem value="aio" label="AIO">
+
+```json title="config.json" brackets
+{
+  "database": {
+    "retention": {
+      "playerReplayAfter": "3 days" // [!code highlight]
+    }
+  }
+}
+```
+
+</TabItem>
+</Tabs>
+
+</details>
+
+</TabItem>
 
 </Tabs>
 

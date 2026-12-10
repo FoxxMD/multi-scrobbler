@@ -5,6 +5,7 @@ import { describe, it } from 'mocha';
 import pEvent from "p-event";
 import clone from 'clone';
 import type { PlayObject } from "../../../core/PlaySchema.ts";
+import type { PlayerReplayJson } from "../../../core/PlayerTrackerSchema.ts";
 import { generatePlay, generatePlayerStateData, generatePlays, normalizePlays } from "../../../core/tests/utils/PlayTestUtils.ts";
 import { TestAuthSource, TestMemoryPositionalSource, TestMemorySource, TestSource } from "./TestSource.ts";
 import spotifyPayload from '../plays/spotifyCurrentPlaybackState.json' with { type: "json" };
@@ -212,6 +213,29 @@ describe('Sources use transform plays correctly', function () {
         expect((parseEvent!.data as any).decisions[0].step).eq('segment');
         // parsing happened before the play was queued
         expect(withEvents!.events.map(x => x.eventName)[0]).eq('parse');
+    });
+
+    it('Persists the player replay of a discovered player Play as a playerReplay event, not as play meta', async function() {
+        await using source = await generateMemoryPositionalSource();
+        const start = dayjs();
+        const song = generatePlay({duration: 60});
+        const discovered: PlayObject[] = [];
+        for (const position of [0, 20, 40, 58]) {
+            discovered.push(...await source.processRecentPlays([generatePlayerStateData({play: song, position, status: REPORTED_PLAYER_STATUSES.playing, stateUpdatedAt: start.add(position, 's')})], start.add(position, 's')));
+        }
+        // next track
+        discovered.push(...await source.processRecentPlays([generatePlayerStateData({position: 2, status: REPORTED_PLAYER_STATUSES.playing, stateUpdatedAt: start.add(62, 's')})], start.add(62, 's')));
+        expect(discovered).length(1);
+        expect(discovered[0].meta.playerReplay).to.exist;
+
+        await source.queuePlay(discovered);
+        const [row] = await source.playRepo.findPlays({});
+        const withEvents = await source.playRepo.findByIdWith<'events'>(row.id, ['events']);
+        expect(withEvents!.play.meta.playerReplay).to.be.undefined;
+        expect(withEvents!.play.meta.listen?.seq).eq(1);
+        const replayEvent = withEvents!.events.find(x => x.eventName === 'playerReplay');
+        expect(replayEvent).to.exist;
+        expect((replayEvent!.data as PlayerReplayJson).listenSeq).eq(1);
     });
 
     it('Persists parse event first in timeline and when a stage action sets state', async function() {
