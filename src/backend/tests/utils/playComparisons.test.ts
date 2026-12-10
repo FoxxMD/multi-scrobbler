@@ -282,6 +282,30 @@ describe('Compare lists by order', function () {
             });
         });
 
+        // https://github.com/FoxxMD/multi-scrobbler/issues/691
+        describe('Separate listens from the same player', function() {
+            const duration = 242;
+            const first = generatePlay({track: nameToCredit('12 to 12'), artists: namesToCredits(['sombr']), duration, playDate: dayjs('2026-12-07T17:55:35Z')});
+            // started right as the first would have ended: the fuzzy "start vs end timestamp" window
+            const second = generatePlay({track: nameToCredit('12 to 12'), artists: namesToCredits(['sombr']), duration, playDate: first.data.playDate!.add(duration + 2, 's')});
+            const withListen = (play: PlayObject, tracker: string, seq: number): PlayObject => ({...play, meta: {...play.meta, listen: {tracker, seq, startReason: 'new', basis: 'observed'}}});
+
+            it('fuzzy matches back-to-back plays without listen provenance', async function() {
+                const res = await existingScrobble(second, [first]);
+                assert.isTrue(res.match);
+            });
+
+            it('does not match a different listen of the same tracker', async function() {
+                const res = await existingScrobble(withListen(second, 'player-1', 2), [withListen(first, 'player-1', 1)]);
+                assert.isFalse(res.match);
+            });
+
+            it('still matches plays from different trackers', async function() {
+                const res = await existingScrobble(withListen(second, 'player-2', 1), [withListen(first, 'player-1', 1)]);
+                assert.isTrue(res.match);
+            });
+        });
+
         describe('Backlog vs live-tracked duplicate detection', function() {
 
             // mirrors a real observed duplicate: Spotify backlog reports a single

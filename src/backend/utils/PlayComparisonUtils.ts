@@ -562,7 +562,14 @@ export const existingScrobble = async (playObjPre: PlayObject, existingScrobbles
             const looseTimeAccuracy = playObj.data.repeat || (playObj.meta.sourceSOT !== undefined && ([SOURCE_SOT.HISTORY, SOURCE_SOT.INGRESS] as SOURCE_SOT_TYPES[]).includes(playObj.meta.sourceSOT)) ? [TA_DURING] : [TA_FUZZY, TA_DURING];
 
             
-            existingScrobble = await findAsyncSequential(existingScrobbles, async (xPre) => {
+            // Plays one player tracked as separate listens (IE back-to-back repeats of a track) are never duplicates of each other,
+            // even when their timestamps look like one play reported at its start and its end
+            const candidateListen = playObjPre.meta.listen;
+            const comparableScrobbles = candidateListen === undefined
+                ? existingScrobbles
+                : existingScrobbles.filter(x => x.meta.listen?.tracker !== candidateListen.tracker || x.meta.listen.seq === candidateListen.seq);
+
+            existingScrobble = await findAsyncSequential(comparableScrobbles, async (xPre) => {
 
                 const {play: x} = await transformPlay(xPre, TRANSFORM_HOOK.existing);
 
