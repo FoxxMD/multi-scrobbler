@@ -167,6 +167,17 @@ describe('Listen tracker', function () {
             expect(tracker.state.listen!.repeat).to.be.true;
         });
 
+        it('ends the listen when the player stops, even if it still shows the track', function () {
+            const tracker = newTracker();
+            const song = track(100);
+            tracker.observe(update(song, {status: 'playing', position: 0}), at(0));
+            tracker.observe(update(song, {status: 'playing', position: 90}), at(90));
+            const ended = tracker.observe(update(song, {status: 'stopped', position: 0}), at(100));
+            expect(ended.map(x => x.listen.endReason)).to.eql(['stopped']);
+            tracker.observe(update(song, {status: 'playing', position: 5}), at(110));
+            expect(tracker.state.listen!.repeat).to.be.true;
+        });
+
         it('adds listen provenance to the Play', function () {
             const tracker = newTracker();
             tracker.observe(update(track(100), {status: 'playing', position: 0}), at(0));

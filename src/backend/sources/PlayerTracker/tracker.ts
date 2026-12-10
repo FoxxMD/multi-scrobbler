@@ -210,14 +210,18 @@ const applyObservation = (draft: Draft, observation: Observation) => {
     markObserved(draft, observation);
     const {play} = observation;
 
-    if (play === undefined) {
-        // Nothing loaded. "Stopped" with no track means the listening session is over
-        if (observation.status === 'stopped') {
-            if (state.listen !== undefined) {
-                closeListen(draft, 'stopped', observation.at);
-            }
-            state.anchor = undefined;
+    if (observation.status === 'stopped') {
+        // The listening session is over, even if the player still shows a track (players reset to the start on stop).
+        // Playing the same track again starts a new listen, flagged as a repeat
+        if (state.listen !== undefined) {
+            closeListen(draft, 'stopped', state.anchor?.at ?? observation.at);
         }
+        state.anchor = undefined;
+        state.activity = 'stopped';
+        return;
+    }
+    if (play === undefined) {
+        // nothing loaded and not stopped: nothing to track
         if (observation.status !== undefined && observation.status !== 'unknown') {
             state.activity = observation.status;
         }

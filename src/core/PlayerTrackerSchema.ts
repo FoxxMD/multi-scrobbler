@@ -89,7 +89,7 @@ export type ListenStartReason = z.infer<typeof listenStartReasonSchema>;
  *
  * * `trackChange` - the player moved to a different track
  * * `loop`, `replay`, `restart`, `seekBack` - the same track started a new listen, see listenStartReasonSchema
- * * `stopped` - the player reported it stopped and no longer has a track
+ * * `stopped` - the player reported it stopped
  * * `orphaned` - the Source stopped reporting on the player for longer than `orphanedAfter`
  * * `expectedEnd` - an inferred listen reached the end of the track
  * * `superseded` - an inferred listen was replaced by an event for another track before it reached its end
