@@ -472,6 +472,7 @@ const positionalActivity = (draft: Draft, kind: PositionalExplanation['kind'], p
         return observation.status ?? 'unknown';
     }
     if (kind === 'jitter') {
+        // noise says nothing about playing vs paused, keep what was already decided
         return state.activity;
     }
     const moved = observedPosition !== previousPosition;
@@ -573,8 +574,10 @@ const applyInferredObservation = (draft: Draft, observation: Observation) => {
             draft.notes.push('Resumed, inferred progress continues');
             return;
         }
+        // an event at (or after) the inferred end is not about this playthrough: it falls through and starts the next one (IE the track played again)
         if (listen.expectedEndAt === undefined || observation.at.isBefore(listen.expectedEndAt.subtract(tolerance * 1000, 'ms'))) {
             // Another event for the playthrough we already have, IE the "scrobble" event after "now playing"
+            // only while it played straight through: moving the start rebuilds the listen as one segment, which would erase a pause
             if (observation.event === 'scrobble' && play.data.playDate !== undefined && play.data.playDate.isBefore(observation.at) && listen.segments.length <= 1) {
                 // the Source told us when it started. That beats our estimate
                 moveInferredStart(listen, play.data.playDate, trackDuration);
@@ -684,6 +687,7 @@ const applyTick = (draft: Draft, at: Dayjs) => {
         growInferredListen(draft, at);
         if (inferredListen.expectedEndAt !== undefined && !at.isBefore(inferredListen.expectedEndAt)) {
             closeListen(draft, 'expectedEnd', inferredListen.expectedEndAt);
+            // the inferred playthrough is over: stop projecting a position, and a later event for the track is a new playthrough
             state.activity = 'stopped';
         }
     }
@@ -703,6 +707,7 @@ const applyTick = (draft: Draft, at: Dayjs) => {
             if (!listen.emitted && listenPassesThreshold(listen, policy)) {
                 listen.emitted = true;
                 draft.notes.push(`Listen #${listen.seq} already passes the scrobble threshold, discovering it now`);
+                // a snapshot: the open listen keeps changing after it is handed over
                 draft.ended.push({listen: cloneListen(listen), provisional: true});
             }
         }

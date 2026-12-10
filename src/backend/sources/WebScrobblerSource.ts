@@ -185,6 +185,7 @@ export class WebScrobblerSource extends MemorySource {
         return true;
     }
 
+    // listens the tracker ends on its own (inferred progress, cleanup ticks) never pass handle()'s check, so 'Do Not Scrobble' and connector lists apply here too
     protected allowsListenScrobble(play: WebScrobblerPlayObject): boolean {
         return this.isValidScrobble(play);
     }
