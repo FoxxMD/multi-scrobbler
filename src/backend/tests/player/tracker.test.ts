@@ -1,6 +1,7 @@
 import { loggerTest } from "@foxxmd/logging";
 import { assert, expect } from 'chai';
 import dayjs from "dayjs";
+import clone from 'clone';
 import { describe, it } from 'mocha';
 import { NO_DEVICE, NO_USER } from '../../../core/Atomic.ts';
 import type { PlayObject } from "../../../core/PlaySchema.ts";
@@ -430,6 +431,18 @@ describe('Listen tracker', function () {
             expect(steps.map(x => x.notes)).to.eql(steps.map(x => x.recordedNotes));
             expect(steps.flatMap(x => x.ended).map(x => x.listen.seq)).to.include(listen.seq);
             expect(replay!.entries[0].player.status.calculated).to.be.a('string');
+        });
+
+        it('stores each distinct play once, though Sources build a new PlayObject every poll', function () {
+            const tracker = newTracker();
+            const song = track(100);
+            for (let time = 0; time <= 60; time += 10) {
+                tracker.observe(update(clone(song), {status: 'playing', position: time}), at(time));
+            }
+            const [ended] = tracker.observe(update(track(100), {status: 'playing', position: 0}), at(70));
+            const replay = tracker.replayFor(ended.listen);
+            expect(replay!.plays).to.have.length(2);
+            expect(new Set(replay!.entries.map(x => x.input.kind === 'observation' ? x.input.observation.playIndex : undefined))).to.eql(new Set([0, 1]));
         });
     });
 });

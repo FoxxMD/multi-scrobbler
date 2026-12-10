@@ -215,15 +215,19 @@ export class PlayerTracker {
             if (steps.length === 0) {
                 return undefined;
             }
+            // Sources build a new PlayObject on every poll, so plays are deduped by content: one entry per distinct play, not per step
             const plays: PlayObject[] = [];
+            const indexByContent = new Map<string, number>();
             const playIndex = (play: PlayObject | undefined): number | undefined => {
                 if (play === undefined) {
                     return undefined;
                 }
-                let index = plays.indexOf(play);
-                if (index === -1) {
-                    plays.push(play);
-                    index = plays.length - 1;
+                const stripped = stripPlay(play);
+                const content = JSON.stringify(stripped);
+                let index = indexByContent.get(content);
+                if (index === undefined) {
+                    index = plays.push(stripped) - 1;
+                    indexByContent.set(content, index);
                 }
                 return index;
             };
@@ -249,7 +253,7 @@ export class PlayerTracker {
                 profile: this.profile,
                 scrobbleThresholds: this.policy.scrobbleThresholds,
                 stateBefore: stripState(steps[0].stateBefore),
-                plays: plays.map(stripPlay),
+                plays,
                 entries,
                 truncated: this.replayCapped && startIndex === 0 ? true : undefined,
             };
