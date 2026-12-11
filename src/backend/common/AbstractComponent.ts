@@ -401,7 +401,7 @@ export default abstract class AbstractComponent extends AbstractInitializable {
         }
         this.setStatus('Running retention cleanup');
         try {
-            const repo = new DrizzlePlayRepository(this.db, {logger: this.logger});
+            const repo = new DrizzlePlayRepository(this.db, {logger: this.logger, componentId: this.componentId});
             await repo.retentionCleanup(this.componentType, this.retentionOpts);
             this.setStatus('Retention cleanup finished');
         } catch (e) {
