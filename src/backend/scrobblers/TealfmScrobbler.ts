@@ -15,7 +15,7 @@ import { nowPlayingUpdateByPlayDuration, shouldClearNPStatus } from "./AbstractS
 import type {TealClientConfig} from "../common/infrastructure/config/client/tealfm.ts";
 import { toWriteBudget, type WriteBudget } from "../common/vendor/atproto/WriteBudget.ts";
 import { ATProtoAppApiClient } from "../common/vendor/atproto/ATProtoAppApiClient.ts";
-import { playToRecord, TealApiAuthenticatedClient } from "../common/vendor/teal/TealApiClient.ts";
+import { playToRecord, tealUriToRkey, TealApiAuthenticatedClient } from "../common/vendor/teal/TealApiClient.ts";
 import { playToStatusRecord } from "../common/vendor/teal/TealApiClient.ts";
 import { recordToPlay } from "../common/vendor/teal/TealApiClient.ts";
 import dayjs from "dayjs";
@@ -156,6 +156,11 @@ export default class TealScrobbler extends AbstractHistoricalScrobbleClient {
             await this.notifyScrobbleFailure(playObj, {title: `Client - ${capitalize(this.type)} - ${this.name} - Scrobble Error`, message: `Failed to scrobble => ${buildTrackString(playObj)} | Error: ${e.message}`, priority: 'error'});
             throw e;
         }
+    }
+
+    protected override getScrobbledRecordId(play: PlayObject): string | undefined {
+        const uri = (play.scrobble?.response as {uri?: unknown} | undefined)?.uri;
+        return typeof uri === 'string' ? tealUriToRkey(uri) : undefined;
     }
 
     doPlayingNow = async (data: SourcePlayerObj) => {

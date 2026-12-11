@@ -121,6 +121,12 @@ export class CachedFetchError extends SimpleError {
 }
 addKnownErrorConstructor(CachedFetchError, () => new CachedFetchError(''))
 
+/** A Play was scrobbled upstream but could not be added to the historical mirror. `cause` is the failure */
+export class MirrorInsertError extends SimpleError {
+    override name = 'MirrorInsertError';
+}
+addKnownErrorConstructor(MirrorInsertError, () => new MirrorInsertError(''))
+
 export class StageTransformError extends NamedError {
     override name = 'Stage Transform';
     lifecycleInputs?: LifecycleInput[]

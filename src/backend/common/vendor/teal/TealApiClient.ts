@@ -273,4 +273,6 @@ export const listRecordToPlay = (listRecord: ListRecord<TealPlayRecord>): PlayOb
     }
     return recordToPlay(listRecord.value, opts);
 };
+/** The rkey (tid) of a teal play record AT URI, IE the playId its mirrored record gets */
+export const tealUriToRkey = (uri: string): string | undefined => parseRegexSingle(ATPROTO_URI_REGEX, uri)?.named.tid;
 export const ATPROTO_URI_REGEX = new RegExp(/at:\/\/(?<resource>(?<did>did.*?)\/fm.teal(?:\.alpha)?\.feed.play\/(?<tid>.*))/);

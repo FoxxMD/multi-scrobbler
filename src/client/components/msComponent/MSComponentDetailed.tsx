@@ -210,7 +210,7 @@ const syncDialog = createOverlay<SyncDialogProps>((props) => {
 
     const {mutate, isPending: mutateIsPending, isSuccess} = useMutation({
         mutationKey: ['syncPlays', data.id],
-        mutationFn: (type: string) => ky.post(`api/components/${data.id}/plays/historical`, {json: {type}})
+        mutationFn: (body: {type: 'full' | 'recent', wipe?: boolean}) => ky.post(`api/components/${data.id}/plays/historical`, {json: body})
     });
 
     useEffect(() => {
@@ -235,8 +235,14 @@ const syncDialog = createOverlay<SyncDialogProps>((props) => {
               <List.Root>
                 <List.Item mt="2">Use <Badge colorPalette="yellow" variant="surface">Full Sync</Badge> to initiate a full rebuild of the local mirror
                     <List.Root mt="1" ps="5">
+                        <List.Item>This is <strong>append-only</strong> behavior that fills in missing Plays</List.Item>
                         <List.Item>This can take some time if you have many Plays/Scrobbles!</List.Item>
-                        <List.Item>Only use this if there are errors, "Synced" is "No", or a Recent Sync does not fix your issue.</List.Item>
+                        <List.Item>Use this if there are errors, "Synced" is "No", or a Recent Sync does not fix your issue.</List.Item>
+                    </List.Root>
+                </List.Item>
+                <List.Item mt="2">Use <Badge colorPalette="red" variant="surface">Wipe &amp; Full Sync</Badge> to delete the entire local mirror first, then do a Full Sync
+                    <List.Root mt="1" ps="5">
+                        <List.Item>Use this if the mirror contains wrong data, like duplicate Plays, and you want to "reset" the mirror with a clean data set.</List.Item>
                     </List.Root>
                 </List.Item>
                 <List.Item mt="2">
@@ -251,8 +257,9 @@ const syncDialog = createOverlay<SyncDialogProps>((props) => {
             <Dialog.ActionTrigger asChild>
                 <Button variant="outline">Cancel</Button>
             </Dialog.ActionTrigger>
-            <Button colorPalette="blue" variant="surface" loading={mutateIsPending} onClick={() => mutate('recent')}>Recent Sync</Button>
-            <Button colorPalette="yellow" variant="surface" loading={mutateIsPending} onClick={() => mutate('full')}>Full Sync</Button>
+            <Button colorPalette="blue" variant="surface" loading={mutateIsPending} onClick={() => mutate({type: 'recent'})}>Recent Sync</Button>
+            <Button colorPalette="yellow" variant="surface" loading={mutateIsPending} onClick={() => mutate({type: 'full'})}>Full Sync</Button>
+            <Button colorPalette="red" variant="surface" loading={mutateIsPending} onClick={() => mutate({type: 'full', wipe: true})}>Wipe &amp; Full Sync</Button>
             </Dialog.Footer>
             <Dialog.CloseTrigger asChild>
             <CloseButton size="sm" />
