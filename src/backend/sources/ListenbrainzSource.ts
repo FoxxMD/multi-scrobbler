@@ -41,7 +41,7 @@ export default class ListenbrainzSource extends MemorySource {
         // 1000 is way too high. maxing at 100
         this.SCROBBLE_BACKLOG_COUNT = 100;
         this.logger.info(`Note: The player for this source is an analogue for the 'Now Playing' status exposed by ${this.type} which is NOT used for scrobbling. Instead, the 'recently played' or 'history' information provided by this source is used for scrobbles.`)
-        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger);
+        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger, SOURCE_SOT.HISTORY);
     }
 
     static formatPlayObj(obj: any, options: FormatPlayObjectOptions = {}){

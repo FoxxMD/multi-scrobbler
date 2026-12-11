@@ -53,7 +53,7 @@ export default class LastfmSource extends MemorySource {
     protected async doBuildInitData(): Promise<true | string | undefined> {
         const {logger, ...internalRest} = this.internalOptions
         this.api = new LastfmApiClient(this.name, this.config.data, {logger: this.logger, type: 'lastfm', ...internalRest});
-        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger);
+        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger, SOURCE_SOT.HISTORY);
         await this.api.initialize();
         return true;
     }
