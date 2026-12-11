@@ -879,6 +879,16 @@ export class JobRunner {
             let plays: PlayObject[] = kept.map(r => ({...r.play, original: {play: r.play}}));
             // queued without a dupe check
             const unchecked = new Set<PlayObject>(sendUnchecked ? plays.filter((_, i) => isEpochPlay(kept[i].playedAt)) : []);
+            if(!job.exportCollapseBursts && kept.length > 0) {
+                // bursts are sent as they are, the Client's dupe check would match their plays to each other and send only one
+                const ends = [kept[0].playedAt, kept[kept.length - 1].playedAt];
+                const inBurst = new Set(await stage('burst_read', () => this.historicalRepo.burstIdsBetween({mirrorId: job.mirrorId, from: Math.min(...ends), to: Math.max(...ends)})));
+                kept.forEach((r, i) => {
+                    if(inBurst.has(r.id)) {
+                        unchecked.add(plays[i]);
+                    }
+                });
+            }
             let discarded = 0;
             const jobSteps = new Map<PlayObject, LifecycleStep[]>();
             let review = 0;
