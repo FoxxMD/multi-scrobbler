@@ -26,7 +26,9 @@ import { TimelineErrorIcon } from "./timeline/TimelineIcon";
 import { diffElement, diffElements, TransformSteps } from "./TransformSteps";
 import { Muted } from "./Typography";
 import { ParseDecisions, parseRecordRejection, parseRecordUsedNaive, parseStepLabel } from "./ParseDecisions";
-import type { PlayEventPlayStateChange, PlayEventQueueStateChange, PlayEventUpdatePlay } from '../../core/PlayEvent';
+import type { PlayEventPlayerReplay, PlayEventPlayStateChange, PlayEventQueueStateChange, PlayEventUpdatePlay } from '../../core/PlayEvent';
+import { LuHistory } from 'react-icons/lu';
+import { PlayerReplayTimeline } from './playerReplay/PlayerReplayTimeline';
 import { FaInfo } from "react-icons/fa6";
 import { patchObject } from '../../core/DataUtils';
 
@@ -222,6 +224,41 @@ const TransformsItem = (props: Pick<ActivityTimelineProps, 'activity' | 'collaps
                     <Card.Root bgColor="bg.muted" size="sm">
                         <Card.Body textStyle="sm">
                             <TransformSteps steps={steps} original={original} collapsibleOpen={collapsibleOpen} />
+                        </Card.Body>
+                    </Card.Root>
+                </MSCollapsible>
+            </Timeline.Title>
+        </Timeline.Content>
+    </Timeline.Item>
+    )
+}
+
+const PlayerReplayItem = (props: Pick<ActivityTimelineProps, 'collapsibleOpen'> & { event: PlayEventPlayerReplay<string> }) => {
+    const {
+        event: {data: replay},
+        collapsibleOpen
+    } = props;
+
+    return (<Timeline.Item>
+        <Timeline.Connector>
+            <Timeline.Separator />
+            <Timeline.Indicator>
+                <Icon {...timelineIconProps}>
+                    <LuHistory />
+                </Icon>
+            </Timeline.Indicator>
+        </Timeline.Connector>
+        <Timeline.Content>
+            <Timeline.Title>
+                <MSCollapsible
+                    triggerProps={indicatorProps}
+                    indicator={<TimelineItemSummaryText>Player Tracker <Muted>followed the player over {replay.entries.length} steps</Muted></TimelineItemSummaryText>}
+                    unmountOnExit
+                    defaultOpen={collapsibleOpen}
+                    timeline>
+                    <Card.Root bgColor="bg.muted" size="sm">
+                        <Card.Body textStyle="sm">
+                            <PlayerReplayTimeline replay={replay}/>
                         </Card.Body>
                     </Card.Root>
                 </MSCollapsible>
@@ -630,6 +667,9 @@ export const ActivityTimeline = (props: ActivityTimelineProps) => {
             } break;
             case 'scrobbleResult':
                 timelineElements.push(<ScrobbleResponseItem key={event.id} scrobble={event.data} componentName={componentName} collapsibleOpen={collapsibleOpen}/>);
+                break;
+            case 'playerReplay':
+                timelineElements.push(<PlayerReplayItem key={event.id} event={event} collapsibleOpen={collapsibleOpen}/>);
                 break;
             case 'playStateChange':
                 timelineElements.push(<StateChangeItem key={event.id} event={event} collapsibleOpen={collapsibleOpen}/>);

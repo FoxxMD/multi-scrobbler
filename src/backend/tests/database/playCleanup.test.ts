@@ -13,6 +13,7 @@ const retention = (opts: Partial<RetentionOptions> = {}): RetentionOptions => ({
     deleteAfter: {completed: days(30), failed: days(30), duped: days(30)},
     compactAfter: {completed: days(3), failed: days(3), duped: days(3)},
     compact: ['input', 'transform'],
+    playerReplayAfter: days(1),
     ...opts,
 });
 
@@ -69,6 +70,25 @@ describe('Play cleanup', function () {
             expect(await db.query.plays.findFirst({where: {id: row.id}})).eq(undefined);
             expect(await db.select().from(playInputs).where(eq(playInputs.playId, row.id))).length(0);
             expect(await db.select().from(playEvents).where(eq(playEvents.playId, row.id))).length(0);
+        });
+
+        it('removes player replays older than playerReplayAfter and keeps the play', async function () {
+            const {db, repo, component, row} = await seed(5);
+            const replayAt = (age: number) => ({playId: row.id, eventName: 'playerReplay', data: {version: 1}, createdAt: dayjs().subtract(age, 'hours')} as typeof playEvents.$inferInsert);
+            await db.insert(playEvents).values([replayAt(30), replayAt(2)]);
+            await repo.retentionCleanup('client', {...retention(), componentId: component.id});
+
+            const replays = await db.select().from(playEvents).where(eq(playEvents.eventName, 'playerReplay'));
+            expect(replays).length(1);
+            expect(await db.query.plays.findFirst({where: {id: row.id}})).not.eq(undefined);
+        });
+
+        it('keeps player replays when playerReplayAfter is false', async function () {
+            const {db, repo, component, row} = await seed(5);
+            await db.insert(playEvents).values({playId: row.id, eventName: 'playerReplay', data: {version: 1}, createdAt: dayjs().subtract(30, 'days')} as typeof playEvents.$inferInsert);
+            await repo.retentionCleanup('client', {...retention({playerReplayAfter: false}), componentId: component.id});
+
+            expect(await db.select().from(playEvents).where(eq(playEvents.eventName, 'playerReplay'))).length(1);
         });
 
         it('does not touch queued plays', async function () {

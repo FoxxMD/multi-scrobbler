@@ -1,16 +1,14 @@
 import { asJsonPlayer } from "../../core/PlayMarshalUtils.ts";
-import type {Logger} from "@foxxmd/logging";
 import dayjs, { type Dayjs } from "dayjs";
 import type { EventEmitter } from "events";
 import { AsyncTask, SimpleIntervalJob, ToadScheduler } from "toad-scheduler";
 import { PARSED_FROM, SOURCE_SOT, type SOURCE_SOT_TYPES } from "../../core/Atomic.ts";
 import type { PlayObject, SourcePlayerJson } from "../../core/PlaySchema.ts";
+import type { SourceProfile } from "../../core/PlayerTrackerSchema.ts";
 import { buildTrackString } from "../../core/MusicMetadata.ts";
 import {
     asPlayerStateDataMaybePlay,
-    type InternalConfig, type PlayerStateDataMaybePlay,
-    type ProgressAwarePlayObject} from "../common/infrastructure/Atomic.ts";
-import { CALCULATED_PLAYER_STATUSES } from '../../core/Atomic.ts';
+    type InternalConfig, type PlayerStateDataMaybePlay} from "../common/infrastructure/Atomic.ts";
 import type {PlayPlatformId} from '../../core/Atomic.ts';
 import type {SourceConfig} from '../common/infrastructure/config/source/sources.ts';
 import type {SourceType} from "../../core/Atomic.ts";
@@ -18,7 +16,6 @@ import type {PollingOptions} from "../common/infrastructure/config/common.ts";
 import {
     getPlatformIdFromData,
     isDebugMode,
-    playObjDataMatch,
     thresholdResultSummary,
 } from "../utils.ts";
 import { genGroupIdStr } from '../../core/PlayUtils.ts';
@@ -27,13 +24,11 @@ import { timePassesScrobbleThreshold } from "../utils/TimeUtils.ts";
 import { timeToHumanTimestamp } from "../../core/TimeUtils.ts";
 import { PromisePool } from "@supercharge/promise-pool";
 import AbstractSource from "./AbstractSource.ts";
-import type { AbstractPlayerState} from "./PlayerState/AbstractPlayerState.ts";
-import { createPlayerOptions, type PlayerStateOptions } from "./PlayerState/AbstractPlayerState.ts";
-import { GenericPlayerState } from "./PlayerState/GenericPlayerState.ts";
+import { PlayerTracker } from "./PlayerTracker/PlayerTracker.ts";
+import { createSourceProfile } from "./PlayerTracker/profiles.ts";
+import type { ListenEnded } from "./PlayerTracker/tracker.ts";
 import { hashObject } from "../utils/StringUtils.ts";
 import type {ComponentSourceApiJson} from "../../core/Api.ts";
-
-const EXPECTED_NON_DISCOVERED_REASON = 'not added because an identical play with the same timestamp was already discovered.';
 
 export default class MemorySource extends AbstractSource {
 
@@ -45,17 +40,23 @@ export default class MemorySource extends AbstractSource {
     *  * doesn't have its own source of truth for "recently played" or
     *  * that does not return "started at" and "duration" timestamps for recent plays or
     *  * where these timestamps don't have enough granularity (IE second accuracy)
-    * such as subsonic and jellyfin */
+    * such as subsonic and jellyfin
+    *
+    * Each player is followed by a listen tracker (./PlayerTracker) */
 
-    players: Map<string, AbstractPlayerState> = new Map();
+    players: Map<string, PlayerTracker> = new Map();
+    /** hash of each player's last emitted API state, so unchanged state is not re-emitted */
     playerState: Map<string, string> = new Map();
-    playerCleanupDiscoveryAttempt: Map<string, boolean> = new Map();
 
     deceasedPlayers: Map<string, Dayjs> = new Map();
 
     scheduler: ToadScheduler = new ToadScheduler();
 
-    protected isPositional: boolean = false;
+    /**
+     * How this Source reports its players. Subclasses override parts of it (IE `{position: 'precise'}`).
+     * Liveness (`staleAfter`/`orphanedAfter`) comes from the Source's polling config, see createSourceProfile.
+     * */
+    protected playerProfile: Partial<SourceProfile> = {};
 
     constructor(type: SourceType, name: string, config: SourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         super(type, name, config, internal, emitter);
@@ -63,21 +64,22 @@ export default class MemorySource extends AbstractSource {
 
     public override initTasks(opts: {deadDelay?: number, runImmediately?: boolean} = {}) {
         super.initTasks(opts);
-        // player cleanup on *schedule* is needed when the Source is non-polling (ingress)
-        // because if the source stops sending updates then processRecentPlays() was never called so we never remove old players
+        // lets time pass for players that are not being updated: liveness (stale/orphaned) and inferred progress.
+        // Polled sources also do this on every poll, but polling can back off or stop
         // added here, not in the constructor, so it is re-added when the source is restarted (stop() removes all jobs)
         // and so constructing a source (config parsing, tests) does not start a timer
         if (!this.scheduler.existsById('playerCleanup')) {
-            this.scheduler.addSimpleIntervalJob(new SimpleIntervalJob({ seconds: 10 }, new AsyncTask('Player Cleanup', (): Promise<any> => {
-                if (this.canPoll) {
-                    return Promise.resolve();
-                }
-                return PromisePool
+            this.scheduler.addSimpleIntervalJob(new SimpleIntervalJob({ seconds: 10 }, new AsyncTask('Player Cleanup', async (): Promise<void> => {
+                const discovered: PlayObject[] = [];
+                await PromisePool
                     .withConcurrency(1)
-                    .for(this.players.keys())
+                    .for(Array.from(this.players.keys()))
                     .process(async (key) => {
-                        await this.cleanupPlayer(key);
+                        discovered.push(...await this.tickPlayer(key));
                     });
+                if (discovered.length > 0) {
+                    await this.queuePlay(discovered.map(x => ({...x, meta: {...x.meta, parsedFrom: PARSED_FROM.player}})));
+                }
             }), {id: 'playerCleanup'}));
         }
     }
@@ -94,74 +96,68 @@ export default class MemorySource extends AbstractSource {
         this[Symbol.dispose]();
     }
 
-    cleanupPlayer = async (key: string): Promise<PlayObject | undefined> => {
+    /** Let time pass for a player that got no update. Returns Plays discovered from listens that ended, and deletes the player if it is dead */
+    protected tickPlayer = async (key: string, now: Dayjs = dayjs()): Promise<PlayObject[]> => {
         const player = this.players.get(key);
         if(player === undefined) {
-            this.logger.warn({labels: 'Player Cleanup'},`No Player with ID ${key} exists! Cannot cleanup.`);
+            return [];
+        }
+        const discovered = await this.discoverEndedListens(player, player.tick(now));
+        this.emitPlayerUpdate(key, player, now);
+        if(player.isDead(now)) {
+            this.deletePlayer(key, `Removed after being orphaned for ${timeToHumanTimestamp(dayjs.duration(player.profile.orphanedAfter, 'seconds'))}`);
+        }
+        return discovered;
+    }
+
+    /** Emit the player's API state when it changed since last emitted */
+    protected emitPlayerUpdate = (key: string, player: PlayerTracker, now: Dayjs = dayjs()) => {
+        const state = player.getApiState(now);
+        // createdAt changes every call, leave it out of the comparison
+        const stateHash = hashObject({...state, createdAt: undefined});
+        if(stateHash === this.playerState.get(key)) {
             return;
         }
-        let discoveredCleanupPlay: PlayObject | undefined;
-        let label = 'Player Cleanup',
-        deletePlayer = false;
-        // no communication from the source was received for this player
-        const isStale = player.checkStale();
-        if (isStale && player.checkOrphaned() && player.isDead()) {
-            deletePlayer = true;
-            label = 'Dead Player Cleanup';
-        } else if (isStale) {
-            label = 'Stale Player Cleanup';
-            const state = player.getApiState();
-            const stateHash = hashObject(state);
-            if(stateHash !== this.playerState.get(key)) {
-                this.playerState.set(key, stateHash);
-                this.emitEvent('playerUpdate', {
-                    ...state,
-                    options: {
-                        wasMonitored: this.isMonitoring(),
-                        scrobbleTo: this.clients
-                    }
-                });
+        this.playerState.set(key, stateHash);
+        this.emitEvent('playerUpdate', {
+            ...state,
+            options: {
+                wasMonitored: this.isMonitoring(),
+                scrobbleTo: this.clients
             }
-            if(this.config.options?.logPlayerState === true || isDebugMode()) {
-                player.logSummary();
-            }
-        } else {
-            // player is not stale
-            this.playerCleanupDiscoveryAttempt.delete(key);
-            return;
+        });
+        if(this.config.options?.logPlayerState === true || isDebugMode()) {
+            player.logSummary();
         }
+    }
 
-        // player was stale or orphaned/dead
-        // if we haven't already tried to discover any in-progress plays then do it now (and only once)
-        if(!this.playerCleanupDiscoveryAttempt.has(key)) {
-            this.playerCleanupDiscoveryAttempt.set(key, true);
-            // get play as completed
-            const cleanupPlay = player.getPlayedObject(true);
-            let discoverablePlay: boolean;
-            if(cleanupPlay !== undefined) {
-                const [discoverable, discoverableReason] = await this.isListenedPlayDiscoverable(cleanupPlay);
-                discoverablePlay = discoverable;
-                if(this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
-                    player.logger.verbose({labels: label}, discoverableReason);
-                }
-                if(discoverable) {
-                    discoveredCleanupPlay = cleanupPlay;
-                    // we are discovering/scrobbling play 
-                    // and since player is now stale we should treat this "session" as ended
-                    // -- so if user resumes a stale play later its a new session (new real time period of them listening)
-                    // basically this is the same as if the player was orphaned and removed
-                    // 
-                    // so we remove listen ranges so the old accumulated listen time can't be used for the "new" listening session
-                    player.listenRanges = [];
-                    player.currentListenRange = undefined;
-                }
+    /** Source-specific veto for a tracked listen, IE a user blocklist. Applies to listens ended by events and by cleanup ticks */
+    protected allowsListenScrobble(_play: PlayObject): boolean {
+        return true;
+    }
+
+    /** Plays for the listens a player handed over that pass the scrobble threshold */
+    protected discoverEndedListens = async (player: PlayerTracker, ended: ListenEnded[]): Promise<PlayObject[]> => {
+        if(!player.profile.scrobbles) {
+            return [];
+        }
+        const discovered: PlayObject[] = [];
+        for(const {listen, provisional} of ended) {
+            const play = player.toPlayObject(listen, true);
+            if(!this.allowsListenScrobble(play)) {
+                continue;
+            }
+            const [discoverable, reason] = await this.isListenedPlayDiscoverable(play);
+            if(this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
+                player.logger.verbose(`${provisional ? '(Player is stale) ' : ''}${reason}`);
+            }
+            if(discoverable) {
+                // debug data: the tracker steps that produced this listen. Becomes a 'playerReplay' PlayEvent when the play is persisted
+                const playerReplay = player.replayFor(listen);
+                discovered.push(playerReplay === undefined ? play : {...play, meta: {...play.meta, playerReplay}});
             }
         }
-        if(deletePlayer) {
-            this.deletePlayer(player.platformIdStr, `Removed after being orphaned for ${timeToHumanTimestamp(dayjs.duration(player.stateIntervalOptions.orphanedInterval, 'seconds'))}`);
-        }
-
-        return discoveredCleanupPlay;
+        return discovered;
     }
 
     /** Players as JSON, for the API */
@@ -181,13 +177,10 @@ export default class MemorySource extends AbstractSource {
         }
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions): AbstractPlayerState => new GenericPlayerState(logger, id, opts)
+    protected getPlayerProfile = (): SourceProfile => createSourceProfile(this.playerProfile, this.config.data as Partial<PollingOptions>, this.playerSourceOfTruth, this.logger);
 
-    setNewPlayer = (idStr: string, logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions = {}): AbstractPlayerState => {
-        const player = this.getNewPlayer(this.logger, id, {
-            ...createPlayerOptions(this.config.data as Partial<PollingOptions>, this.playerSourceOfTruth, this.logger),
-            ...opts
-        });
+    setNewPlayer = (idStr: string, id: PlayPlatformId): PlayerTracker => {
+        const player = new PlayerTracker(this.logger, id, this.getPlayerProfile(), {scrobbleThresholds: this.config.options?.scrobbleThresholds ?? {}});
         this.players.set(idStr, player);
         this.playerState.set(idStr, '');
         return player;
@@ -212,34 +205,32 @@ export default class MemorySource extends AbstractSource {
     }
 
     deletePlayer = (id: string, reason?: string) => {
-        using player = this.players.get(id);
+        const player = this.players.get(id);
         if(player === undefined) {
             return;
         }
         if(reason !== undefined) {
             player.logger.debug(reason);
         }
-        this.deceasedPlayers.set(id, player.stateLastUpdatedAt);
-        player[Symbol.dispose]();
+        if(player.lastStateUpdatedAt !== undefined) {
+            this.deceasedPlayers.set(id, player.lastStateUpdatedAt);
+        }
         this.players.delete(id);
         this.playerState.delete(id);
         this.emitEvent('playerDelete', {platformId: id});
     }
 
-    pickPlatformSession = (sessions: (PlayObject | PlayerStateDataMaybePlay)[], player: AbstractPlayerState): PlayObject | PlayerStateDataMaybePlay =>  {
+    pickPlatformSession = (sessions: (PlayObject | PlayerStateDataMaybePlay)[], player: PlayerTracker): PlayObject | PlayerStateDataMaybePlay =>  {
         if(sessions.length > 1) {
             player.logger.debug(`More than one data/state found in incoming data, will only use first found.`);
         }
         return sessions[0];
     }
-    
+
     processRecentPlays = async (datas: (PlayObject | PlayerStateDataMaybePlay)[], reportedTS?: Dayjs) => {
 
-        const {
-            scrobbleThresholds = {}
-        } = this.config.options ?? {};
-
         const newStatefulPlays: PlayObject[] = [];
+        const now = reportedTS ?? dayjs();
 
         // create any new players from incoming data
         for (const data of datas) {
@@ -255,92 +246,43 @@ export default class MemorySource extends AbstractSource {
                         this.deceasedPlayers.delete(idStr);
                     }
                 }
-                const newPlayer = this.setNewPlayer(idStr, this.logger, id);
+                const newPlayer = this.setNewPlayer(idStr, id);
 
                 if(!this.multiPlatform && this.players.size > 1) {
                     // new platform should have old platform data transferred
                     const [id,firstPlayer] = Array.from(this.players.entries())[0];
-                    firstPlayer.transferToNewPlayer(newPlayer);
+                    newPlayer.transferFrom(firstPlayer);
                     this.deletePlayer(id, 'Removed due to player transfer');
                 }
             }
         }
 
-        for (const [key, player] of this.players.entries()) {
+        for (const [key, player] of Array.from(this.players.entries())) {
 
-            let incomingData: PlayObject | PlayerStateDataMaybePlay;
             // get all incoming datas relevant for each player (this should only be one)
-            const relevantDatas = datas.filter(x => {
-                const id = getPlatformIdFromData(x);
-                return player.platformEquals(id);
-            });
+            const relevantDatas = datas.filter(x => player.platformEquals(getPlatformIdFromData(x)));
 
-            let hasFreshState = false;
+            let incomingData: PlayObject | PlayerStateDataMaybePlay | undefined;
             if (relevantDatas.length > 0) {
-                hasFreshState = true;
                 this.lastActivityAt = dayjs();
                 incomingData = this.pickPlatformSession(relevantDatas, player);
-                if(asPlayerStateDataMaybePlay(incomingData) && incomingData.stateUpdatedAt !== undefined && player.stateLastUpdatedAt.isSame(incomingData.stateUpdatedAt)) {
-                    hasFreshState = false;
+                // a Source that returns the same state with the same timestamp has nothing new to say. Zombie players do this forever
+                if(asPlayerStateDataMaybePlay(incomingData) && incomingData.stateUpdatedAt !== undefined && player.lastStateUpdatedAt?.isSame(incomingData.stateUpdatedAt) === true) {
                     player.logger.trace('Skipping update because it has the same timestamp as the previous update');
+                    incomingData = undefined;
                 }
             }
 
-            // we've received some form of communication from the source for this player
-            if (hasFreshState) {
-                this.lastActivityAt = dayjs();
-
-                // reset any player cleanup state since we got fresh data
-                this.playerCleanupDiscoveryAttempt.delete(key);
-
-                incomingData = this.pickPlatformSession(relevantDatas, player);
-
-                let playerState: PlayerStateDataMaybePlay;
-                if(asPlayerStateDataMaybePlay(incomingData)) {
-                    playerState = incomingData;
-                } else {
-                    playerState = {play: incomingData, platformId: getPlatformIdFromData(incomingData)};
-                }
-                if(playerState.position === undefined && playerState.play !== undefined && playerState.play.meta.trackProgressPosition !== undefined) {
-                    playerState.position = playerState.play.meta?.trackProgressPosition;
-                }
-
-                const [currPlay, prevPlay] = player.update(playerState, reportedTS);
-                const candidate = prevPlay !== undefined ? prevPlay : currPlay;
-                const playChanged = prevPlay !== undefined;
-
-                // wait to discover play until it is stale or current play has changed
-                // so that our discovered track has an accurate "listenedFor" count
-                if (candidate !== undefined && (playChanged || player.isUpdateStale())) {
-                    const [discoverable, discoverableReason] = await this.isListenedPlayDiscoverable(candidate);
-                    if(discoverable) {
-                        if(this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
-                            player.logger.verbose(discoverableReason);
-                        }
-                        newStatefulPlays.push(candidate)
-                    } else if(playChanged && this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
-                        player.logger.verbose(discoverableReason);
-                    }
-                }
-
-                if(this.config.options?.logPlayerState === true || isDebugMode()) {
-                    player.logSummary();
-                }
-                const apiState = player.getApiState();
-                this.playerState.set(key, hashObject(apiState))
-                this.emitEvent('playerUpdate', {
-                    ...apiState,
-                    options: {
-                        wasMonitored: this.isMonitoring(),
-                        scrobbleTo: this.clients
-                    }
-                });
-            } else {
-                const playFromCleanup = await this.cleanupPlayer(key);
-                if(playFromCleanup !== undefined) {
-                    newStatefulPlays.push(playFromCleanup);
-                }
+            if (incomingData === undefined) {
+                newStatefulPlays.push(...await this.tickPlayer(key, now));
+                continue;
             }
+
+            const playerState: PlayerStateDataMaybePlay = asPlayerStateDataMaybePlay(incomingData)
+                ? incomingData
+                : {play: incomingData, platformId: getPlatformIdFromData(incomingData)};
+            newStatefulPlays.push(...await this.discoverEndedListens(player, player.observe(playerState, reportedTS)));
+            this.emitPlayerUpdate(key, player, now);
         }
 
         if(this.playerSourceOfTruth === SOURCE_SOT.PLAYER) {
@@ -354,44 +296,20 @@ export default class MemorySource extends AbstractSource {
         return newStatefulPlays.map((x) => ({...x, meta: {...x.meta, parsedFrom: PARSED_FROM.player}}));
     }
 
+    /**
+     * Does a Play from a finished listen pass the Source's scrobble thresholds?
+     *
+     * Duplicates are not checked here: the tracker hands over each listen once, and the discovery queue checks discovered Plays against existing ones.
+     * */
     protected isListenedPlayDiscoverable = async (candidate: PlayObject): Promise<[boolean, string]> => {
-
         const {
             scrobbleThresholds = {}
         } = this.config.options ?? {};
 
         const stPrefix = `${buildTrackString(candidate, {include: ['trackId', 'artist', 'track']})}`;
         const thresholdResults = timePassesScrobbleThreshold(scrobbleThresholds, candidate.data.listenedFor ?? 0, candidate.data.duration);
-
         if (thresholdResults.passes) {
-            const matchingRecent = await this.existingDiscovered(candidate); //sRecentlyPlayed.find(x => playObjDataMatch(x, candidate));
-            if (matchingRecent.match === false) {
-                return [true,`${stPrefix} added after ${thresholdResultSummary(thresholdResults)} and not matching any prior plays`];
-            } else {
-                const {data: {playDate, duration}} = candidate;
-                // existingPlay always sets closestMatchedPlay when match is true
-                const rplayDate = matchingRecent.closestMatchedPlay?.data.playDate;
-                if (playDate === undefined || rplayDate === undefined) {
-                    return [false, `${stPrefix} matched a prior play but could not compare timestamps because a play date is missing`];
-                }
-                if (!playDate.isSame(rplayDate)) {
-                    if (duration !== undefined) {
-                        if (playDate.isAfter(rplayDate.add(duration, 's'))) {
-                            return [true,`${stPrefix} added after ${thresholdResultSummary(thresholdResults)} and having a different timestamp than a prior play`];
-                        }
-                        return [false, `${stPrefix} ${EXPECTED_NON_DISCOVERED_REASON}`]
-                    } else {
-                        const discoveredPlays = await this.getRecentlyDiscoveredPlays();
-                        if (discoveredPlays.length === 0 || !playObjDataMatch(discoveredPlays[0], candidate)) {
-                            // if most recent stateful play is not this track we'll add it
-                            return [true,`${stPrefix} added after ${thresholdResultSummary(thresholdResults)}. Matched other recent play but could not determine time frame due to missing duration. Allowed due to not being last played track.`];
-                        }
-                        return [false, `${stPrefix} not added because it matched the last discovered play and could not determine time frame of play`];
-                    }
-                } else {
-                    return [false, `${stPrefix} ${EXPECTED_NON_DISCOVERED_REASON}`];
-                }
-            }
+            return [true, `${stPrefix} added after ${thresholdResultSummary(thresholdResults)}`];
         }
         return [false,`${stPrefix} not added because ${thresholdResultSummary(thresholdResults)}.`];
     }
@@ -400,32 +318,18 @@ export default class MemorySource extends AbstractSource {
 
     protected getInterval(log?: boolean): number {
         /**
-         * If any player is progressing, reports position, and play has duration
+         * If any player is playing and MS knows where it is in the track
          * then we can modify polling interval so that we check source data just before track is supposed to end
          * which will give us more accurate data on when player moves to the next play = better duration reporting to scrobble clients
-         * -- additionally, will have better confidence for fudging 100% duration played
          * */
         let interval = super.getInterval();
-        if(this.players.size === 0) {
-            return interval;
-        }
         let logDecrease: undefined | string;
         for(const player of this.players.values()) {
-            if(player.calculatedStatus === CALCULATED_PLAYER_STATUSES.playing) {
-                const pos = player.getPosition();
-                if(pos !== undefined && this.isPositional && player.currentPlay !== undefined && player.currentPlay.data?.duration !== undefined) {
-                    const {
-                        data: {
-                            duration
-                        } = {}
-                    } = player.currentPlay;
-                    const remaining = duration - pos;
-                    if(remaining < interval + 2) {
-                        // interval should be at least 1 second so we don't spam sources when polling
-                        interval = Math.max(1, remaining - 2);
-                        logDecrease = `Temporarily decreasing polling interval to ${formatNumber(interval)}s due to Player ${player.platformIdStr} reporting track duration remaining (${formatNumber(remaining)}s) less than normal interval (${formatNumber(super.getInterval())}s)`;
-                    }
-                }
+            const remaining = player.remainingSeconds();
+            if(remaining !== undefined && remaining < interval + 2) {
+                // interval should be at least 1 second so we don't spam sources when polling
+                interval = Math.max(1, remaining - 2);
+                logDecrease = `Temporarily decreasing polling interval to ${formatNumber(interval)}s due to Player ${player.platformIdStr} reporting track duration remaining (${formatNumber(remaining)}s) less than normal interval (${formatNumber(super.getInterval())}s)`;
             }
         }
         if(logDecrease !== undefined && log) {
@@ -434,8 +338,3 @@ export default class MemorySource extends AbstractSource {
         return interval;
     }
 }
-
-const sortByPlayDate = (a: ProgressAwarePlayObject, b: ProgressAwarePlayObject): number => {
-    throw new Error("Function not implemented.");
-};
-

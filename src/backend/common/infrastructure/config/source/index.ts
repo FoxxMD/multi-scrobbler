@@ -193,6 +193,33 @@ export type ManualListeningOptions = z.infer<typeof manualListeningOptionsSchema
 
 export const commonSourceDataSchema = z.looseObject({});
 
+/** For Sources that receive "now playing"/"scrobble" events but never report playback progress (WebScrobbler, Listenbrainz and Last.fm endpoints) */
+export const inferredProgressDataSchema = z.object({
+    /**
+     * Infer playback progress from "now playing" and "scrobble" events
+     *
+     * Each event is assumed to start a playthrough that plays to the end of the track unless another event replaces it.
+     * Multi-scrobbler then decides when the track is scrobbled, using this Source's scrobbleThresholds, instead of scrobbling every event it receives.
+     * Pauses are only known if the Source sends them.
+     *
+     * @default false
+     * */
+    inferProgress: z.boolean().optional().meta({
+        description: 'Infer playback progress from "now playing" and "scrobble" events and decide when to scrobble using scrobbleThresholds, instead of scrobbling every received scrobble event',
+        default: false,
+    }),
+    /**
+     * How far into a track (0 to 1) the upstream player sends its scrobble, used to estimate when the track started when a scrobble has no start time of its own.
+     * IE 0.5 = scrobbles are sent halfway through the track. "Now playing" events are always assumed to be sent when a track starts.
+     *
+     * @default 0.5
+     * */
+    inferProgressOffset: z.number().min(0).max(1).optional().meta({
+        description: 'How far into a track (0 to 1) the upstream player sends its scrobble, used when a scrobble has no start time. Only used with inferProgress',
+        default: 0.5,
+    }),
+});
+
 export type CommonSourceData = {};
 
 export const commonSourceConfigSchema = z.object({

@@ -6,10 +6,11 @@ import type {ComponentNew} from "./drizzleTypes.ts";
 import type { MarkOptional, MarkRequired } from "ts-essentials";
 import type { ErrorLike, LifecycleStep, ParseRecord } from "../../../../core/Atomic.ts";
 import type { PlayObject } from "../../../../core/PlaySchema.ts";
+import type { PlayerReplayJson } from "../../../../core/PlayerTrackerSchema.ts";
 import dayjs, { type Dayjs } from "dayjs";
 import { playContentBasicInvariantTransform, playMbidIdentifier } from "../../../utils/PlayComparisonUtils.ts";
 import { hashObject } from "../../../utils/StringUtils.ts";
-import { PLAY_EVENT_TYPE, playEventSchema, type PlayEvent, type PlayEventDupeCheck, type PlayEventDupeCheckData, type PlayEventPlayStateChange, type PlayEventPlayStateChangeData, type PlayEventQueueStateChange, type PlayEventQueueStateChangeData, type PlayEventScrobbleResult, type PlayEventScrobbleResultData, type PlayEventParse, type PlayEventTransform, type PlayEventUpdatePlay, type PlayEventUpdatePlayData } from "../../../../core/PlayEvent.ts";
+import { PLAY_EVENT_TYPE, playEventSchema, type PlayEvent, type PlayEventDupeCheck, type PlayEventDupeCheckData, type PlayEventPlayStateChange, type PlayEventPlayStateChangeData, type PlayEventQueueStateChange, type PlayEventQueueStateChangeData, type PlayEventScrobbleResult, type PlayEventScrobbleResultData, type PlayEventParse, type PlayEventPlayerReplay, type PlayEventTransform, type PlayEventUpdatePlay, type PlayEventUpdatePlayData } from "../../../../core/PlayEvent.ts";
 
 export const generateComponentEntity = (data: MarkOptional<ComponentNew, 'uid'>): ComponentNew => {
     assert(data.name !== undefined, 'Must provide name');
@@ -125,6 +126,12 @@ export const parseToPlayEvent = (record: ParseRecord, createdAt: Dayjs): Omit<Pl
     eventName: PLAY_EVENT_TYPE.parse,
     createdAt,
     data: record
+});
+
+export const playerReplayToPlayEvent = (replay: PlayerReplayJson, createdAt: Dayjs): Omit<PlayEventPlayerReplay, 'playId'> => ({
+    eventName: PLAY_EVENT_TYPE.playerReplay,
+    createdAt,
+    data: replay
 });
 
 export const stateChangeToPlayEvent = (partial: PlayEventPlayStateChangeData): Omit<PlayEventPlayStateChange, 'playId'> => ({

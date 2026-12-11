@@ -41,6 +41,7 @@ import { findCauseByReference } from "../utils/ErrorUtils.ts";
 import { messageWithCausesTruncatedDefault } from "../../core/ErrorUtils.ts";
 import {
     comparePlayTemporally,
+    getScrobbleTsSOCDate,
     hasAcceptableTemporalAccuracy,
 } from "../utils/TimeUtils.ts";
 import { todayAwareFormat } from "../../core/TimeUtils.ts";
@@ -800,8 +801,32 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
     }
 
     public async alreadyScrobbled(playObj: PlayObject, log?: boolean): Promise<[boolean, PlayMatchResult]> {
-        const result = await this.existingPlay(playObj, await this.getSOTScrobblesForPlay(playObj));
+        const result = await this.existingPlay(playObj, await this.withoutSeparateListens(playObj, await this.getSOTScrobblesForPlay(playObj)));
         return [result.match, result];
+    }
+
+    /**
+     * Leave out the service's scrobbles that this Client sent for a *different* listen of the same player as `play`.
+     *
+     * The player already decided they are separate listens (IE a track played again right after itself), but the service's copies
+     * carry no listen provenance, so without this the repeat fuzzy-matches the earlier scrobble ("reported at start vs end") and is dropped as a duplicate (#691)
+     * */
+    protected withoutSeparateListens = async (play: PlayObject, serviceScrobbles: PlayObject[]): Promise<PlayObject[]> => {
+        const listen = play.meta.listen;
+        if (listen === undefined || serviceScrobbles.length === 0) {
+            return serviceScrobbles;
+        }
+        // far enough back to reach a listen that ended right as this one started, the case the fuzzy match catches
+        const bufferTime = (play.data.duration ?? 0) + 60;
+        const separateListens = (await this.playRepo.getTemporallyClosePlays(play, {states: ['scrobbled'], notId: play.id, bufferTime}))
+            .map(x => x.play)
+            .filter(x => x.meta.listen?.tracker === listen.tracker && x.meta.listen.seq !== listen.seq);
+        if (separateListens.length === 0) {
+            return serviceScrobbles;
+        }
+        // the service's copy has the timestamp this Client sent: the play's start, or its end for Sources that scrobble at the end (Spotify)
+        const sentAt = separateListens.flatMap(x => [x.data.playDate, getScrobbleTsSOCDate(x)]).filter(x => x !== undefined);
+        return serviceScrobbles.filter(x => x.data.playDate === undefined || !sentAt.some(sent => Math.abs(sent.diff(x.data.playDate, 's')) <= 10));
     }
 
     formatPlayObj = (obj: any, options: FormatPlayObjectOptions = {}) => {
@@ -1339,7 +1364,7 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
 
             let isDupe = false;
             if(dupeCheck) {
-                const { summary, ...matchResult } = await timed(playStageSeconds, this.playStageLabels(playEntity.play, 'dupe_check'), () => this.existingPlay({...playEntity.play, id: playEntity.id, uid: playEntity.uid}, historicalPlays));
+                const { summary, ...matchResult } = await timed(playStageSeconds, this.playStageLabels(playEntity.play, 'dupe_check'), async () => this.existingPlay({...playEntity.play, id: playEntity.id, uid: playEntity.uid}, await this.withoutSeparateListens(playEntity.play, historicalPlays)));
                 events.push(dupeCheckToPlayEvent({ summary, ...matchResult, createdAt: dayjs().toISOString() }));
                 isDupe = matchResult.match;
             }

@@ -9,13 +9,10 @@ import type {
     PlayerStateData} from "../common/infrastructure/Atomic.ts";
 import { NO_DEVICE, NO_USER } from '../../core/Atomic.ts';
 import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import MemorySource from "./MemorySource.ts";
 import type {LastFMEndpointSourceConfig} from "../common/infrastructure/config/source/endpointlfm.ts";
 import { ingressPayloads, type LastFmSingleSubmitPayload, type LastFmSubmitPayload, scrobblePayloadToPlay } from "../common/vendor/LastfmApiClient.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { parseRegexSingle } from "@foxxmd/regex-buddy-core";
 import { AUTH_HEADER_DEFAULT_REGEX, parseSlugFromRequest, type RequestIdentifierRegexes } from "../utils/RequestUtils.ts";
 
@@ -33,6 +30,7 @@ export class EndpointLastfmSource extends MemorySource {
 
     constructor(name: any, config: LastFMEndpointSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         super('endpointlfm', name, config, internal, emitter);
+        this.playerProfile = eventSourceProfile(config.data);
         this.multiPlatform = false;
         this.playerSourceOfTruth = SOURCE_SOT.INGRESS;
 
@@ -86,7 +84,16 @@ export class EndpointLastfmSource extends MemorySource {
             } else {
                 this.setStatus('Received Play');
             }
-            await this.processRecentPlays(stateData);
+            const discovered = await this.processRecentPlays(stateData);
+            if(this.config.data?.inferProgress === true) {
+                // the tracker decides when to scrobble (inferred progress) instead of scrobbling every scrobble event
+                if(discovered.length > 0) {
+                    await this.queuePlay(discovered);
+                }
+                this.componentRepo.updateById(this.dbComponent.id, {lastActiveAt: dayjs()});
+                this.setStatus('Waiting for Plays');
+                return;
+            }
         } else {
             this.setStatus(`Received ${stateData.length} batch Plays`);
         }
@@ -105,7 +112,6 @@ export class EndpointLastfmSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
 }
 
 export const playStateFromRequest = (obj: LastFmSubmitPayload): PlayerStateData[] => {

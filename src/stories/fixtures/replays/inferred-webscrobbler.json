@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "listenSeq": 1,
+  "profile": {
+    "position": "inferred",
+    "positionTolerance": 3,
+    "staleAfter": 90,
+    "orphanedAfter": 150,
+    "scrobbles": true,
+    "inference": {
+      "scrobbleOffset": 0.5,
+      "defaultDuration": 240
+    }
+  },
+  "scrobbleThresholds": {},
+  "stateBefore": {
+    "tracker": "NoDevice-SingleUser-1796922043825",
+    "activity": "unknown",
+    "reportedStatus": "unknown",
+    "link": "fresh",
+    "nextSeq": 1
+  },
+  "plays": [
+    {
+      "data": {
+        "track": {
+          "name": "Slow Burn"
+        },
+        "artists": [
+          {
+            "name": "The Examples"
+          }
+        ],
+        "album": {
+          "name": "Nostalgia"
+        },
+        "duration": 200,
+        "playDate": "2026-12-10T17:00:43.558Z",
+        "listenedFor": 124
+      },
+      "meta": {
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.825Z",
+        "url": {
+          "web": "https://example.com",
+          "origin": "https://example.com"
+        },
+        "nowPlaying": true
+      }
+    },
+    {
+      "data": {
+        "track": {
+          "name": "Slow Burn"
+        },
+        "artists": [
+          {
+            "name": "The Examples"
+          }
+        ],
+        "album": {
+          "name": "Nostalgia"
+        },
+        "duration": 200,
+        "playDate": "2026-12-10T17:00:43.558Z",
+        "listenedFor": 124
+      },
+      "meta": {
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.825Z",
+        "url": {
+          "web": "https://example.com",
+          "origin": "https://example.com"
+        },
+        "nowPlaying": false
+      }
+    }
+  ],
+  "entries": [
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:00.000Z",
+          "status": "playing",
+          "event": "nowPlaying",
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Started listen #1 (inferred)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "createdAt": 1767268800,
+        "position": 0,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:00.000Z",
+          "status": "paused",
+          "event": "nowPlaying",
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Paused, inferred progress stopped"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "createdAt": 1767268860,
+        "position": 60,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "paused",
+          "calculated": "paused",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:40.000Z",
+          "status": "playing",
+          "event": "nowPlaying",
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Resumed, inferred progress continues"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:40.000Z",
+        "createdAt": 1767268900,
+        "position": 60,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:40.000Z",
+          "status": "playing",
+          "event": "scrobble",
+          "playIndex": 1
+        }
+      },
+      "notes": [
+        "Event for the current listen, nothing changed"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "createdAt": 1767268960,
+        "position": 120,
+        "listenedDuration": 120,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "tick",
+        "at": "2026-01-01T12:04:20.000Z"
+      },
+      "notes": [
+        "Ended listen #1 (expectedEnd) after 200s"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "createdAt": 1767269060,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "stopped",
+          "stale": false,
+          "orphaned": false
+        }
+      }
+    }
+  ],
+  "listenStartIndex": 0
+}

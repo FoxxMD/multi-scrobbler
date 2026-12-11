@@ -169,6 +169,27 @@ export const playMetaSchema = z.object({
     parseRecord: parseRecordSchema.optional(),
     playlistId: z.string().optional().meta({description: 'ID of the playlist the track was played from'}),
     playlistName: z.string().optional().meta({description: 'Name of the playlist the track was played from'}),
+    /**
+     * The listen tracker listen this Play was created from (Plays from a Source's player only).
+     *
+     * Two Plays with the same `tracker` and a different `seq` are always separate listens, so they are never duplicates of each other.
+     * See PlayerTrackerSchema.ts
+     * */
+    listen: z.object({
+        /** Unique ID of the tracker (player) instance */
+        tracker: z.string(),
+        /** Listen number within the tracker */
+        seq: z.int(),
+        /** Why the listen started (new, loop, replay, restart, seekBack, inferred) */
+        startReason: z.string(),
+        /** observed = tracked from real progress reports, inferred = created from single events by inferred progress */
+        basis: z.string(),
+    }).optional().meta({description: 'The player listen this Play was created from'}),
+    /**
+     * Carries the listen tracker replay (PlayerReplayJson) until the play is persisted, then moved to a 'playerReplay' PlayEvent.
+     * Typed loosely because PlayerTrackerSchema is built from this module.
+     * */
+    playerReplay: z.custom<object>().optional(),
 }).meta({id: 'PlayMeta'});
 
 /** Play without original/scrobble. Used for plays nested inside another play's original/scrobble */
@@ -382,7 +403,7 @@ export const publicPlayDataSchema = playDataSchema.pick({
     playDate: true, playDateCompleted: true, listenedFor: true, listenRanges: true, repeat: true,
 });
 
-type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId';
+type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId' | 'listen' | 'playerReplay';
 export const publicPlayMetaSchema = playMetaSchema.pick({
     source: true, seenAt: true, musicService: true, parsedFrom: true, trackId: true, playId: true, newFromSource: true,
     user: true, mediaType: true, server: true, library: true, trackProgressPosition: true, mediaPlayerName: true,

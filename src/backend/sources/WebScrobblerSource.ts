@@ -11,15 +11,12 @@ import type {
 import { NO_DEVICE, NO_USER } from '../../core/Atomic.ts';
 import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
 import type {ReportedPlayerStatus} from '../../core/Atomic.ts';
-import type {PlayPlatformId} from '../../core/Atomic.ts';
 import type {WebScrobblerSourceConfig} from "../common/infrastructure/config/source/webscrobbler.ts";
 import type {WebScrobblerHookEvent, WebScrobblerPayload, WebScrobblerSong} from "../common/vendor/webscrobbler/interfaces.ts";
 
 import { joinedUrl } from "../utils/NetworkUtils.ts";
 import MemorySource from "./MemorySource.ts";
-import type {Logger} from "@foxxmd/logging";
-import type {PlayerStateOptions} from "./PlayerState/AbstractPlayerState.ts";
-import { NowPlayingPlayerState } from "./PlayerState/NowPlayingPlayerState.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 
@@ -35,6 +32,7 @@ export class WebScrobblerSource extends MemorySource {
 
     constructor(name: any, config: WebScrobblerSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         super('webscrobbler', name, config, internal, emitter);
+        this.playerProfile = eventSourceProfile(config.data);
         this.multiPlatform = true;
         this.playerSourceOfTruth = SOURCE_SOT.INGRESS;
         this.logger.info(`Note: The player for this source is an analogue for the 'Now Playing' status exposed by ${this.type} which is NOT used for scrobbling. Instead, the 'recently played' or 'history' information provided by this source is used for scrobbles.`)
@@ -187,9 +185,22 @@ export class WebScrobblerSource extends MemorySource {
         return true;
     }
 
+    // listens the tracker ends on its own (inferred progress, cleanup ticks) never pass handle()'s check, so 'Do Not Scrobble' and connector lists apply here too
+    protected allowsListenScrobble(play: WebScrobblerPlayObject): boolean {
+        return this.isValidScrobble(play);
+    }
+
+    /** The tracker decides when to scrobble (inferred progress) instead of scrobbling every scrobble event */
+    get infersProgress() {
+        return this.config.data?.inferProgress === true;
+    }
+
     handle = async (stateData: PlayerStateData) => {
 
-        await this.processRecentPlays([stateData]);
+        const discovered = await this.processRecentPlays([stateData]);
+        if(this.infersProgress && discovered.length > 0) {
+            await this.queuePlay(discovered);
+        }
 
         if(this.isValidScrobble(stateData.play)) {
             if(stateData.play.meta.nowPlaying === true) {
@@ -197,7 +208,7 @@ export class WebScrobblerSource extends MemorySource {
             } else {
                 this.setStatus('Received Play');
             }
-            if (stateData.play.meta.nowPlaying === false) {
+            if (stateData.play.meta.nowPlaying === false && !this.infersProgress) {
                 await this.queuePlay([stateData.play]);
                 // const discovered = await this.discover([stateData.play]);
                 // if (discovered.length > 0) {
@@ -214,5 +225,4 @@ export class WebScrobblerSource extends MemorySource {
         this.setStatus('Waiting for Plays');
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new NowPlayingPlayerState(logger,  id, opts);
 }

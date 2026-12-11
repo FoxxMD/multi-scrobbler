@@ -507,6 +507,22 @@ export class DrizzlePlayRepository extends DrizzleBaseRepository<'plays'> {
         }
         loggerDel.verbose(`Cleanup done! Summary:\n${summaryDelStates.join(' | ')}`);
 
+        if(retentionOpts.playerReplayAfter !== false) {
+            try {
+                // replays are large debug data, removed long before the plays they belong to
+                const date = dayjs().subtract(retentionOpts.playerReplayAfter.asMilliseconds());
+                const componentId = retentionOpts.componentId ?? this.componentId;
+                const conditions = [eq(playEvents.eventName, 'playerReplay'), lte(playEvents.createdAt, date)];
+                if(componentId !== undefined) {
+                    conditions.push(inArray(playEvents.playId, this.db.select({id: plays.id}).from(plays).where(eq(plays.componentId, componentId))));
+                }
+                const removed = await this.db.delete(playEvents).where(and(...conditions)).returning({id: playEvents.id});
+                loggerDel.verbose(`Removed ${removed.length} player replays older than ${shortTodayAwareFormat(date)}`);
+            } catch (e) {
+                loggerDel.warn(new Error('Failed to remove old player replays', {cause: e}));
+            }
+        }
+
         if(retentionOpts.compact.length === 0) {
             loggerCom.debug('Compacting is disabled, skipping cleanup.');
             return;

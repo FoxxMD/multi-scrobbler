@@ -101,7 +101,8 @@ export type RetentionOption = z.infer<typeof retentionOptionSchema>;
 export const retentionConfigDurationValueSchema = z.object({
     deleteAfter: retentionConfigValueDurationValueSchema.optional().meta({description: 'Delete Plays using these retention policies'}),
     compactAfter: retentionConfigValueDurationValueSchema.optional().meta({description: 'Compact Plays using these retention policies'}),
-    compact: z.array(compactablePropertySchema).optional().meta({ description: 'The type of data to compact on the Play'})
+    compact: z.array(compactablePropertySchema).optional().meta({ description: 'The type of data to compact on the Play'}),
+    playerReplayAfter: retentionValueUnparsedSchema.optional().meta({description: 'Remove the player replay debug data from Plays older than this. Replays are large, so the default is 1 day. Set to false to keep them as long as the Play'})
 }).meta({description: 'Retention policy for Plays stored in the database'});
 export type RetentionConfigDurationValue = z.infer<typeof retentionConfigDurationValueSchema>;
 
@@ -109,6 +110,7 @@ export const retentionConfigDurationSchema = z.object({
     deleteAfter: retentionConfigValueDurationSchema.optional(),
     compactAfter: retentionConfigValueDurationSchema.optional(),
     compact: z.array(compactablePropertySchema).optional(),
+    playerReplayAfter: retentionValueSchema.optional(),
 });
 export type RetentionConfigDuration = z.infer<typeof retentionConfigDurationSchema>;
 
@@ -116,6 +118,7 @@ export const retentionConfigRetentionValueSchema = z.object({
     deleteAfter: retentionConfigValueRetentionValueSchema.optional(),
     compactAfter: retentionConfigValueRetentionValueSchema.optional(),
     compact: z.array(compactablePropertySchema).optional(),
+    playerReplayAfter: retentionValueSchema.optional(),
 });
 export type RetentionConfigRetentionValue = z.infer<typeof retentionConfigRetentionValueSchema>;
 
@@ -130,9 +133,12 @@ export const retentionOptionsSchema = z.object({
     deleteAfter: retentionOptionDurationSchema,
     compactAfter: retentionOptionRetentionValueSchema,
     compact: z.array(compactablePropertySchema),
+    /** Remove 'playerReplay' PlayEvents older than this, or never (false) */
+    playerReplayAfter: retentionValueSchema,
 });
 
 export type RetentionOptions = z.infer<typeof retentionOptionsSchema>;
 
 export const DEFAULT_RETENTION_DELETE_AFTER = 604800; // 7 days
 export const DEFAULT_RETENTION_COMPACT_AFTER = 259200; // 3 days
+export const DEFAULT_RETENTION_PLAYER_REPLAY_AFTER = 86400; // 1 day

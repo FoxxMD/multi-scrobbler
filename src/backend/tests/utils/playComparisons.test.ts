@@ -282,6 +282,30 @@ describe('Compare lists by order', function () {
             });
         });
 
+        // https://github.com/FoxxMD/multi-scrobbler/issues/691
+        describe('Separate listens from the same player', function() {
+            const duration = 242;
+            const first = generatePlay({track: nameToCredit('12 to 12'), artists: namesToCredits(['sombr']), duration, playDate: dayjs('2026-12-07T17:55:35Z')});
+            // started right as the first would have ended: the fuzzy "start vs end timestamp" window
+            const second = generatePlay({track: nameToCredit('12 to 12'), artists: namesToCredits(['sombr']), duration, playDate: first.data.playDate!.add(duration + 2, 's')});
+            const withListen = (play: PlayObject, tracker: string, seq: number): PlayObject => ({...play, meta: {...play.meta, listen: {tracker, seq, startReason: 'new', basis: 'observed'}}});
+
+            it('fuzzy matches back-to-back plays without listen provenance', async function() {
+                const res = await existingScrobble(second, [first]);
+                assert.isTrue(res.match);
+            });
+
+            it('does not match a different listen of the same tracker', async function() {
+                const res = await existingScrobble(withListen(second, 'player-1', 2), [withListen(first, 'player-1', 1)]);
+                assert.isFalse(res.match);
+            });
+
+            it('still matches plays from different trackers', async function() {
+                const res = await existingScrobble(withListen(second, 'player-2', 1), [withListen(first, 'player-1', 1)]);
+                assert.isTrue(res.match);
+            });
+        });
+
         describe('Backlog vs live-tracked duplicate detection', function() {
 
             // mirrors a real observed duplicate: Spotify backlog reports a single
@@ -329,6 +353,16 @@ describe('Compare lists by order', function () {
 
                 const res = await existingScrobble(liveCandidate, [existingLiveTrackedPlay]);
                 assert.isFalse(res.match, 'a confirmed-live candidate should not gain the loosened duration/listenedFor match');
+            });
+
+            it('matches the same window when the candidate is an inferred listen', async function() {
+                // an inferred listen carries listenRanges, but its timestamps are estimates from now playing/scrobble events
+                const inferredCandidate = clone(backlogCandidate);
+                inferredCandidate.data.listenRanges = [{ start: { timestamp: backlogTimestamp }, end: { timestamp: backlogTimestamp.add(trackDuration, 's') } }];
+                inferredCandidate.meta.listen = {tracker: 'webscrobbler-1', seq: 1, startReason: 'inferred', basis: 'inferred'};
+
+                const res = await existingScrobble(inferredCandidate, [existingLiveTrackedPlay]);
+                assert.isTrue(res.match, 'an inferred candidate should get the loosened duration/listenedFor match');
             });
 
             // real observed duplicate: the live-tracked play was paused mid-listen (a gap in

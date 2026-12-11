@@ -38,7 +38,7 @@ import clone from "clone";
 import { loggerNoop } from "./MaybeLogger.ts";
 import { objectsEqual } from "../utils/DataUtils.ts";
 import type {RetentionOptions} from "./infrastructure/config/database.ts";
-import { getRetentionCompactAfterFromEnv, getRetentionDeleteAfterFromEnv, isCompactableProperty, parseRetentionOptions, parseRetentionOptionsDurations } from "./database/Database.ts";
+import { getRetentionCompactAfterFromEnv, getRetentionDeleteAfterFromEnv, getRetentionPlayerReplayAfterFromEnv, isCompactableProperty, parseRetentionOptions, parseRetentionOptionsDurations, parseRetentionValue } from "./database/Database.ts";
 import type {DbConcrete} from "./database/drizzle/drizzleUtils.ts";
 import type {ComponentSelect, PlayEventNew, PlayEventSelect, PlaySelect, PlaySelectWithQueueStates, PlayWith, QueueStateSelect} from "./database/drizzle/drizzleTypes.ts";
 import { DrizzlePlayRepository, playToRepositoryCreatePlayOpts, type QueryPlaysOpts } from "./database/drizzle/repositories/PlayRepository.ts";
@@ -53,7 +53,8 @@ import type { ElementOf, MarkRequired } from "ts-essentials";
 import { serializeError } from "serialize-error";
 import { DrizzleQueueRepository } from "./database/drizzle/repositories/QueueRepository.ts";
 import { DrizzlePlayEventsRepository } from "./database/drizzle/repositories/PlayEventsRepository.ts";
-import { asPlayEvents, entityIsPlayEntity, parseToPlayEvent, playUpdateToEvent, queueCompletionStateToPlayEvent, queueStateToPlayEvent, stateChangeToPlayEvent, transformToPlayEvent } from "./database/drizzle/entityUtils.ts";
+import type { PlayerReplayJson } from "../../core/PlayerTrackerSchema.ts";
+import { asPlayEvents, entityIsPlayEntity, parseToPlayEvent, playerReplayToPlayEvent, playUpdateToEvent, queueCompletionStateToPlayEvent, queueStateToPlayEvent, stateChangeToPlayEvent, transformToPlayEvent } from "./database/drizzle/entityUtils.ts";
 import pMap from "p-map";
 import { prettifyError } from "zod";
 import { playTransformSchema } from "./transforms/stageSchemas.ts";
@@ -187,7 +188,8 @@ export default abstract class AbstractComponent extends AbstractInitializable {
         this.retentionOpts = {
             deleteAfter: parseRetentionOptionsDurations(config.options?.retention?.deleteAfter, getRetentionDeleteAfterFromEnv()),
             compactAfter: parseRetentionOptions(config.options?.retention?.compactAfter, getRetentionCompactAfterFromEnv()),
-            compact: cProps
+            compact: cProps,
+            playerReplayAfter: config.options?.retention?.playerReplayAfter === undefined ? getRetentionPlayerReplayAfterFromEnv() : parseRetentionValue(config.options.retention.playerReplayAfter),
         };
     }
 
@@ -931,8 +933,8 @@ export default abstract class AbstractComponent extends AbstractInitializable {
                 const actionState = actionStep === undefined || actionStep.actionResult === actionTermSchema.enum.approve ? undefined : actionTermPlayState[actionStep.actionResult];
                 const {
                     data,
-                    // parse decisions only ride on the play until persisted, then they are a PlayEvent
-                    meta: {parseRecord, ...meta},
+                    // parse decisions and the player replay only ride on the play until persisted, then they are PlayEvents
+                    meta: {parseRecord, playerReplay, ...meta},
                     original
                 } = queueablePlay
                 const createPlayData = playToRepositoryCreatePlayOpts({
@@ -952,7 +954,9 @@ export default abstract class AbstractComponent extends AbstractInitializable {
                 const playRow = await this.playRepo.createPlays([createPlayData]);
                 // parsing happened at the source, before any transforms
                 const parseEvents = parseRecord !== undefined ? [{ playId: playRow[0].id, ...parseToPlayEvent(parseRecord, (priorSteps.length > 0 ? dayjs(priorSteps[0].createdAt) : (playRow[0].seenAt ?? dayjs())).subtract(1, 'ms')) }] : [];
-                const transformEvents = [...parseEvents, ...(priorSteps.length > 0 ? [{ playId: playRow[0].id, ...transformToPlayEvent(priorSteps) }] : [])];
+                // the player replay describes what happened before the play was discovered
+                const replayEvents = playerReplay !== undefined ? [{ playId: playRow[0].id, ...playerReplayToPlayEvent(playerReplay as PlayerReplayJson, (playRow[0].seenAt ?? dayjs()).subtract(2, 'ms')) }] : [];
+                const transformEvents = [...replayEvents, ...parseEvents, ...(priorSteps.length > 0 ? [{ playId: playRow[0].id, ...transformToPlayEvent(priorSteps) }] : [])];
                 if (actionState !== undefined) {
                     const actionEvents = await this.playEventsRepo.createMany([
                         ...transformEvents,

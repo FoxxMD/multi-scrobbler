@@ -2,7 +2,7 @@ import { getDataDir } from '../index.ts';
 import * as path from 'path';
 import { childLogger, type Logger } from '@foxxmd/logging';
 import { loggerNoop } from '../MaybeLogger.ts';
-import { COMPACTABLE, type CompactableProperty, DEFAULT_RETENTION_COMPACT_AFTER, DEFAULT_RETENTION_DELETE_AFTER, type RetentionConfigValueDurationValue, type RetentionConfigValueDuration, type RetentionOptionDuration, type RetentionOptionRetentionValue, type RetentionValue, type RetentionValueUnparsed } from '../infrastructure/config/database.ts';
+import { COMPACTABLE, type CompactableProperty, DEFAULT_RETENTION_COMPACT_AFTER, DEFAULT_RETENTION_DELETE_AFTER, DEFAULT_RETENTION_PLAYER_REPLAY_AFTER, type RetentionConfigValueDurationValue, type RetentionConfigValueDuration, type RetentionOptionDuration, type RetentionOptionRetentionValue, type RetentionValue, type RetentionValueUnparsed } from '../infrastructure/config/database.ts';
 import dayjs from 'dayjs';
 import { parseDurationFromDurationValue } from '../../../core/TimeUtils.ts';
 import assert from 'node:assert';
@@ -51,14 +51,17 @@ export const backupDb = async (db: sqlite.DatabaseSync, dbPath: string, opts: { 
     logger.info('Backed up!');
 }
 
-const parseRetentionValue = (val: RetentionValueUnparsed | Duration): RetentionValue => {
+export const parseRetentionValue = (val: RetentionValueUnparsed | Duration): RetentionValue => {
     if(typeof val === 'string' || typeof val === 'boolean') {
         try {
             const boolVal = parseBoolStrict(val);
             assert(boolVal === false, 'retention value cannot be true');
             return boolVal;
         } catch (e) {
-            // swallow
+            // not a boolean, so it is a duration (IE from an env var)
+        }
+        if(typeof val === 'string') {
+            return parseDurationFromDurationValue(val);
         }
     } else if(dayjs.isDuration(val)) {
         return val;
@@ -107,6 +110,14 @@ export const getRetentionCompactAfterFromEnv = () => {
         retentionCompactAfterFromEnv = compactEnv;
     }
     return retentionCompactAfterFromEnv;
+}
+
+let retentionPlayerReplayAfterFromEnv: RetentionValue;
+export const getRetentionPlayerReplayAfterFromEnv = () => {
+    if (retentionPlayerReplayAfterFromEnv === undefined) {
+        retentionPlayerReplayAfterFromEnv = parseRetentionValue(process.env.RETENTION_PLAYER_REPLAY_AFTER ?? DEFAULT_RETENTION_PLAYER_REPLAY_AFTER);
+    }
+    return retentionPlayerReplayAfterFromEnv;
 }
 
 export const parseRetentionOptions = (opts: RetentionConfigValueDurationValue = {}, defaults: RetentionOptionRetentionValue): RetentionOptionRetentionValue => {

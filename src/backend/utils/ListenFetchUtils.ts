@@ -1,3 +1,4 @@
+import type { SOURCE_SOT_TYPES } from "../../core/Atomic.ts";
 import { childLogger, type Logger } from "@foxxmd/logging";
 import dayjs, { type Dayjs } from "dayjs";
 import type {Duration} from "dayjs/plugin/duration.js";
@@ -15,7 +16,7 @@ export interface TimeRangeFetchOptions {
 
 }
 
-export const createGetScrobblesForTimeRangeFunc = <T extends PaginatedTimeRangeSource>(fetcher: T, pLogger = loggerNoop): TimeRangeListensFetcher => {
+const buildTimeRangeFetcher = <T extends PaginatedTimeRangeSource>(fetcher: T, pLogger = loggerNoop): TimeRangeListensFetcher => {
     let requestCount: number;
     const logger = childLogger(pLogger, ['Pagination']); 
     const reqLabel = () => `Request ${requestCount}`;
@@ -204,6 +205,15 @@ export const createGetScrobblesForTimeRangeFunc = <T extends PaginatedTimeRangeS
     }
 
     throw new Error('fetcher does not implement pagination interface');
+}
+
+/** If `sourceSOT` is given it is stamped on every fetched play, so dupe checks treat them as that kind of source (IE `history` plays have trustworthy timestamps) */
+export const createGetScrobblesForTimeRangeFunc = <T extends PaginatedTimeRangeSource>(fetcher: T, pLogger = loggerNoop, sourceSOT?: SOURCE_SOT_TYPES): TimeRangeListensFetcher => {
+    const fetch = buildTimeRangeFetcher(fetcher, pLogger);
+    if(sourceSOT === undefined) {
+        return fetch;
+    }
+    return async (opts) => (await fetch(opts)).map(x => ({...x, meta: {...x.meta, sourceSOT}}));
 }
 
 export interface GroupPlaysTimeRangeOptions {
