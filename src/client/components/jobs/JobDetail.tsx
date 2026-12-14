@@ -18,7 +18,8 @@ import { baseUrl } from "../../utils";
 import { ErrorAlert } from "../ErrorAlert";
 import { toaster } from "../Toaster";
 import { JobBackButton } from "./JobList";
-import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstMode, burstModeOptions, exportProgress, ExportProgressBar, FILE_FORMAT_NAMES, formatJobDate, formatPlayedDate, importCountsText, ImportProgressBar, importOriginText, importProgress, JobStatusBadge, ProcessRateText, RateLimitText, useProcessRate, useJobEvents, useSetJob } from "./jobUtils";
+import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstMode, DataIssueChecks, burstModeOptions, exportProgress, ExportProgressBar, FILE_FORMAT_NAMES, formatJobDate, formatPlayedDate, importCountsText, ImportProgressBar, importOriginText, importProgress, JobStatusBadge, ProcessRateText, RateLimitText, useProcessRate, useJobEvents, useSetJob } from "./jobUtils";
+import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo } from "./jobInfo";
 import { InfoPopover } from '../ToggleTip';
 
 type ControlAction = 'start' | 'pause' | 'stop';
@@ -333,12 +334,12 @@ const statsText = (stats: JobTargetApiJson['stats']): string | undefined => {
 }
 
 const EPOCH_DECISION_TEXT: Record<NonNullable<JobTargetApiJson['epochDecision']>, string> = {
-    empty: 'Plays before 1970 are sent without a dupe check, the Client had none.',
-    send: 'Plays before 1970 are sent without a dupe check, as you chose.',
-    skip: 'Plays before 1970 are skipped, as you chose.',
+    empty: 'Undated Plays are sent without a dupe check, the Client had none.',
+    send: 'Undated Plays are sent without a dupe check, as you chose.',
+    skip: 'Undated Plays are skipped, as you chose.',
 };
 
-/** The export waits until the user decides what to do with Plays before 1970 for a Client that already has some */
+/** The export waits until the user decides what to do with undated Plays for a Client that already has some */
 const EpochDecisionButtons = (props: { job: JobApiJson, target: JobTargetApiJson }) => {
     const {job, target} = props;
     const setJob = useSetJob();
@@ -350,7 +351,7 @@ const EpochDecisionButtons = (props: { job: JobApiJson, target: JobTargetApiJson
     return (
         <HStack wrap="wrap">
             <Button size="xs" colorPalette="orange" loading={isPending} onClick={() => mutate('send')}>Send anyway (may duplicate)</Button>
-            <Button size="xs" variant="outline" loading={isPending} onClick={() => mutate('skip')}>Skip Plays before 1970</Button>
+            <Button size="xs" variant="outline" loading={isPending} onClick={() => mutate('skip')}>Skip undated Plays</Button>
         </HStack>
     );
 }
@@ -428,14 +429,7 @@ export const DownstreamCheck = (props: { job: JobApiJson }) => {
                 <Checkbox.HiddenInput/>
                 <Checkbox.Control/>
                 <Checkbox.Label>Check downstream services for duplicates
-                    <InfoPopover question>
-                        <Stack>
-                            <Text>MS <strong>always</strong> checks for duplicates in its own database.</Text>
-                            <Text>When this check is enabled MS <strong>additionally</strong> pulls scrobbles from the downstream Client to "double check" for duplicates.</Text>
-                            <Text>If you are exporting to a Client with no prior history, or you are sure it does not have history in this Job's date range, you can disable this check to greatly speed up export speed.</Text>
-                            <Text textStyle="xs" color="fg.muted">Note: Changes apply to Plays exported next. Plays already in a Client's queue keep the old setting.</Text>
-                        </Stack>
-                    </InfoPopover></Checkbox.Label>
+                    <DuplicateCheckInfo/></Checkbox.Label>
             </Checkbox.Root>
         </Stack>
     );
@@ -474,22 +468,15 @@ export const DataIssueOptions = (props: { job: JobApiJson }) => {
         onError: (e) => toaster.create({type: 'error', title: 'Could not change the data issue options', description: apiErrorMessage(e)}),
     });
     return (
-        <Stack gap="1">
+        <Stack gap="1" borderWidth="1px" borderRadius="md" p="3">
             <Checkbox.Root size="sm" checked={job.exportSkipBadTimestamps} disabled={isPending} onCheckedChange={(d) => mutate({exportSkipBadTimestamps: d.checked === true})}>
                 <Checkbox.HiddenInput/>
                 <Checkbox.Control/>
-                <Checkbox.Label>Skip bad timestamps</Checkbox.Label>
+                <Checkbox.Label>Skip bad timestamps<SkipBadTimestampsInfo/></Checkbox.Label>
             </Checkbox.Root>
             <HStack gap="1">
                 <Text textStyle="sm">Bursts</Text>
-                <InfoPopover question>
-                    <Stack>
-                        <Text>One Play per burst only sends the first Play of each burst, in export order. Exports wait for the import to finish.</Text>
-                        <Text>Keeping bursts before 1970 sends play counts copied from older software whole, without a dupe check. Each Client is checked for scrobbles before 1970 first. If it has some, the export waits for you to choose.</Text>
-                        <Text>The mirror is never changed. See the <ChakraLink textDecoration="underline" href={DATA_ISSUES_DOCS} target="_blank">docs</ChakraLink>.</Text>
-                        <Text textStyle="xs" color="fg.muted">Note: Changes apply to Plays exported next.</Text>
-                    </Stack>
-                </InfoPopover>
+                <BurstsInfo/>
             </HStack>
             <RadioGroup.Root size="sm" value={burstMode(job)} disabled={isPending} onValueChange={(d) => mutate(burstModeOptions(d.value as BurstMode))}>
                 <Stack gap="1" ps="2">
@@ -498,6 +485,8 @@ export const DataIssueOptions = (props: { job: JobApiJson }) => {
                     </RadioGroup.Item>)}
                 </Stack>
             </RadioGroup.Root>
+            <Separator my="1"/>
+            <DataIssueChecks job={job}/>
         </Stack>
     );
 }

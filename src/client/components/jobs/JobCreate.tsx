@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Card, Checkbox, Code, Collapsible, Container, Field, Fieldset, FileUpload, Flex, Heading, Input, Link as ChakraLink, Progress, SkeletonText, Stack, Text } from '@chakra-ui/react';
+import { Alert, Box, Button, Card, Checkbox, Code, Collapsible, Container, Field, Fieldset, FileUpload, Flex, Heading, HStack, Input, RadioGroup, Link as ChakraLink, Progress, SkeletonText, Separator, Stack, Text } from '@chakra-ui/react';
 import { formOptions, useForm } from "@tanstack/react-form";
 import { useMutation, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -15,7 +15,8 @@ import { FormCheckbox, FormFieldErrors, FormNativeSelect, FormNumberInput, FormR
 import { TextMuted } from "../TextMuted";
 import { toaster } from "../Toaster";
 import { JobBackButton } from "./JobList";
-import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstModeOptions, useSetJob } from "./jobUtils";
+import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstModeOptions, DataIssueChecks, useSetJob } from "./jobUtils";
+import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo } from "./jobInfo";
 import { InfoPopover } from '../ToggleTip';
 import { DATA_ISSUES_DOCS, MirrorIssuesPreview } from "../mirrors/MirrorIssues";
 
@@ -510,22 +511,36 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                     children={(field) => <FormCheckbox field={field} label="Keep discarded Plays in the Client"
                                         helperText={<>If a Stage discards a Play, the Play is added to each Client as Discarded and is not scrobbled. When off, the Play is not sent. Can be changed later. See the <ChakraLink textDecoration="underline" href={JOB_PLAY_STATE_DOCS} target="_blank">docs</ChakraLink>.</>}/>}
                                 /> : undefined}
-                                <Fieldset.Root>
-                                    <Fieldset.Legend>Data Issues</Fieldset.Legend>
-                                    <Fieldset.HelperText>The mirror is never changed. Both can be changed later. See the <ChakraLink textDecoration="underline" href={DATA_ISSUES_DOCS} target="_blank">docs</ChakraLink>.</Fieldset.HelperText>
-                                    <Fieldset.Content gap="2" mt="1">
-                                        {existingMirror !== '' ? <MirrorIssuesPreview mirrorId={Number.parseInt(existingMirror)} range={issueRange}/> : undefined}
+                                <form.Field
+                                    name="upstreamCheck"
+                                    children={(field) => <FormCheckbox size="sm" field={field} label={<>Check downstream services for duplicates<DuplicateCheckInfo/></>}/>}
+                                />
+                                <Stack gap="1">
+                                    <Text textStyle="sm" fontWeight="medium">Data Issues</Text>
+                                    {existingMirror !== '' ? <MirrorIssuesPreview mirrorId={Number.parseInt(existingMirror)} range={issueRange}/> : undefined}
+                                    <Stack gap="1" borderWidth="1px" borderRadius="md" p="3">
                                         <form.Field
                                             name="exportSkipBadTimestamps"
-                                            children={(field) => <FormCheckbox field={field} label="Skip bad timestamps" helperText="Plays dated 1 Jan 1970, or dated after they were imported, are not sent."/>}
+                                            children={(field) => <FormCheckbox size="sm" field={field} label={<>Skip bad timestamps<SkipBadTimestampsInfo/></>}/>}
                                         />
+                                        <HStack gap="1">
+                                            <Text textStyle="sm">Bursts</Text>
+                                            <BurstsInfo/>
+                                        </HStack>
                                         <form.Field
                                             name="bursts"
-                                            children={(field) => <FormRadio field={field} label="Bursts" items={BURST_MODES.map(x => ({value: x, label: BURST_MODE_LABELS[x]}))}
-                                                helperText={<>A burst is the same track many times within seconds. One Play per burst only sends the first Play of each, and exports wait for the import to finish. Keeping bursts before 1970 sends play counts copied from older software whole, without a dupe check, if each Client has no scrobbles before 1970 yet.</>}/>}
+                                            children={(field) => <RadioGroup.Root size="sm" value={field.state.value} onValueChange={(d) => field.handleChange(d.value as BurstMode)}>
+                                                <Stack gap="1" ps="2">
+                                                    {BURST_MODES.map(x => <RadioGroup.Item key={x} value={x}>
+                                                        <RadioGroup.ItemHiddenInput/><RadioGroup.ItemIndicator/><RadioGroup.ItemText>{BURST_MODE_LABELS[x]}</RadioGroup.ItemText>
+                                                    </RadioGroup.Item>)}
+                                                </Stack>
+                                            </RadioGroup.Root>}
                                         />
-                                    </Fieldset.Content>
-                                </Fieldset.Root>
+                                        <Separator my="1"/>
+                                        <DataIssueChecks job={{...burstModeOptions(values.bursts), exportSkipBadTimestamps: values.exportSkipBadTimestamps, exportUpstreamCheck: values.upstreamCheck}}/>
+                                    </Stack>
+                                </Stack>
                                 <Collapsible.Root>
                                     <Collapsible.Trigger asChild><Button size="xs" variant="ghost" alignSelf="flex-start">Advanced</Button></Collapsible.Trigger>
                                     <Collapsible.Content>
@@ -533,11 +548,6 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                             name="exportQueueLimit"
                                             children={(field) => <FormNumberInput field={field} label="Queue Limit" min={1} max={EXPORT_QUEUE_LIMIT_MAX} empty={1} maxWidth="10rem"
                                                 helperText="More Plays are only sent while a Client's queue, live Plays included, holds fewer than this. Can be changed later."/>}
-                                        />
-                                        <form.Field
-                                            name="upstreamCheck"
-                                            children={(field) => <FormCheckbox field={field} label="Check services for duplicates"
-                                                helperText={<>Each Client gets its scrobbles from its service to skip Plays the service already has. Turn off for much faster exports. Then Clients only skip Plays that Multi-Scrobbler already sent, and Plays that reached the service another way can be duplicated. See the <ChakraLink textDecoration="underline" href={`${TRANSFER_DOCS}#duplicate-checks`} target="_blank">docs</ChakraLink>.</>}/>}
                                         />
                                     </Collapsible.Content>
                                 </Collapsible.Root>

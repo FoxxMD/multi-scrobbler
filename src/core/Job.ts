@@ -258,7 +258,7 @@ export const BAD_TIMESTAMP_BEFORE_MS = 86_400_000;
 /** Plays of the same track and artists at most this far apart (ms) are in one burst. Real repeat listens are a track length apart */
 export const BURST_MAX_GAP_MS = 2000;
 /** fewest Plays in a burst */
-export const BURST_MIN_PLAYS = 3;
+export const BURST_MIN_PLAYS = 2;
 
 /** Mirror Plays timestamped more than this (ms) after their row was created (seenAt, when imported) have an invalid timestamp */
 export const BAD_TIMESTAMP_FUTURE_MS = 86_400_000;
