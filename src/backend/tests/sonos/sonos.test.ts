@@ -109,6 +109,29 @@ describe('#Sonos Play Formatting', function() {
 
 });
 
+describe('#Sonos Music Service', function() {
+
+    it('uses the built-in name for a known sid', function() {
+        const play = formatPlayObj(bluetoothState({TrackURI: 'x-sonos-spotify:spotify:track:0yh5?sid=12&flags=0&sn=2'}));
+        expect(play.meta.musicService).to.eq('Spotify');
+    });
+
+    it('uses the household list for an unknown sid', function() {
+        const state = bluetoothState({TrackURI: 'x-sonos-http:abc.mp3?sid=250&flags=0&sn=1'});
+        expect(formatPlayObj(state, {musicServices: new Map([[250, 'Overcast']])}).meta.musicService).to.eq('Overcast');
+    });
+
+    it('falls back to the sid when no name is known', function() {
+        const play = formatPlayObj(bluetoothState({TrackURI: 'x-sonos-http:abc.mp3?sid=250&flags=0&sn=1'}));
+        expect(play.meta.musicService).to.eq('Sonos service 250');
+    });
+
+    it('does not set a service without a sid', function() {
+        expect(formatPlayObj(bluetoothState()).meta.musicService).to.be.undefined;
+    });
+
+});
+
 const fakeDevice = (name: string, uuid: string, state: SonosState) => ({
     Name: name,
     GroupName: name,

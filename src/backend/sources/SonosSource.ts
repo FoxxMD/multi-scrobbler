@@ -25,6 +25,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 import { namesToCredits } from "../../core/MusicMetadata.ts";
+import { getSonosMusicService } from "../common/vendor/sonos/SonosMusicService.ts";
 
 export interface DeviceState {
     device: SonosDevice
@@ -60,6 +61,9 @@ export class SonosSource extends MemoryPositionalSource {
     devicesBlock: string[] = [];
     groupsAllow: string[] = [];
     groupsBlock: string[] = [];
+
+    // sid => name for every service the household knows about, including custom ones
+    protected householdServices: Map<number, string> = new Map();
 
     protected badDeviceError: Record<string, {err: string, time?: Dayjs}> = {};
 
@@ -121,10 +125,21 @@ export class SonosSource extends MemoryPositionalSource {
             for (const x of this.manager.Devices) {
                 devicesSummary.push(`Name: ${x.Name} | IP: ${x.Host} | Group: ${x.GroupName}`);
             }
+            await this.loadHouseholdServices();
             this.logger.debug(`Devices in Sonos network\n${devicesSummary.join('\n')}`);
             return `Sonos network is available with ${this.manager.Devices.length} devices`;
         } catch (e) {
             throw e;
+        }
+    }
+
+    protected async loadHouseholdServices() {
+        try {
+            const services = await this.manager.Devices[0].MusicServicesService.ListAndParseAvailableServices(true);
+            this.householdServices = new Map(services.map(x => [x.Id, x.Name]));
+        } catch (e) {
+            // non-critical, unknown services fall back to "Sonos service {sid}"
+            this.logger.debug(new Error('Could not get music service list from Sonos', {cause: e}));
         }
     }
 
@@ -233,7 +248,7 @@ export class SonosSource extends MemoryPositionalSource {
                     }
                 }
 
-                const play: PlayObject | undefined = status === REPORTED_PLAYER_STATUSES.stopped || posTrackURI === undefined ? undefined : formatPlayObj(x.state, { device: x.device });
+                const play: PlayObject | undefined = status === REPORTED_PLAYER_STATUSES.stopped || posTrackURI === undefined ? undefined : formatPlayObj(x.state, { device: x.device, musicServices: this.householdServices });
                 let playIsEmpty = false;
 
                 if (play !== undefined && (play.data?.track === undefined && play.data?.artists === undefined)) {
@@ -305,7 +320,7 @@ export class SonosSource extends MemoryPositionalSource {
  * */
 export const isSonosTimestamp = (val: unknown): val is string => typeof val === 'string' && val !== "NOT_IMPLEMENTED";
 
-export const formatPlayObj = (obj: SonosState, options: FormatPlayObjectOptions & { device?: SonosDevice } = {}): PlayObject => {
+export const formatPlayObj = (obj: SonosState, options: FormatPlayObjectOptions & { device?: SonosDevice, musicServices?: ReadonlyMap<number, string> } = {}): PlayObject => {
 
     const {
         Name,
@@ -395,7 +410,8 @@ export const formatPlayObj = (obj: SonosState, options: FormatPlayObjectOptions 
             deviceId: Name === undefined ? NO_DEVICE : `${Name}-${GroupName ?? 'NoGroup'}`,
             sessionId: Uuid,
             trackProgressPosition: progress,
-            source: 'Sonos'
+            source: 'Sonos',
+            musicService: getSonosMusicService([TrackURI, TrackUri], options.musicServices)
         }
     }
     return baseFormatPlayObj({...obj, device: options.device}, play);
