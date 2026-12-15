@@ -22,8 +22,7 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src",
-    "drizzle.config.ts"
-  ],
+  // Shared base only. Intentionally includes nothing so `tsc -p .` fails instead of producing meaningless errors.
+  // Use src/backend, src/client, src/stories or docsite tsconfig (see typescript.md). Scoped configs define their own `include`.
+  "include": []
 }
