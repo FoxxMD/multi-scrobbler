@@ -684,20 +684,23 @@ export default abstract class AbstractComponent extends AbstractInitializable {
                 if (reqError !== undefined) {
                     reason = 'Transform could not be completed due to prerequisite failure';
                     step.flowKnownState = 'prereq';
+                    if(reqError.logLevel === 'debug') {
+                        step.flowExpected = true;
+                    }
                 } else {
                     reason = 'Transform encountered an error';
                 }
 
                 if (onFailure === 'continue') {
                     reason += ' but will continue due to onFailure: continue';
-                    logger.warn(merged, reason);
+                    logger[reqError?.logLevel ?? 'warn'](merged, reason);
                 } else {
                     if (failureReturnPartial) {
                         reason += ' | Preserving play transformations up to this point due to failureReturnPartial=true';
                         step.returnPartial = true;
                     }
 
-                    logger[reqError !== undefined ? 'warn' : 'error'](merged, reason);
+                    logger[reqError !== undefined ? reqError.logLevel : 'error'](merged, reason);
                 }
                 step.flowReason = reason;
                 step.actionResult = onFailureAction;

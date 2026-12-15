@@ -276,6 +276,8 @@ export interface LifecycleStep {
     flowResult?: FlowControlTerm
     flowReason?: string
     flowKnownState?: 'skip' | 'prereq'
+    /** flowKnownState is an expected outcome, not worth warning about */
+    flowExpected?: boolean
     actionResult?: ActionTerm
     actionReason?: string
     error?: ErrorLike
