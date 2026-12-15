@@ -24,7 +24,39 @@ const mdCols =  (cols: TableColumn[]): string[][] => cols.map((x) => {
     ]
 })
 
-const generateSchema = (schema: z.ZodType, reused: z.core.ToJSONSchemaParams['reused'] = 'inline') => z.toJSONSchema(schema, { 
+/** Rename `__schemaN` defs to their (unique) title, e.g. `#/$defs/WhenCondition`, so the output is readable */
+const nameDefs = (js: Record<string, any>) => {
+    const defs: Record<string, {title?: string}> | undefined = js.$defs;
+    if(defs === undefined) {
+        return js;
+    }
+    const titleCounts = new Map<string, number>();
+    for(const d of Object.values(defs)) {
+        if(d.title !== undefined) {
+            titleCounts.set(d.title, (titleCounts.get(d.title) ?? 0) + 1);
+        }
+    }
+    const renames = new Map<string, string>();
+    for(const [k, d] of Object.entries(defs)) {
+        if(d.title === undefined || titleCounts.get(d.title) !== 1) {
+            continue;
+        }
+        const name = d.title.replace(/[^a-zA-Z0-9]+(.)?/g, (_, c: string | undefined) => (c ?? '').toUpperCase());
+        if(!(name in defs) && !renames.has(name)) {
+            renames.set(k, name);
+        }
+    }
+    let str = JSON.stringify(js);
+    for(const [k, name] of renames) {
+        str = str.replaceAll(`"#/$defs/${k}"`, `"#/$defs/${name}"`);
+    }
+    const out = JSON.parse(str);
+    out.$defs = Object.fromEntries(Object.entries(out.$defs).map(([k, v]) => [renames.get(k) ?? k, v]));
+    return out;
+}
+
+// 'ref' extracts every reused sub-schema into $defs instead of repeating it inline (e.g. playTransform is 2.5MB inlined, ~40KB with refs)
+const generateSchema = (schema: z.ZodType, reused: z.core.ToJSONSchemaParams['reused'] = 'ref') => nameDefs(z.toJSONSchema(schema, { 
     io: "input",
     reused,
     target: "draft-2020-12",
@@ -54,7 +86,7 @@ const generateSchema = (schema: z.ZodType, reused: z.core.ToJSONSchemaParams['re
             return
         }
     }
- })
+ }))
 
 const clientEntries = Object.entries(clientConfigSchemaMapAsync);
 for(const [k,v] of clientEntries) {
@@ -100,7 +132,7 @@ const aioStrongConfigSchema = aioConfigSchema.extend({
     clients: z.array(clientAIOConfigSchema).optional()
 })
 
-writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/aio.json'), JSON.stringify(generateSchema(aioStrongConfigSchema, 'ref')));
+writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/aio.json'), JSON.stringify(generateSchema(aioStrongConfigSchema)));
 
 writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/blackbox-payload-scrobble.json'), JSON.stringify(generateSchema(blackboxScrobblePayloadSchema)));
 writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/blackbox-payload-nowPlaying.json'), JSON.stringify(generateSchema(blackboxNowPlayingPayloadSchema)));
