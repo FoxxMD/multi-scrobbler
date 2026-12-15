@@ -111,6 +111,7 @@ RUN npm ci --omit=dev --no-audit \
     && npm cache clean --force \
     ## peerDependency of validbot and can(?) be removed for production
     && rm -r node_modules/typescript \
+    && rm -r node_modules/@typescript \
     ## drizzle-kit is an optional peer of better-auth, installed because it is also a devDependency
     ## it is only used to generate migrations during development, prod runs migrations with drizzle-orm
     ## the other packages are drizzle-kit-only dependencies, recheck with `npm ls <pkg>` when bumping drizzle-kit

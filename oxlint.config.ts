@@ -51,6 +51,10 @@ const preferArrowFunctions = [
 export default defineConfig({
     $schema: "./node_modules/oxlint/configuration_schema.json",
     plugins: [],
+    options: {
+        // needs oxlint-tsgolint, uses the tsconfig closest to each file
+        typeAware: true
+    },
     categories: {
         correctness: "off"
     },
@@ -121,6 +125,11 @@ export default defineConfig({
                 "typescript/prefer-namespace-keyword": "error",
                 "typescript/triple-slash-reference": "error",
                 "prefer-const": "error",
+
+                // type-aware (tsgolint)
+                "typescript/no-floating-promises": "warn",
+                "typescript/await-thenable": "warn",
+                "typescript/no-misused-promises": "warn",
 
                 // equivalent of eslint "js/recommended"
                 "constructor-super": "error",
