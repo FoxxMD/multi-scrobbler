@@ -1295,6 +1295,7 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
                     events.push({...transformToPlayEvent(steps), createdAt: dayjs()});
                     const step = ignoreActions ? undefined : getLastLifecycleStepWithAction(steps);
                     if(step !== undefined && step.actionResult !== actionTermSchema.enum.approve) {
+                        this.logger.debug(`${buildTrackString(playEntity.play)} was marked ${actionTermPlayState[step.actionResult]} by Stage ${step.stageName}${step.actionReason !== undefined ? `: ${step.actionReason}` : ''}`);
                         events.push(stateChangeToPlayEvent({ state: actionTermPlayState[step.actionResult], reason: step.actionReason ?? 'Triggered by a Stage' }));
                         events.push(queueCompletionStateToPlayEvent({...queueState, queueStatus: QUEUE_STATUS_COMPLETED}));
                         playEntity.state = actionTermPlayState[step.actionResult];
@@ -1352,6 +1353,7 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
                     events.push({ ...transformToPlayEvent(steps), createdAt: dayjs() });
                     const step = ignoreActions ? undefined : getLastLifecycleStepWithAction(steps);
                     if(step !== undefined && step.actionResult !== actionTermSchema.enum.approve) {
+                        this.logger.debug(`${buildTrackString(playEntity.play)} was marked ${actionTermPlayState[step.actionResult]} by Stage ${step.stageName}${step.actionReason !== undefined ? `: ${step.actionReason}` : ''}`);
                         events.push(stateChangeToPlayEvent({ state: actionTermPlayState[step.actionResult], reason: step.actionReason ?? 'Triggered by a Stage' }));
                         events.push(queueCompletionStateToPlayEvent({...queueState, queueStatus: QUEUE_STATUS_COMPLETED}));
                         playEntity.state = actionTermPlayState[step.actionResult];
