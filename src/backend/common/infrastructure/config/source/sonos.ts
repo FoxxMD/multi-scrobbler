@@ -3,6 +3,16 @@ import {pollingOptionsSchema} from "../common.ts";
 import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, type EnvSourceSchema} from "./index.ts";
 import { envMetaNormalize, transformSplitMaybeString } from "../../../../utils/ZodUtils.ts";
 
+/**
+ * All keys must match for the rule to match. `prefix` is tested against CurrentURI, every other key is tested against the same-named parameter in TrackMetaData.TrackUri.
+ * Values are strings or regex strings (/.../)
+ * */
+export const sonosActivityRuleSchema = z.object({
+    prefix: z.string().optional(),
+}).catchall(z.string()).refine(x => Object.keys(x).length > 0, {message: 'Rule must have at least one key'});
+
+export type SonosActivityRule = z.infer<typeof sonosActivityRuleSchema>;
+
 export const sonosDataSchema = z.object({
     /**
      * IP address of any connected Sonos speaker or device
@@ -38,6 +48,18 @@ export const sonosDataSchema = z.object({
      * */
     groupsBlock: z.union([z.string(), z.array(z.string())]).optional().meta({
         description: "Do not scrobble if the name of a group the playing device belongs to contains strings from this list"
+    }),
+    /**
+     * Only scrobble if the current activity matches *any* of these rules. Not available as ENV config.
+     * */
+    activityAllow: z.array(sonosActivityRuleSchema).optional().meta({
+        description: "Only scrobble if the current activity matches any of these rules. `prefix` is tested against the CurrentURI, all other keys are tested against parameters of TrackMetaData.TrackUri. Values may be regex."
+    }),
+    /**
+     * Do not scrobble if the current activity matches *any* of these rules. Not available as ENV config.
+     * */
+    activityBlock: z.array(sonosActivityRuleSchema).optional().meta({
+        description: "Do not scrobble if the current activity matches any of these rules. `prefix` is tested against the CurrentURI, all other keys are tested against parameters of TrackMetaData.TrackUri. Values may be regex."
     }),
     ...pollingOptionsSchema.shape,
     ...commonSourceDataSchema.shape,

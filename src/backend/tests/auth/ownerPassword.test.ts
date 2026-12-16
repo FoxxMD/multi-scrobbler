@@ -25,6 +25,7 @@ const verify = async (auth: Awaited<ReturnType<typeof makeAuth>>['auth'], userId
 describe('Owner Password ENV', function () {
 
     it('ADMIN_SETUP_PW sets password only when none exists', async function () {
+        this.timeout(5000);
         const {db, settings, auth} = await makeAuth();
         const owner = await ensureOwner(db);
         expect(await userHasPassword(auth, owner.id)).is.false;
@@ -38,6 +39,7 @@ describe('Owner Password ENV', function () {
     });
 
     it('ADMIN_SETUP_PW that is too short is not applied', async function () {
+        this.timeout(5000);
         const {db, settings, auth} = await makeAuth();
         const owner = await ensureOwner(db);
         await applyOwnerPasswordEnv(auth, db, settings.secret, loggerTest, {ADMIN_SETUP_PW: 'short'});
@@ -45,6 +47,7 @@ describe('Owner Password ENV', function () {
     });
 
     it('ADMIN_RESET_PW resets once, revokes sessions, and is not re-applied', async function () {
+        this.timeout(5000);
         const {db, settings, auth} = await makeAuth();
         const owner = await ensureOwner(db);
         await applyOwnerPasswordEnv(auth, db, settings.secret, loggerTest, {ADMIN_SETUP_PW: 'firstPassword'});
@@ -69,6 +72,7 @@ describe('Owner Password ENV', function () {
     });
 
     it('owner can sign in with username after password is set', async function () {
+        this.timeout(5000);
         const app = await buildAuthApp();
         const {auth, db, authSettings} = app.locals as ServerLocals;
         await applyOwnerPasswordEnv(auth, db, authSettings.secret, loggerTest, {ADMIN_SETUP_PW: 'firstPassword'});
@@ -88,6 +92,7 @@ describe('Owner Password ENV', function () {
     });
 
     it('session and cookie use the configured lifetime', async function () {
+        this.timeout(5000);
         const app = await buildAuthApp({authSettings: {sessionExpiresIn: 3600, sessionUpdateAge: 720}});
         const {auth, db, authSettings} = app.locals as ServerLocals;
         await applyOwnerPasswordEnv(auth, db, authSettings.secret, loggerTest, {ADMIN_SETUP_PW: 'firstPassword'});

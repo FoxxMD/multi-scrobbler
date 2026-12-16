@@ -87,6 +87,8 @@ Please include these additional logs when creating a bug report. They are essent
 
 The **optional** `devices` and `groups` related properties found in the config below can be used to include or exclude Sonos devices/groups by name, case-insensitive.
 
+The **optional** `activityAllow` and `activityBlock` properties can include or exclude plays by what is playing on the device, such as a specific app or input. They are only available in file or All-in-One configuration. Open the "Filter Plays by activity" box below for details.
+
 <DetailsAdmo type="tip" summary="Filter Plays by music service">
 
 Multi-scrobbler sets the `musicService` of each Play to the service playing it on Sonos, like `Spotify`, `Deezer` or `YouTube Music`. If the service isn't recognized it is set to `Sonos service` followed by a number, like `Sonos service 250`. Plays from inputs that aren't a service, like Bluetooth or line-in, have no `musicService`.
@@ -120,6 +122,93 @@ If you are unsure of the service's name or your existing config does not seem to
 <img src={withBase("img/show_code.jpg")} height="127"/>
 
 <img src={withBase("img/meta_musicService.jpg")} height="127"/>
+
+</DetailsAdmo>
+
+<DetailsAdmo type="tip" summary="Filter Plays by activity">
+
+Use `activityBlock` to ignore plays that match a rule. Use `activityAllow` to scrobble only plays that match a rule. Each property is a list of rules. A play matches the list if it matches at least one rule.
+
+There are two types of URIs from Sonos activity data that can be matched on:
+
+* `TrackUri` => example: `x-sonos-spotify:spotify:track:0yh5FKzDJfz3xkEOvnOfTm?sid=12&flags=0&sn=2`
+* `CurrentURI` => example: `x-sonos-vli:RINCON_000000000000001400:3,bluetooth:0000`
+
+The above example consists of two parts:
+
+<Tabs>
+<TabItem value="prefix" label="prefix">
+In the contents before `?` this is the value found before `:`, split by comma.
+
+Examples using the strings above:
+
+```text
+# [!info /x-sonos-spotify/] prefix
+x-sonos-spotify:spotify:track:0yh5FKzDJfz3xkEOvnOfTm?sid=12&flags=0&sn=2
+# [!info /x-sonos-vli/] first prefix
+# [!info /bluetooth/] second prefix
+x-sonos-vli:RINCON_000000000000001400:3,bluetooth:0000
+```
+
+A `prefix` can be matched as:
+
+* **text** => matches if the value *contains* your string IE `spotify` matches on the prefix `x-sonos-spotify`
+* a [regular expression](/configuration/transforms/match#search-expression)
+
+</TabItem>
+<TabItem value="params" label="params">
+The contents after `?`, split like a [query string](https://en.wikipedia.org/wiki/Query_string).
+
+Examples using the strings above:
+
+```text
+# [!warn /x-sonos-spotify:spotify:track:0yh5FKzDJfz3xkEOvnOfTm/] not this
+# [!info /sid=12/] `sid` key with value of `12`
+# [!info /flags=0/] `flags` key with value of `0`
+# [!info /sn=2/] `sn` key with value of `2`
+x-sonos-spotify:spotify:track:0yh5FKzDJfz3xkEOvnOfTm?sid=12&flags=0&sn=2
+# [!warn /x-sonos-vli:RINCON_000000000000001400:3,bluetooth:0000/] no params on this string because there is no `?`
+x-sonos-vli:RINCON_000000000000001400:3,bluetooth:0000
+```
+
+A `param` can be matched as:
+
+* **text** => must match **exactly** on the value
+* a [regular expression](/configuration/transforms/match#search-expression)
+
+</TabItem>
+</Tabs>
+
+Example config
+
+```json5
+// TrackURI: x-sonos-spotify:spotify:track:0yh5FKzDJfz3xkEOvnOfTm?sid=12&flags=0&sn=2
+{
+  "host": "192.168.0.150",
+  "activityBlock": [
+    // [!ref] matches this combination
+    {
+      "sn": "12",     // [!ref] the track must have this sn
+      "prefix": "spotify" // [!ref] AND contain this in the prefix
+    },
+    // [!ref] OR must have this combination below (does not match)
+    {
+      "prefix": "/spotify-vli.*/"
+    }
+  ]
+}
+```
+
+If you set both `activityAllow` and `activityBlock`, a play must match `activityAllow` first. Then it is blocked if it matches `activityBlock`.
+
+When a play is dropped, multi-scrobbler writes a message to the log. For `activityBlock`, the message shows the rule that matched.
+
+To find the values to use, set `logPayload` to `true` in the `options` of your Sonos Source and play the track. Look for `Sonos Data` in the log. Then use:
+
+* `mediaInfo.CurrentURI` for `prefix`
+* The parts after `?` in `positionInfo.TrackMetaData.TrackUri` for the other keys. For `?sid=12&flags=0&sn=2`, the keys are `sid`, `flags` and `sn`.
+
+You can also find this information later in the **Show Code** view for **Play Data** on a Play in your dashboard.
 
 </DetailsAdmo>
 
