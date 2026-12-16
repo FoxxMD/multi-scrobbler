@@ -13,6 +13,9 @@ import dayjs from 'dayjs';
 import type {ApiResponse} from 'youtubei.js';
 import type { MarkOptional } from 'ts-essentials';
 import pEvent from 'p-event';
+import MockDate from 'mockdate';
+import { after } from 'mocha';
+import type { PlayObject } from '../../../core/PlaySchema.ts';
 
 chai.use(asPromised);
 
@@ -226,5 +229,52 @@ describe('Handles interim tracks', function () {
         const prependResult = source.parseRecentAgainstResponse(prependedPlays);
         expect(prependResult.plays).length(3);
         expect(prependResult.plays[prependResult.plays.length - 1].data.track?.name).eq(firstPlay.data.track?.name)
+    });
+});
+
+class ObservableYtSource extends YTMusicSource {
+    observe = (plays: PlayObject[]) => this.observeHistoryPlays(plays);
+}
+
+describe('Inferred Progress', function () {
+
+    after(() => MockDate.reset());
+
+    const startPolling = async () => {
+        const source = new ObservableYtSource('test', {id: `test-${Date.now()}`, data: {inferProgress: true}}, { localUrl: new URL('https://example.com'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test' }, new EventEmitter());
+        await source.buildDatabase();
+        await source.buildTransformRules();
+        const history = generatePlays(20, {duration: 200});
+        source.parseRecentAgainstResponse(history);
+        source.polling = true;
+        return {source, history};
+    }
+
+    const poll = async (source: ObservableYtSource, history: PlayObject[], at: dayjs.Dayjs) => {
+        MockDate.set(at.toDate());
+        return await source.observe(source.parseRecentAgainstResponse(history).plays);
+    }
+
+    it('scrobbles a play once it passes the threshold, when the next play appears in history', async function () {
+        const {source, history} = await startPolling();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+
+        expect(await poll(source, [first, ...history.slice(0, 19)], start)).length(0);
+        const discovered = await poll(source, [second, first, ...history.slice(0, 18)], start.add(120, 's'));
+        expect(discovered).length(1);
+        expect(discovered[0].data.track?.name).eq(first.data.track?.name);
+        expect(discovered[0].data.listenedFor).closeTo(120, 1);
+    });
+
+    it('does not scrobble a play that was skipped', async function () {
+        const {source, history} = await startPolling();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+
+        await poll(source, [first, ...history.slice(0, 19)], start);
+        expect(await poll(source, [second, first, ...history.slice(0, 18)], start.add(10, 's'))).length(0);
     });
 });

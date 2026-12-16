@@ -21,6 +21,7 @@ import {
 } from "../utils/PlayComparisonUtils.ts";
 import type { RecentlyPlayedOptions } from "./AbstractSource.ts";
 import MemorySource from "./MemorySource.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { truncateStringToLength } from "../../core/StringUtils.ts";
 import { buildTrackString } from "../../core/MusicMetadata.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
@@ -149,6 +150,7 @@ export default class YTMusicSource extends MemorySource {
         this.canPoll = true;
         this.supportsUpstreamRecentlyPlayed = true;
         this.playerSourceOfTruth = SOURCE_SOT.HISTORY;
+        this.playerProfile = eventSourceProfile(config.data);
         this.workingCredsPath = resolve(this.dataDir, `yti-${this.name}`);
 
         const {
@@ -551,7 +553,9 @@ Redirect URI  : ${this.redirectUri}`);
 
         const listPlays = ytiHistoryResponseFromShelfToPlays(playlistDetail);
         
-        return this.parseRecentAgainstResponse(listPlays).plays;
+        const newPlays = this.parseRecentAgainstResponse(listPlays).plays;
+        // only polling finds plays as they start. Other calls (IE hydrating history) must not start listens
+        return this.polling && this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
         
     }
 
