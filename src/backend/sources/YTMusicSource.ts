@@ -1,6 +1,6 @@
 import dayjs, { type Dayjs } from "dayjs";
 import type EventEmitter from "events";
-import { COMPONENT_AUTH_TYPE, type ComponentAuthType } from "../../core/Atomic.ts";
+import { COMPONENT_AUTH_TYPE, SOURCE_SOT, type ComponentAuthType } from "../../core/Atomic.ts";
 import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import type {FormatPlayObjectOptions, InternalConfig} from "../common/infrastructure/Atomic.ts";
 import type { MSBackendEventMap } from "../common/infrastructure/MSBackendEventMap.ts";
@@ -19,7 +19,8 @@ import {
     playsAreBumpedOnly,
     playsAreSortConsistent
 } from "../utils/PlayComparisonUtils.ts";
-import AbstractSource, { type RecentlyPlayedOptions } from "./AbstractSource.ts";
+import type { RecentlyPlayedOptions } from "./AbstractSource.ts";
+import MemorySource from "./MemorySource.ts";
 import { truncateStringToLength } from "../../core/StringUtils.ts";
 import { buildTrackString } from "../../core/MusicMetadata.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
@@ -122,7 +123,7 @@ const getGoogleOauthOpts = (): GenerateAuthUrlOpts => {
     };
 }
 
-export default class YTMusicSource extends AbstractSource {
+export default class YTMusicSource extends MemorySource {
 
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
     requiresAuth = true;
@@ -147,6 +148,7 @@ export default class YTMusicSource extends AbstractSource {
         super('ytmusic', name, config, internal, emitter);
         this.canPoll = true;
         this.supportsUpstreamRecentlyPlayed = true;
+        this.playerSourceOfTruth = SOURCE_SOT.HISTORY;
         this.workingCredsPath = resolve(this.dataDir, `yti-${this.name}`);
 
         const {
