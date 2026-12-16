@@ -63,7 +63,7 @@ export default class MatchTransformer extends AbstractTransformer<string, MatchS
         // top-level rules and each `matches` rule set are OR'd together
         const matched = [topLevel, ...matches].some(unit => this.testRulesUnit(play, unit));
         if(matched === false) {
-            throw new StagePrerequisiteError('No rules matched this Play');
+            throw new StagePrerequisiteError('No rules matched this Play', {shortStack: true, logLevel: 'debug'});
         }
         return play;
     }

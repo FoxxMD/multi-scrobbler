@@ -161,13 +161,17 @@ addKnownErrorConstructor(SkipTransformStageError, () => new SkipTransformStageEr
 export class StagePrerequisiteError extends SimpleError {
     lifecycleInputs?: LifecycleInput[]
     override name = 'Stage Prerequisite';
-    public constructor(msg: string, options: ErrorOptions & { simple?: boolean, shortStack?: boolean, inputs?: LifecycleInput[]} = {}) {
+    /** 'debug' when failing the prerequisite is an expected outcome (e.g. a filter that did not match) */
+    logLevel: 'debug' | 'warn';
+    public constructor(msg: string, options: ErrorOptions & { simple?: boolean, shortStack?: boolean, inputs?: LifecycleInput[], logLevel?: 'debug' | 'warn'} = {}) {
         const {
             inputs,
+            logLevel = 'warn',
             ...restOpts
         } = options;
         super(msg, restOpts);
         this.lifecycleInputs = inputs;
+        this.logLevel = logLevel;
     }
 }
 addKnownErrorConstructor(StagePrerequisiteError, () => new StagePrerequisiteError(''))

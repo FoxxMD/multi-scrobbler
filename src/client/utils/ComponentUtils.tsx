@@ -23,6 +23,9 @@ export const TimelineItemSummaryText = (props: HTMLChakraProps<"span"> & {childr
 export const activityTransformHasIssue = (steps: LifecycleStep[]): 'warn' | 'error' | undefined => {
     for(const step of steps) {
         if(step.flowKnownState === 'prereq') {
+            if(step.flowExpected) {
+                continue;
+            }
             return 'warn';
         }
         if(step.flowKnownState === 'skip') {

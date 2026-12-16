@@ -87,6 +87,42 @@ Please include these additional logs when creating a bug report. They are essent
 
 The **optional** `devices` and `groups` related properties found in the config below can be used to include or exclude Sonos devices/groups by name, case-insensitive.
 
+<DetailsAdmo type="tip" summary="Filter Plays by music service">
+
+Multi-scrobbler sets the `musicService` of each Play to the service playing it on Sonos, like `Spotify`, `Deezer` or `YouTube Music`. If the service isn't recognized it is set to `Sonos service` followed by a number, like `Sonos service 250`. Plays from inputs that aren't a service, like Bluetooth or line-in, have no `musicService`.
+
+This is useful to avoid scrobbling the same Play twice, once from Sonos and once from the service's own Source. Use `musicService` in a [Match Stage](/configuration/transforms/match) to discard those Plays:
+
+```json5
+{
+  "type": "match",
+  "musicService": "deezer",
+  "onSuccessAction": "discard", // [!ref] Play is from Deezer, discard it
+  "onFailure": "continue"
+}
+```
+
+Or use `musicService` in a [`when`](/configuration/transforms#conditional-modification) condition to only run a Stage on Plays from that service.
+
+Things to know when matching:
+
+* The match is case-insensitive and matches part of the name, so `deezer` matches `Deezer`
+* Spaces and punctuation must match exactly, so `youtube music` matches `YouTube Music` but `youtubemusic` does not
+* Multiple words are best matched with a [regular expression](/configuration/transforms/match#search-expression) such as `/youtube\s*music/`
+
+If you are unsure of the service's name or your existing config does not seem to be matching, check the raw JSON Play data for a track multi-scrobbler for that service on your Sonos Source:
+
+* Navigate to your Source (from the dashboard)
+* Find/filter to the Play
+* Play Data -> Initial
+* <kbd>...</kbd> -> <kbd>Show Code</kbd>
+
+<img src={withBase("img/show_code.jpg")} height="127"/>
+
+<img src={withBase("img/meta_musicService.jpg")} height="127"/>
+
+</DetailsAdmo>
+
 ## Configuration
 
 You **must** define the IP address of at least one Sonos/accessory in order for Multi-scrobbler to connect to your Sonos system.

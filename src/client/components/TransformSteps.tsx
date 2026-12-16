@@ -140,6 +140,7 @@ export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
                     source,
                     error,
                     flowKnownState,
+                    flowExpected,
                     flowReason,
                     flowResult,
                     stageName,
@@ -168,6 +169,10 @@ export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
                         iconProps = {color: "orange.focusRing"};
                         summary = <Fragment><Muted>was</Muted> not completed <Muted>due to</Muted> prerequisite failure.</Fragment>;
                         alertStatus = "warning";
+                        if(flowExpected) {
+                            iconProps = {color: "fg.muted"};
+                            alertStatus = 'info';
+                        }
                     } else {
                         if(flowResult === 'continue') {
                             timelineIcon = <BsStoplights/>;
