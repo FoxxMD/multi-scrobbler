@@ -5,7 +5,7 @@ import { expect } from 'chai';
 import type {SonosState} from "@svrooij/sonos/lib/models/sonos-state.js";
 import type {SonosManager} from "@svrooij/sonos";
 import type {SonosData} from "../../common/infrastructure/config/source/sonos.ts";
-import { SonosSource, formatPlayObj } from "../../sources/SonosSource.ts";
+import { SonosSource, formatPlayObj, activityRuleMatches } from "../../sources/SonosSource.ts";
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { getPathFromCWD } from "../../common/index.ts";
@@ -177,4 +177,24 @@ describe('#Sonos Players', function() {
         expect(tracks).to.eql(['Broken Boy', 'Feel the Beat']);
     });
 
+});
+
+
+describe('#Sonos Activity Rules', function() {
+    const params = {sn: '19', flags: '8232', sid: '12'};
+    const uri = 'x-sonos-spotify:spotify:track:abc';
+
+    it('requires all keys to match', function() {
+        expect(activityRuleMatches({sn: '19', prefix: 'spotify'}, uri, params)).to.be.true;
+        expect(activityRuleMatches({sn: '14', prefix: 'spotify'}, uri, params)).to.be.false;
+    });
+    it('matches params exactly, not by substring', function() {
+        expect(activityRuleMatches({sn: '1'}, uri, params)).to.be.false;
+    });
+    it('supports regex', function() {
+        expect(activityRuleMatches({flags: '/82\\d*/', prefix: '/spotify.*/'}, uri, params)).to.be.true;
+    });
+    it('does not match a missing param', function() {
+        expect(activityRuleMatches({foo: 'bar'}, uri, params)).to.be.false;
+    });
 });

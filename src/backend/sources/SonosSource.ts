@@ -12,7 +12,7 @@ import { REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
 import type {ReportedPlayerStatus} from '../../core/Atomic.ts';
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.ts";
-import type {SonosSourceConfig} from "../common/infrastructure/config/source/sonos.ts";
+import type {SonosActivityRule, SonosSourceConfig} from "../common/infrastructure/config/source/sonos.ts";
 import type { SonosDevice} from '@svrooij/sonos';
 import { SonosManager } from '@svrooij/sonos';
 import type {SonosState} from "@svrooij/sonos/lib/models/sonos-state.js";
@@ -25,7 +25,23 @@ import dayjs, { type Dayjs } from "dayjs";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { nameToCredit } from "../../core/MusicMetadata.ts";
 import { namesToCredits } from "../../core/MusicMetadata.ts";
+import { testMaybeRegexCached } from "@foxxmd/regex-buddy-core";
 import { getSonosMusicService } from "../common/vendor/sonos/SonosMusicService.ts";
+
+const testRegex = testMaybeRegexCached(100);
+
+/** Parses params from a Sonos URI like "x-sonos-spotify:spotify:track:xxx?sid=12&flags=0&sn=2" */
+const parseUriParams = (uri?: string): Record<string, string> =>
+    Object.fromEntries(new URLSearchParams(uri?.split('?')[1] ?? ''));
+
+/** `prefix` is searched in CurrentURI, other keys must exactly match (or regex match) TrackUri params. All keys must match. */
+export const activityRuleMatches = (rule: SonosActivityRule, currentUri: string | undefined, trackUriParams: Record<string, string>): boolean =>
+    Object.entries(rule).every(([key, val]) => {
+        if (key === 'prefix') {
+            return currentUri !== undefined && testRegex(val, currentUri, {behavior: 'contains'})[0];
+        }
+        return trackUriParams[key] !== undefined && testRegex(val, trackUriParams[key], {behavior: 'exact'})[0];
+    });
 
 export interface DeviceState {
     device: SonosDevice
@@ -61,6 +77,8 @@ export class SonosSource extends MemoryPositionalSource {
     devicesBlock: string[] = [];
     groupsAllow: string[] = [];
     groupsBlock: string[] = [];
+    activityAllow: SonosActivityRule[] = [];
+    activityBlock: SonosActivityRule[] = [];
 
     // sid => name for every service the household knows about, including custom ones
     protected householdServices: Map<number, string> = new Map();
@@ -96,7 +114,9 @@ export class SonosSource extends MemoryPositionalSource {
                 devicesAllow = [],
                 devicesBlock = [],
                 groupsAllow = [],
-                groupsBlock = []
+                groupsBlock = [],
+                activityAllow = [],
+                activityBlock = []
             } = {}
         } = this.config;
         if (logFilterFailure !== false && !['debug', 'warn'].includes(logFilterFailure)) {
@@ -110,6 +130,9 @@ export class SonosSource extends MemoryPositionalSource {
         this.devicesBlock = parseArrayFromMaybeString(devicesBlock, {lower: true});
         this.groupsAllow = parseArrayFromMaybeString(groupsAllow, {lower: true});
         this.groupsBlock = parseArrayFromMaybeString(groupsBlock, {lower: true});
+
+        this.activityAllow = activityAllow;
+        this.activityBlock = activityBlock;
 
         return true;
     }
@@ -155,6 +178,18 @@ export class SonosSource extends MemoryPositionalSource {
         }
         if(this.groupsBlock.length > 0 && this.groupsBlock.some(x => (data.device.GroupName ?? '').toLocaleLowerCase().includes(x))) {
             return `'groupsBlock includes a phrase found in ${data.device.GroupName}`;
+        }
+        if (this.activityAllow.length > 0 || this.activityBlock.length > 0) {
+            const meta = data.state.positionInfo?.TrackMetaData;
+            const params = parseUriParams(typeof meta === 'object' ? meta.TrackUri : undefined);
+            const currentUri = data.state.mediaInfo?.CurrentURI;
+            if (this.activityAllow.length > 0 && !this.activityAllow.some(x => activityRuleMatches(x, currentUri, params))) {
+                return `activityAllow did not match any rule for CurrentURI '${currentUri}'`;
+            }
+            const blocked = this.activityBlock.find(x => activityRuleMatches(x, currentUri, params));
+            if (blocked !== undefined) {
+                return `activityBlock matched rule ${JSON.stringify(blocked)} for CurrentURI '${currentUri}'`;
+            }
         }
         if (typeof data.state.positionInfo?.TrackMetaData === 'string') {
             // ???
