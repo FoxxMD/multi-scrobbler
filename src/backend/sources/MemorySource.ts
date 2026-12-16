@@ -359,7 +359,8 @@ export default class MemorySource extends AbstractSource {
         let logDecrease: undefined | string;
         for(const player of this.players.values()) {
             const remaining = player.remainingSeconds();
-            if(remaining !== undefined && remaining < interval + 2) {
+            // an inferred end is made up, not worth polling more often for
+            if(player.profile.position !== 'inferred' && remaining !== undefined && remaining < interval + 2) {
                 // interval should be at least 1 second so we don't spam sources when polling
                 interval = Math.max(1, remaining - 2);
                 logDecrease = `Temporarily decreasing polling interval to ${formatNumber(interval)}s due to Player ${player.platformIdStr} reporting track duration remaining (${formatNumber(remaining)}s) less than normal interval (${formatNumber(super.getInterval())}s)`;

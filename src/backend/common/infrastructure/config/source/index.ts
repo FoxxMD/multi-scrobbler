@@ -226,8 +226,7 @@ export const inferredHistoryProgressDataSchema = z.object({
      * Infer playback progress from history
      *
      * A play that appears in history is assumed to have just started and to play to the end of the track, unless another play appears after it.
-     * Multi-scrobbler then decides when the track is scrobbled, using this Source's scrobbleThresholds, so tracks that are skipped quickly are not scrobbled,
-     * and plays start when they were first seen in history instead of when they were last polled.
+     * Multi-scrobbler then decides when the track is scrobbled, using this Source's scrobbleThresholds, so tracks that are skipped quickly are not scrobbled.
      * Pauses are not known, and a track repeated with nothing played in between is not counted again.
      *
      * @default false
