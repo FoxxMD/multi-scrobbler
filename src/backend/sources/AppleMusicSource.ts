@@ -8,6 +8,7 @@ import type { InternalConfig } from "../common/infrastructure/Atomic.ts";
 import type { AppleMusicSourceConfig } from "../common/infrastructure/config/source/applemusic.ts";
 import type { RecentlyPlayedOptions } from "./AbstractSource.ts";
 import MemorySource from "./MemorySource.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { creditIsrc, isrcMeta, nameToCredit, withMetadata } from "../../core/MusicMetadata.ts";
 import { namesToCredits } from "../../core/MusicMetadata.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
@@ -56,6 +57,7 @@ export default class AppleMusicSource extends MemorySource {
         this.canBacklog = false;
         this.supportsUpstreamRecentlyPlayed = true;
         this.playerSourceOfTruth = SOURCE_SOT.HISTORY;
+        this.playerProfile = eventSourceProfile(config.data);
     }
 
     protected async doBuildInitData(): Promise<true | string | undefined> {
@@ -161,7 +163,9 @@ export default class AppleMusicSource extends MemorySource {
 
     getRecentlyPlayed = async (options: RecentlyPlayedOptions = {}) => {
         const plays = await this.getTracks(this.POLL_TRACK_LIMIT);
-        return this.parseRecentAgainstResponse(plays).plays;
+        const newPlays = this.parseRecentAgainstResponse(plays).plays;
+        // only polling finds plays as they start. Other calls (IE hydrating history) must not start listens
+        return this.polling && this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
     }
 
     private getTracks = async (limit: number): Promise<PlayObject[]> => {

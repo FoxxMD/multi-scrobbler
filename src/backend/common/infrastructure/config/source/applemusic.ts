@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {pollingOptionsSchema} from "../common.ts";
-import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, type EnvSourceSchema} from "./index.ts";
+import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, inferredHistoryProgressDataSchema, type EnvSourceSchema} from "./index.ts";
 import { SimpleError } from "../../../errors/MSErrors.ts";
 import { envMetaNormalize } from "../../../../utils/ZodUtils.ts";
 
@@ -30,6 +30,7 @@ export const appleMusicDataSchema = z.object({
         examples: ["https://music.apple.com"]
     }),
     ...pollingOptionsSchema.shape,
+    ...inferredHistoryProgressDataSchema.shape,
     ...commonSourceDataSchema.shape,
 });
 

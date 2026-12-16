@@ -296,6 +296,33 @@ export default class MemorySource extends AbstractSource {
         return newStatefulPlays.map((x) => ({...x, meta: {...x.meta, parsedFrom: PARSED_FROM.player}}));
     }
 
+    /** When the last play of a history Source was given to its player */
+    private historyObservedAt?: Dayjs;
+
+    /**
+     * For history Sources with inferred progress: a play that newly appears in history has just started playing.
+     *
+     * Gives each new play (oldest first) to the player as a "now playing" event, so the player decides which of them
+     * are scrobbled (by the scrobble thresholds) instead of every play in history, and when they started.
+     * Plays are never given to the player earlier than the last one, since their estimated start can be before that.
+     * */
+    protected observeHistoryPlays = async (newPlays: PlayObject[]): Promise<PlayObject[]> => {
+        if(newPlays.length === 0) {
+            // lets time pass for the player
+            return await this.processRecentPlays([]);
+        }
+        const discovered: PlayObject[] = [];
+        for(const play of newPlays) {
+            let at = play.data.playDate ?? dayjs();
+            if(this.historyObservedAt !== undefined && at.isBefore(this.historyObservedAt)) {
+                at = this.historyObservedAt;
+            }
+            discovered.push(...await this.processRecentPlays([play], at));
+            this.historyObservedAt = at;
+        }
+        return discovered;
+    }
+
     /**
      * Does a Play from a finished listen pass the Source's scrobble thresholds?
      *
