@@ -164,11 +164,10 @@ export default class AppleMusicSource extends MemorySource {
     getRecentlyPlayed = async (options: RecentlyPlayedOptions = {}) => {
         const plays = await this.getTracks(this.POLL_TRACK_LIMIT);
         const newPlays = this.parseRecentAgainstResponse(plays).plays;
-        // only polling finds plays as they start. Other calls (IE hydrating history) must not start listens
-        return this.polling && this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
+        return this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
     }
 
-    private getTracks = async (limit: number): Promise<PlayObject[]> => {
+    protected getTracks = async (limit: number): Promise<PlayObject[]> => {
         const clampedLimit = Math.max(1, Math.min(this.UPSTREAM_TRACK_LIMIT, Math.round(limit)));
         const result = await this.musicKit.me.history.getRecentlyPlayedTracks({ limit: clampedLimit as MeHistoryRecentlyPlayedTracksProps["limit"], types: ["songs", "library-songs"] });
         if (result.error) {

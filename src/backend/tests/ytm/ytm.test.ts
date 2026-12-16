@@ -234,6 +234,7 @@ describe('Handles interim tracks', function () {
 
 class ObservableYtSource extends YTMusicSource {
     observe = (plays: PlayObject[]) => this.observeHistoryPlays(plays);
+    hydrate = (plays: PlayObject[]) => this.observeHistoryPlays(plays, false);
 }
 
 describe('Inferred Progress', function () {
@@ -245,7 +246,7 @@ describe('Inferred Progress', function () {
         await source.buildDatabase();
         await source.buildTransformRules();
         const history = generatePlays(20, {duration: 200});
-        source.parseRecentAgainstResponse(history);
+        await source.hydrate(source.parseRecentAgainstResponse(history).plays);
         source.polling = true;
         return {source, history};
     }

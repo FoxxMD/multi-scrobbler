@@ -330,31 +330,37 @@ describe('Apple Music - Format Play Object', function () {
 
 
 class ObservableAppleMusic extends AppleMusicSource {
-    observe = (plays: PlayObject[]) => this.observeHistoryPlays(plays);
     get scrobblesFromPlayer() { return this.playerProfile.scrobbles; }
+    /** What the API returns on the next fetch */
+    history: PlayObject[] = [];
+    constructor(...args: ConstructorParameters<typeof AppleMusicSource>) {
+        super(...args);
+        this.getTracks = async () => this.history;
+    }
 }
 
 describe('Apple Music - Inferred Progress', function () {
 
     after(() => MockDate.reset());
 
-    const startPolling = async () => {
-        const source = await createAppleMusicSource({config: {data: {token: 'mock-token', mediaUserToken: 'mock-media', inferProgress: true}}, ctor: ObservableAppleMusic}) as ObservableAppleMusic;
+    const startSource = async (inferProgress = true) => {
+        const source = await createAppleMusicSource({config: {data: {token: 'mock-token', mediaUserToken: 'mock-media', inferProgress}}, ctor: ObservableAppleMusic}) as ObservableAppleMusic;
         const history = generatePlays(20, {duration: 200});
-        // hydrate history, then start polling so only plays that appear later are new
-        source.parseRecentAgainstResponse(history);
+        // hydrate history like onPollPostAuthCheck, then start polling so only plays that appear later are new
+        source.history = history;
+        await source.getRecentlyPlayed();
         source.polling = true;
         return {source, history};
     }
 
-    // what getRecentlyPlayed does after fetching history
-    const poll = async (source: ObservableAppleMusic, history: ReturnType<typeof generatePlays>, at: dayjs.Dayjs) => {
+    const poll = async (source: ObservableAppleMusic, history: PlayObject[], at: dayjs.Dayjs) => {
         MockDate.set(at.toDate());
-        return await source.observe(source.parseRecentAgainstResponse(history).plays);
+        source.history = history;
+        return await source.getRecentlyPlayed();
     }
 
     it('scrobbles a play once it passes the threshold, when the next play appears in history', async function () {
-        const {source, history} = await startPolling();
+        const {source, history} = await startSource();
         const start = dayjs();
         const first = generatePlay({duration: 200});
         const second = generatePlay({duration: 200});
@@ -371,7 +377,7 @@ describe('Apple Music - Inferred Progress', function () {
     });
 
     it('does not scrobble a play that was skipped', async function () {
-        const {source, history} = await startPolling();
+        const {source, history} = await startSource();
         const start = dayjs();
         const first = generatePlay({duration: 200});
         const second = generatePlay({duration: 200});
@@ -380,8 +386,42 @@ describe('Apple Music - Inferred Progress', function () {
         expect(await poll(source, [second, first, ...history], start.add(10, 's'))).length(0);
     });
 
-    it('does not use the player when inferProgress is not enabled', async function () {
-        const source = await createAppleMusicSource({ctor: ObservableAppleMusic}) as ObservableAppleMusic;
+    it('does not scrobble a skipped play when it appears in history with the next play', async function () {
+        const {source, history} = await startSource();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const skipped = generatePlay({duration: 200});
+        const third = generatePlay({duration: 200});
+
+        await poll(source, [first, ...history], start);
+        // first plays for 200s with nothing new in history
+        for(let t = 30; t <= 200; t += 30) {
+            await poll(source, [first, ...history], start.add(t, 's'));
+        }
+        // skipped (3s) then third appear together
+        const discovered = await poll(source, [third, skipped, first, ...history], start.add(205, 's'));
+        expect(discovered.map(x => x.data.track?.name)).to.not.include(skipped.data.track?.name);
+    });
+
+    it('does not scrobble a skipped play that appears with the next play on the first poll', async function () {
+        const {source, history} = await startSource();
+        const skipped = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+        const discovered = await poll(source, [second, skipped, ...history], dayjs().add(5, 's'));
+        expect(discovered).length(0);
+    });
+
+    it('does not start listens when hydrating history', async function () {
+        const {source} = await startSource();
+        expect(source.players.size).eq(0);
+    });
+
+    it('returns history plays and does not use players when inferProgress is not enabled', async function () {
+        const {source, history} = await startSource(false);
         expect(source.scrobblesFromPlayer).eq(false);
+        const first = generatePlay({duration: 200});
+        const plays = await poll(source, [first, ...history], dayjs());
+        expect(plays).length(1);
+        expect(source.players.size).eq(0);
     });
 });

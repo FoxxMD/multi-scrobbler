@@ -296,29 +296,35 @@ export default class MemorySource extends AbstractSource {
         return newStatefulPlays.map((x) => ({...x, meta: {...x.meta, parsedFrom: PARSED_FROM.player}}));
     }
 
-    /** When the last play of a history Source was given to its player */
-    private historyObservedAt?: Dayjs;
+    /** When history was last fetched. A play that is new now was not in history then, so it started after it */
+    private historyFetchedAt?: Dayjs;
 
     /**
      * For history Sources with inferred progress: a play that newly appears in history has just started playing.
      *
      * Gives each new play (oldest first) to the player as a "now playing" event, so the player decides which of them
      * are scrobbled (by the scrobble thresholds) instead of every play in history, and when they started.
-     * Plays are never given to the player earlier than the last one, since their estimated start can be before that.
+     * Call this for every history fetch. Only when `startListens` is true (polling) do new plays start listens,
+     * other fetches (IE hydrating history on startup) only record when history was fetched.
      * */
-    protected observeHistoryPlays = async (newPlays: PlayObject[]): Promise<PlayObject[]> => {
+    protected observeHistoryPlays = async (newPlays: PlayObject[], startListens: boolean = this.polling): Promise<PlayObject[]> => {
+        const since = this.historyFetchedAt;
+        this.historyFetchedAt = dayjs();
+        if(!startListens) {
+            return newPlays;
+        }
         if(newPlays.length === 0) {
             // lets time pass for the player
             return await this.processRecentPlays([]);
         }
         const discovered: PlayObject[] = [];
         for(const play of newPlays) {
+            // estimated starts of plays that appeared together can be before the previous fetch, which is impossible
             let at = play.data.playDate ?? dayjs();
-            if(this.historyObservedAt !== undefined && at.isBefore(this.historyObservedAt)) {
-                at = this.historyObservedAt;
+            if(since !== undefined && at.isBefore(since)) {
+                at = since;
             }
             discovered.push(...await this.processRecentPlays([play], at));
-            this.historyObservedAt = at;
         }
         return discovered;
     }

@@ -554,8 +554,7 @@ Redirect URI  : ${this.redirectUri}`);
         const listPlays = ytiHistoryResponseFromShelfToPlays(playlistDetail);
         
         const newPlays = this.parseRecentAgainstResponse(listPlays).plays;
-        // only polling finds plays as they start. Other calls (IE hydrating history) must not start listens
-        return this.polling && this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
+        return this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
         
     }
 
