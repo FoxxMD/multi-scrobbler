@@ -122,8 +122,8 @@ export const PlayEdit = (props: PlayEditProps) => {
 
     const form = useForm({
         ...opts,
-        onSubmit: ({ schemaOutputs }) => {
-            const [play] = schemaOutputs;
+        onSubmit: ({ validatorOutputs }) => {
+            const [play] = validatorOutputs;
             onSubmit({ ...play, data: dedupAlbumArtists(play.data) });
             //props.setOpen(false);
         }

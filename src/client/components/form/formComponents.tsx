@@ -1,10 +1,10 @@
-import type { FieldWithValue } from '@tanstack/react-form'
+import type { ReactFormField } from '@tanstack/react-form'
 import { Checkbox, Field, RadioGroup, HStack, NativeSelect, NumberInput, Switch, Textarea, type TextareaProps } from '@chakra-ui/react';
 import type { ReactNode } from 'react';
 import React from 'react';
 
 /** Error messages for a field, render inside Field.Root */
-export const FormFieldErrors = ({field}: {field: FieldWithValue<any>}) => <>{field.errors.map((error) => (
+export const FormFieldErrors = ({field}: {field: ReactFormField<any>}) => <>{field.errors.map((error) => (
     <Field.ErrorText key={error.message}>
         {error.message}
     </Field.ErrorText>
@@ -16,7 +16,7 @@ export const FormCheckbox = <T extends boolean | undefined>({
   helperText,
   disabled
 }: {
-  field: FieldWithValue<T>
+  field: ReactFormField<T>
   label: string | ReactNode
   helperText?: ReactNode
   disabled?: boolean
@@ -42,7 +42,7 @@ export const FormRadio = <T extends string = string>({
   items,
   disabled
 }: {
-  field: FieldWithValue<T>
+  field: ReactFormField<T>
   label: string | ReactNode
   helperText?: ReactNode
   items: RadioFormItem<T>[],
@@ -75,7 +75,7 @@ export const FormSwitch = <T extends boolean | undefined>({
   helperText,
   disabled
 }: {
-  field: FieldWithValue<T>
+  field: ReactFormField<T>
   label: string | ReactNode
   helperText?: ReactNode
   disabled?: boolean
@@ -105,7 +105,7 @@ export const FormNumberInput = ({
   empty = 0,
   ...rest
 }: {
-  field: FieldWithValue<number>
+  field: ReactFormField<number>
   label: string | ReactNode
   helperText?: ReactNode
   disabled?: boolean
@@ -141,7 +141,7 @@ export const FormNativeSelect = ({
   disabled,
   ...rest
 }: {
-  field: FieldWithValue<string>
+  field: ReactFormField<string>
   label: string | ReactNode
   helperText?: ReactNode
   groups: SelectFormGroup[]
@@ -168,7 +168,7 @@ export const FormTextarea = ({
   disabled,
   ...rest
 }: {
-  field: FieldWithValue<string>
+  field: ReactFormField<string>
   label: string | ReactNode
   helperText?: ReactNode
   disabled?: boolean

@@ -269,11 +269,11 @@ const RetryWithDialog = (props: { open: boolean, setOpen: (open: boolean) => voi
         ...opts,
         defaultValues: {
             ...opts.defaultValues,
-            dupeCheck: props.context?.dupeCheck ?? opts.defaultValues.dupeCheck,
-            upstreamCheck: props.context?.upstreamCheck ?? opts.defaultValues.upstreamCheck,
+            ...(props.context?.dupeCheck !== undefined ? {dupeCheck: props.context.dupeCheck} : {}),
+            ...(props.context?.upstreamCheck !== undefined ? {upstreamCheck: props.context.upstreamCheck} : {}),
         },
-        onSubmit: ({ schemaOutputs }) => {
-            props.onSubmit(schemaOutputs[0]);
+        onSubmit: ({ validatorOutputs }) => {
+            props.onSubmit(validatorOutputs[0]);
             props.setOpen(false);
         }
     });

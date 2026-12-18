@@ -145,7 +145,7 @@ export const PublicDashboardSettingsForm = (props: PublicDashboardSettingsFormPr
                 triggers: ['change'],
             }],
         }),
-        onSubmit: ({ schemaOutputs }) => onSubmit(schemaOutputs[0]),
+        onSubmit: ({ validatorOutputs }) => onSubmit(validatorOutputs[0]),
     });
 
     return (

@@ -144,9 +144,9 @@ export const MusicServiceInput = (props: MusicServiceIdSelectProps) => {
 
     const form = useForm({
         ...opts,
-        onSubmit: ({ schemaOutputs }) => {
+        onSubmit: ({ validatorOutputs }) => {
             // idType can only come from the select so it is always valid for the name
-            onSubmit(schemaOutputs[0] as MusicServices);
+            onSubmit(validatorOutputs[0] as MusicServices);
             form.reset();
         }
     });

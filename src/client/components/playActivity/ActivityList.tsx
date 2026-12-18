@@ -283,8 +283,8 @@ const playTypeRadioItems: RadioFormItem[] = [
 const RetryWithDialog = (props: { open: boolean, setOpen: (open: boolean) => void, onSubmit: (vals: QueueContext & {action: 'all' | 'failures'}) => void }) => {
     const form = useForm({
         ...opts,
-        onSubmit: ({ schemaOutputs }) => {
-            const {dupeCheck, upstreamCheck, ...rest} = schemaOutputs[0];
+        onSubmit: ({ validatorOutputs }) => {
+            const {dupeCheck, upstreamCheck, ...rest} = validatorOutputs[0];
             props.onSubmit({...rest, dupeCheck: ownOrSetValue(dupeCheck), upstreamCheck: ownOrSetValue(upstreamCheck)});
             props.setOpen(false);
         }

@@ -1,5 +1,5 @@
 import { Field, HStack, Input, InputGroup, Stack } from "@chakra-ui/react";
-import type { FieldWithValue } from "@tanstack/react-form";
+import type { ReactFormField } from "@tanstack/react-form";
 import { useState, type ReactNode } from "react";
 import type { Credit, MusicServices } from "../../../core/Atomic"
 import { LettersButton, PlusButton } from "../icons/ChakraIcons";
@@ -85,7 +85,7 @@ export const FormCreditInput = ({
     ...rest
 }: {
     // field types are invariant, the union accepts both required (track, artists) and optional (album) credits
-    field: FieldWithValue<Credit> | FieldWithValue<Credit | undefined>
+    field: ReactFormField<Credit> | ReactFormField<Credit | undefined>
     label?: string | ReactNode
 } & Pick<CreditInputProps, 'placeholder' | 'useWith'>) => <Field.Root invalid={field.errors.length > 0}>
         {label !== undefined ? <Field.Label>{label}</Field.Label> : undefined}

@@ -242,7 +242,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                 triggers: [{trigger: 'change', when: ({formApi}) => formApi.state.submissionAttempts > 0}],
             }],
         }),
-        onSubmit: ({ schemaOutputs }) => onSubmit(schemaOutputs[0]),
+        onSubmit: ({ validatorOutputs }) => onSubmit(validatorOutputs[0]),
     });
 
     // job and mirror names follow the chosen component, unless the user has typed their own
