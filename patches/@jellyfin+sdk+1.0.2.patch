@@ -1430,7 +1430,7 @@ index 83c224e..263a94e 100644
  export declare const DUMMY_BASE_URL = "https://example.com";
  /**
 diff --git a/node_modules/@jellyfin/sdk/lib/generated-client/index.d.ts b/node_modules/@jellyfin/sdk/lib/generated-client/index.d.ts
-index 566e519..7d43b97 100644
+index 566e519..2fed530 100644
 --- a/node_modules/@jellyfin/sdk/lib/generated-client/index.d.ts
 +++ b/node_modules/@jellyfin/sdk/lib/generated-client/index.d.ts
 @@ -8,6 +8,6 @@
@@ -1440,7 +1440,7 @@ index 566e519..7d43b97 100644
 -export * from "./api";
 -export * from "./configuration";
 -export * from "./models";
-+export * from "./api.js";
++export * from "./api/index.js";
 +export * from "./configuration.js";
 +export * from "./models/index.js";
 diff --git a/node_modules/@jellyfin/sdk/lib/generated-client/models/access-schedule.d.ts b/node_modules/@jellyfin/sdk/lib/generated-client/models/access-schedule.d.ts
@@ -2008,7 +2008,7 @@ index d886f0f..94ff439 100644
   * Class FileSystemEntryInfo.
   */
 diff --git a/node_modules/@jellyfin/sdk/lib/generated-client/models/force-keep-alive-message.d.ts b/node_modules/@jellyfin/sdk/lib/generated-client/models/force-keep-alive-message.d.ts
-index 4e6f4dd..fcec090 100644
+index 0c5c9c5..b118417 100644
 --- a/node_modules/@jellyfin/sdk/lib/generated-client/models/force-keep-alive-message.d.ts
 +++ b/node_modules/@jellyfin/sdk/lib/generated-client/models/force-keep-alive-message.d.ts
 @@ -8,7 +8,7 @@
@@ -2018,7 +2018,7 @@ index 4e6f4dd..fcec090 100644
 -import type { SessionMessageType } from './session-message-type';
 +import type { SessionMessageType } from './session-message-type.js';
  /**
-  * Force keep alive websocket messages.
+  * Force keep alive websocket messages. The data is the timeout in seconds after which the server considers the connection lost; clients are expected to answer with a KeepAlive message and to keep sending one at least every half of that timeout.
   */
 diff --git a/node_modules/@jellyfin/sdk/lib/generated-client/models/forgot-password-result.d.ts b/node_modules/@jellyfin/sdk/lib/generated-client/models/forgot-password-result.d.ts
 index ed06307..5a97b7f 100644
@@ -5558,27 +5558,15 @@ index abe5624..8619326 100644
  /**
   * Copies a URL instance.
   * @param original The original URL.
-diff --git a/node_modules/@jellyfin/sdk/lib/versions.d.ts b/node_modules/@jellyfin/sdk/lib/versions.d.ts
-index e7452dd..dea42fc 100644
---- a/node_modules/@jellyfin/sdk/lib/versions.d.ts
-+++ b/node_modules/@jellyfin/sdk/lib/versions.d.ts
-@@ -4,6 +4,6 @@
-  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
-  */
- /** The current API version of the generated client. */
--export declare const API_VERSION = "13.0.0";
-+export declare const API_VERSION = "12.1.0";
- /** The minimum supported server version. */
- export declare const MINIMUM_VERSION = "10.10.0";
 diff --git a/node_modules/@jellyfin/sdk/lib/versions.js b/node_modules/@jellyfin/sdk/lib/versions.js
-index a27a75e..e0f0214 100644
+index 2ccfa25..e0f0214 100644
 --- a/node_modules/@jellyfin/sdk/lib/versions.js
 +++ b/node_modules/@jellyfin/sdk/lib/versions.js
 @@ -4,7 +4,7 @@
   * file, You can obtain one at http://mozilla.org/MPL/2.0/.
   */
  /** The current API version of the generated client. */
--const API_VERSION = '13.0.0';
+-const API_VERSION = '12.3.0';
 +const API_VERSION = '12.1.0';
  /** The minimum supported server version. */
  const MINIMUM_VERSION = '10.10.0';
