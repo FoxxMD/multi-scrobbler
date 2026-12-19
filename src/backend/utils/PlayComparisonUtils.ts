@@ -473,6 +473,8 @@ export interface ExistingScrobbleOpts {
     existingExternal?: (play: PlayObject) => Promise<{reason?: string, match: boolean, data?: string | Record<string, any>}>
     transformRules?: PlayTransformRules
     checkExistingScrobbles?: boolean
+    /** Seconds apart two plays can be and still be the same listen. Defaults to the granularity of the existing play's Source */
+    duplicateTimeThreshold?: number
     logger?: Logger
 }
 
@@ -484,6 +486,7 @@ export const existingScrobble = async (playObjPre: PlayObject, existingScrobbles
         existingExternal,
         transformRules,
         checkExistingScrobbles = true,
+        duplicateTimeThreshold,
         logger = loggerNoop
     } = opts;
 
@@ -580,7 +583,7 @@ export const existingScrobble = async (playObjPre: PlayObject, existingScrobbles
                     ? ['range', 'listenedFor', 'duration']
                     : undefined;
 
-                const temporalComparison = comparePlayTemporally(x, playObj, {logger, duringReferences});
+                const temporalComparison = comparePlayTemporally(x, playObj, {logger, duringReferences, diffThreshold: duplicateTimeThreshold});
                 let timeMatch = 0;
                 if(hasAcceptableTemporalAccuracy(temporalComparison.match)) {
                     timeMatch = 1;

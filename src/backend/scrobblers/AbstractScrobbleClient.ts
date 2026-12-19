@@ -231,7 +231,8 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
             logger: this.dupeLogger,
             transformRules: this.transformRules,
             transformPlay: this.transformPlay,
-            existingSubmitted: this.findExistingSubmittedPlayObj
+            existingSubmitted: this.findExistingSubmittedPlayObj,
+            duplicateTimeThreshold: this.config.options?.duplicateTimeThreshold,
         }
         //this.existingPlay = (playObjPre: PlayObject, existingScrobbles: PlayObject[], log?: boolean) => existingScrobble(playObjPre, existingScrobbles, existingScrobbleOpts, log);
     }
@@ -852,7 +853,8 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
             }
         }
 
-        const closeTemporalPlays = await this.playRepo.getTemporallyClosePlays(playObj, {states: ['scrobbled'], notId: playObjPre.id});
+        const duplicateTimeThreshold = this.config.options?.duplicateTimeThreshold;
+        const closeTemporalPlays = await this.playRepo.getTemporallyClosePlays(playObj, {states: ['scrobbled'], notId: playObjPre.id, bufferTime: duplicateTimeThreshold});
 
         const dtInvariantMatches = (await pMap(closeTemporalPlays.map(x => x.play), this.staggerMappers.existing(async x => (await this.transformPlay(x, TRANSFORM_HOOK.existing)).play), {concurrency: 3}))
             .filter(x => playObjDataMatch(playObj, x));
@@ -862,7 +864,7 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
         }
 
         const matchPlayDate = dtInvariantMatches.find((x: PlayObject) => {
-            const temporalComparison = comparePlayTemporally(x, playObj, {logger: this.logger});
+            const temporalComparison = comparePlayTemporally(x, playObj, {logger: this.logger, diffThreshold: duplicateTimeThreshold});
             return hasAcceptableTemporalAccuracy(temporalComparison.match)
         });
 

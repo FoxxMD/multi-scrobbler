@@ -514,6 +514,53 @@ describe('Detects duplicate and unique scrobbles using actively tracked scrobble
         assert.isDefined(matchedPlay);
         assert.isNotEmpty(matchedData);
     });
+
+    describe('When the same listen arrives from two Sources with distant timestamps', function() {
+        // Apple Music history is polled, so its timestamp can trail the one a desktop scrobbler sent to Listenbrainz
+        const scrobbledFromAppleMusic = () => generatePlay({
+            playDate: normalizedWithMixedDur[normalizedWithMixedDur.length - 3].data.playDate!.add(3, 'seconds')
+        }, {source: 'applemusic'});
+        const offBy = (play: PlayObject, seconds: number) => {
+            const off = clone(play);
+            off.meta.source = 'listenbrainz';
+            off.data.playDate = play.data.playDate!.add(seconds, 'seconds');
+            return off;
+        }
+
+        it('Is not a duplicate by default', async function() {
+            const scrobbled = scrobbledFromAppleMusic();
+            await using testScrobbler = await generateTestScrobbler();
+            await testScrobbler.playRepoTest.createPlays([{play: scrobbled, state: 'scrobbled', input: {}}]);
+
+            assert.isUndefined((await testScrobbler.findExistingSubmittedPlayObj(offBy(scrobbled, 42)))[0]);
+        });
+
+        it('Is a duplicate within duplicateTimeThreshold', async function() {
+            const scrobbled = scrobbledFromAppleMusic();
+            await using testScrobbler = await generateTestScrobbler({name: 'test', id: 'test-dupe-threshold', options: {duplicateTimeThreshold: 60}});
+            await testScrobbler.playRepoTest.createPlays([{play: scrobbled, state: 'scrobbled', input: {}}]);
+
+            assert.isDefined((await testScrobbler.findExistingSubmittedPlayObj(offBy(scrobbled, 42)))[0]);
+            assert.isDefined((await testScrobbler.findExistingSubmittedPlayObj(offBy(scrobbled, -42)))[0]);
+            assert.isUndefined((await testScrobbler.findExistingSubmittedPlayObj(offBy(scrobbled, 61)))[0]);
+        });
+
+        it('Is a duplicate of a scrobble in client history within duplicateTimeThreshold', async function() {
+            const recent = normalizePlays(mixedDurPlays, {
+                initialDate: firstPlayDate,
+                defaultMeta: {source: 'listenbrainz'}
+            });
+            const candidate = offBy(recent[recent.length - 1], 42);
+
+            await using defaultScrobbler = await generateTestScrobbler();
+            defaultScrobbler.testRecentScrobbles = recent;
+            assert.isFalse((await defaultScrobbler.alreadyScrobbled(candidate))[0]);
+
+            await using testScrobbler = await generateTestScrobbler({name: 'test', id: 'test-dupe-threshold', options: {duplicateTimeThreshold: 60}});
+            testScrobbler.testRecentScrobbles = recent;
+            assert.isTrue((await testScrobbler.alreadyScrobbled(candidate))[0]);
+        });
+    });
 });
 
 describe('Upstream Scrobbles', function() {
