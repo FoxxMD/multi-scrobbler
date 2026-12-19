@@ -1,4 +1,4 @@
-import { Badge, Progress, Text, type BadgeProps } from '@chakra-ui/react';
+import { Badge, Progress, Stack, Text, type BadgeProps } from '@chakra-ui/react';
 import { useSSEAnyEvent, useSSEContext } from "@flamefrontend/sse-runtime-react";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -235,7 +235,30 @@ export type BurstMode = typeof BURST_MODES[number];
 export const BURST_MODE_LABELS: Record<BurstMode, string> = {
     send: 'Send them as they are',
     collapse: 'One Play per burst',
-    keepEpoch: 'One Play per burst, keep bursts before 1970',
+    keepEpoch: 'One Play per burst, keep undated bursts',
 };
 export const burstMode = (job: Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'>): BurstMode => !job.exportCollapseBursts ? 'send' : job.exportKeepEpochBursts ? 'keepEpoch' : 'collapse';
+type DataIssueChecksJob = Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts' | 'exportUpstreamCheck' | 'exportSkipBadTimestamps'>;
+/** What the Data Issues options do to the dupe checks and to bad timestamps in bursts. Other Plays follow the Duplicate check option */
+export const dataIssueChecks = (job: DataIssueChecksJob): {ms: string, downstream: string, badTimestamps?: string} => {
+    const mode = burstMode(job);
+    const downstream = job.exportUpstreamCheck ? 'On' : 'Off';
+    const checks = mode === 'send' ? {ms: 'Off for burst Plays', downstream: 'Off for burst Plays'}
+        : mode === 'keepEpoch' ? {ms: 'On, off for undated Plays', downstream: `${downstream}, off for undated Plays`}
+            : {ms: 'On', downstream};
+    if (!job.exportSkipBadTimestamps) {
+        return checks;
+    }
+    const badTimestamps = mode === 'send' ? 'Skipped' : `Skipped, the first Play with a good timestamp is sent${mode === 'keepEpoch' ? '. Undated bursts are sent whole' : ''}`;
+    return {...checks, badTimestamps};
+};
+/** Read-only summary of dataIssueChecks */
+export const DataIssueChecks = (props: { job: DataIssueChecksJob }) => {
+    const checks = dataIssueChecks(props.job);
+    return <Stack gap="0">
+        <Text textStyle="xs" color="fg.muted">MS duplicate check: {checks.ms}</Text>
+        <Text textStyle="xs" color="fg.muted">Downstream duplicate check: {checks.downstream}</Text>
+        {checks.badTimestamps !== undefined ? <Text textStyle="xs" color="fg.muted">Bad timestamps in bursts: {checks.badTimestamps}</Text> : undefined}
+    </Stack>;
+};
 export const burstModeOptions = (mode: BurstMode): Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'> => ({exportCollapseBursts: mode !== 'send', exportKeepEpochBursts: mode === 'keepEpoch'});

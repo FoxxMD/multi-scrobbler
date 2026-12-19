@@ -50,12 +50,12 @@ describe('Mirror data issues', function () {
         expect(data[0].play.data.playDate?.valueOf()).eq(T);
     });
 
-    it('ignores real repeats, short runs and other artists', async function () {
+    it('ignores real repeats, single plays and other artists', async function () {
         const {mirror, service, insert} = await setup();
         // same track every 4 minutes
         await insert(seconds(T, 5, 240_000));
-        // a run of 2
-        await insert(seconds(T + 10 * HOUR, 2), 'Paint It Black');
+        // a single play
+        await insert([T + 10 * HOUR], 'Paint It Black');
         // same track name, a second apart, 3 different artists
         await insert([T + 20 * HOUR], 'Intro', 'A');
         await insert([T + 20 * HOUR + 1000], 'Intro', 'B');
@@ -67,14 +67,14 @@ describe('Mirror data issues', function () {
     it('tags bad timestamps, alone and in bursts', async function () {
         const {mirror, service, insert} = await setup();
         await insert(seconds(0, 3));
-        await insert([5000, 6000], 'Paint It Black');
+        await insert([5000, 600_000], 'Paint It Black');
         expect(await service.issueSummary(mirror.id)).to.deep.eq({badTimestamp: 5, bursts: 1, burstPlays: 3, plays: 5});
         const {data, meta} = await service.issueGroups(mirror.id);
         expect(meta.total).eq(3);
         expect(data.map(x => [x.tags, x.count, x.firstPlayedAt])).to.deep.eq([
             [['badTimestamp', 'burst'], 3, 0],
             [['badTimestamp'], 1, 5000],
-            [['badTimestamp'], 1, 6000],
+            [['badTimestamp'], 1, 600_000],
         ]);
     });
 
@@ -119,8 +119,8 @@ describe('Mirror data issues', function () {
         const {mirror, service, insert} = await setup();
         // 2000ms gaps join
         await insert([T, T + 2000, T + 4000], 'A');
-        // a 2001ms gap splits 2 + 2
-        await insert([T, T + 1000, T + 3001, T + 4001], 'B');
+        // 2001ms gaps split every play out of a burst
+        await insert([T, T + 2001, T + 4002], 'B');
         // same second, distinct uids
         await insert([T, T, T], 'C');
         const {data} = await service.issueGroups(mirror.id);
@@ -137,8 +137,8 @@ describe('Mirror data issues', function () {
     it('cuts bursts at the range edge', async function () {
         const {mirror, service, insert} = await setup();
         await insert(seconds(T, 4));
-        expect((await service.issueSummary(mirror.id, [T + 1000, T + 10_000])).bursts).eq(1);
-        expect((await service.issueSummary(mirror.id, [T + 2000, T + 10_000])).bursts).eq(0);
+        expect((await service.issueSummary(mirror.id, [T + 2000, T + 10_000])).bursts).eq(1);
+        expect((await service.issueSummary(mirror.id, [T + 3000, T + 10_000])).bursts).eq(0);
     });
 
     it('never puts plays without a track name in a burst', async function () {
@@ -186,7 +186,7 @@ describe('Mirror data issues', function () {
             await insert(seconds(T, 5));
             await insert(seconds(T + HOUR, 3), 'B');
             // not bursts
-            await insert(seconds(T + 2 * HOUR, 2), 'C');
+            await insert([T + 2 * HOUR], 'C');
             await insert(seconds(T + 3 * HOUR, 3, 240_000), 'D');
             const range: [number, number] = [0, T + 10 * HOUR];
             expect(await skipped(repo, {mirrorId: mirror.id, range, order: 'asc'})).to.deep.eq([...seconds(T + 1000, 4), ...seconds(T + HOUR + 1000, 2)]);
@@ -211,8 +211,8 @@ describe('Mirror data issues', function () {
             await insert(seconds(T, 5), 'Satisfaction', 'The Rolling Stones', other.id);
             // the range cuts the burst to its last 3 plays, so the first of those is kept
             expect(await skipped(repo, {mirrorId: mirror.id, range: [T + 2000, T + 10_000], order: 'asc'})).to.deep.eq([T + 3000, T + 4000]);
-            // 2 plays left in range is not a burst
-            expect(await skipped(repo, {mirrorId: mirror.id, range: [T + 3000, T + 10_000], order: 'asc'})).to.deep.eq([]);
+            // 1 play left in range is not a burst
+            expect(await skipped(repo, {mirrorId: mirror.id, range: [T + 4000, T + 10_000], order: 'asc'})).to.deep.eq([]);
         });
 
         it('keepEpoch never skips Epoch Plays', async function () {

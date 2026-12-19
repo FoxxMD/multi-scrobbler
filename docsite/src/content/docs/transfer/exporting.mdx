@@ -145,6 +145,8 @@ To leave some out, change the **Data Issues** options in the **Export** section 
 
 This is the default. The export sends every Play of each burst.
 
+The Plays of a burst look like duplicates of each other, so the export sends them without a duplicate check. If a Client already has them, for example from another Job, they are sent again.
+
 </TabItem>
 <TabItem value="collapse" label="One Play per burst">
 
@@ -152,24 +154,29 @@ The export sends one Play of each burst. With this option, the export waits unti
 
 <details>
 
-<summary>Which Play is sent, and why the export waits</summary>
+<summary>Which Play is sent</summary>
 
 The export sends the first Play of the burst in the export order. This is the newest Play for **Newest first**, and the oldest for **Oldest first**. If **Skip bad timestamps** is also on, it sends the first Play without a bad timestamp.
-
-While an import runs, part of a burst can be missing from the Mirror. Then the export would send all of the Plays that are there. Plays that are sent cannot be taken back.
 
 </details>
 
 </TabItem>
-<TabItem value="keepEpoch" label="One Play per burst, keep bursts before 1970">
+<TabItem value="keepEpoch" label="One Play per burst, keep undated bursts">
 
-Use this option if you copied play counts from older software into Last.fm when you started to use it. These Plays are bursts dated on 1 Jan 1970. The export sends these bursts whole, and one Play of each other burst.
+Any Play dated before 2 Jan 1970 (UTC) counts as **undated**. The export sends these bursts whole, and one Play of each other burst *after* Jan 1.
 
-The export sends bursts before 1970 without a duplicate check. So, before it sends them, the export looks for scrobbles before 1970 in each Client. If a Client has some, the export waits. On the Job page, select one of these for that Client:
 
-* **Send anyway**: the export sends the Plays before 1970. Plays that the service already has are sent again.
+<Aside type="tip" title="Last.fm Imports">
+
+Last.fm timestamps Plays it has no date for under 1 Jan 1970. Scrobbles copied from older software, or from very old Last.fm imports, may be dated like this.
+
+</Aside>
+
+The export sends undated bursts (1 Jan 1970) without a duplicate check. So, before it sends them, the export looks for undated scrobbles in each Client. If a Client has some, the export waits. On the Job page, select one of these for that Client:
+
+* **Send anyway**: the export sends the undated Plays. Plays that the service already has are sent again.
   * <Badge text="Warning" size="small" variant="caution" /> This is essentially "YOLO, ignore all checks and send it." Re-exporting the same data again, or using another mirror with duplicate data, sent to the same client will absolutely result in duplicates
-* **Skip Plays before 1970**: the export does not send Plays before 1970 to that Client.
+* **Skip undated Plays**: the export does not send undated Plays to that Client.
 
 :::caution
 Some services do not accept Plays dated in 1970. Each of these Plays then fails, and the export stops after too many failures in a row.
@@ -180,7 +187,7 @@ Some services do not accept Plays dated in 1970. Each of these Plays then fails,
 <summary>More about this option</summary>
 
 * The Plays of a burst look like duplicates of each other. A service can also have too many Plays near 1 Jan 1970 to compare. This is why these Plays get no duplicate check.
-* If **Skip bad timestamps** is also on, the export still skips Plays before 2 Jan 1970 that are not in a burst.
+* If **Skip bad timestamps** is also on, the export still skips undated Plays that are not in a burst.
 * Koito cannot find a scrobble dated at exactly 00:00:00 on 1 Jan 1970, you will need to use this option for this scenario
 
 </details>
