@@ -1,0 +1,682 @@
+{
+  "version": 1,
+  "listenSeq": 1,
+  "profile": {
+    "position": "precise",
+    "positionTolerance": 3,
+    "staleAfter": 30,
+    "orphanedAfter": 50,
+    "scrobbles": true
+  },
+  "scrobbleThresholds": {},
+  "stateBefore": {
+    "tracker": "NoDevice-SingleUser-1796922043811",
+    "activity": "unknown",
+    "reportedStatus": "unknown",
+    "link": "fresh",
+    "nextSeq": 1
+  },
+  "plays": [
+    {
+      "data": {
+        "track": {
+          "name": "Night Drive"
+        },
+        "artists": [
+          {
+            "name": "The Examples"
+          }
+        ],
+        "album": {
+          "name": "Mellon Collie And The Infinite Sadness"
+        },
+        "duration": 120,
+        "playDate": "2026-12-10T17:00:43.527Z",
+        "listenedFor": 172
+      },
+      "meta": {
+        "source": "Lastfm",
+        "seenAt": "2026-12-10T17:00:43.810Z",
+        "url": {
+          "web": "https://example.com",
+          "origin": "https://example.com"
+        }
+      }
+    }
+  ],
+  "entries": [
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:00.000Z",
+          "status": "playing",
+          "position": 0,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Started listen #1 (new)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:00.000Z",
+        "createdAt": 1767268800,
+        "position": 0,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:10.000Z",
+          "status": "playing",
+          "position": 10,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 0s playing, 10s elapsed, predicted 10s, observed 10s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:10.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:10.000Z",
+        "createdAt": 1767268810,
+        "position": 10,
+        "listenedDuration": 10,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:20.000Z",
+          "status": "playing",
+          "position": 20,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 10s playing, 10s elapsed, predicted 20s, observed 20s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:20.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:20.000Z",
+        "createdAt": 1767268820,
+        "position": 20,
+        "listenedDuration": 20,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:30.000Z",
+          "status": "playing",
+          "position": 30,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 20s playing, 10s elapsed, predicted 30s, observed 30s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:30.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:30.000Z",
+        "createdAt": 1767268830,
+        "position": 30,
+        "listenedDuration": 30,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:40.000Z",
+          "status": "playing",
+          "position": 40,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 30s playing, 10s elapsed, predicted 40s, observed 40s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:40.000Z",
+        "createdAt": 1767268840,
+        "position": 40,
+        "listenedDuration": 40,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:00:50.000Z",
+          "status": "playing",
+          "position": 15,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Seeked backward (anchor 40s playing, 10s elapsed, predicted 50s, observed 15s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:00:50.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:00:50.000Z",
+        "createdAt": 1767268850,
+        "position": 15,
+        "listenedDuration": 40,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:00.000Z",
+          "status": "playing",
+          "position": 25,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 15s playing, 10s elapsed, predicted 25s, observed 25s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:00.000Z",
+        "createdAt": 1767268860,
+        "position": 25,
+        "listenedDuration": 50,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:10.000Z",
+          "status": "paused",
+          "position": 35,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 25s playing, 10s elapsed, predicted 35s, observed 35s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:10.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:10.000Z",
+        "createdAt": 1767268870,
+        "position": 35,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "paused",
+          "calculated": "paused",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:20.000Z",
+          "status": "paused",
+          "position": 35,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Played part of the elapsed time (anchor 35s not playing, 10s elapsed, predicted 35s, observed 35s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:20.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:20.000Z",
+        "createdAt": 1767268880,
+        "position": 35,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "paused",
+          "calculated": "paused",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:30.000Z",
+          "status": "paused",
+          "position": 35,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Played part of the elapsed time (anchor 35s not playing, 10s elapsed, predicted 35s, observed 35s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:30.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:30.000Z",
+        "createdAt": 1767268890,
+        "position": 35,
+        "listenedDuration": 60,
+        "status": {
+          "reported": "paused",
+          "calculated": "paused",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:40.000Z",
+          "status": "playing",
+          "position": 40,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Played part of the elapsed time (anchor 35s not playing, 10s elapsed, predicted 35s, observed 40s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:40.000Z",
+        "createdAt": 1767268900,
+        "position": 40,
+        "listenedDuration": 65,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:01:50.000Z",
+          "status": "playing",
+          "position": 50,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 40s playing, 10s elapsed, predicted 50s, observed 50s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:01:50.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:01:50.000Z",
+        "createdAt": 1767268910,
+        "position": 50,
+        "listenedDuration": 75,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:00.000Z",
+          "status": "playing",
+          "position": 60,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 50s playing, 10s elapsed, predicted 60s, observed 60s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:00.000Z",
+        "createdAt": 1767268920,
+        "position": 60,
+        "listenedDuration": 85,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:10.000Z",
+          "status": "playing",
+          "position": 70,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 60s playing, 10s elapsed, predicted 70s, observed 70s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:10.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:10.000Z",
+        "createdAt": 1767268930,
+        "position": 70,
+        "listenedDuration": 95,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:20.000Z",
+          "status": "playing",
+          "position": 80,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 70s playing, 10s elapsed, predicted 80s, observed 80s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:20.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:20.000Z",
+        "createdAt": 1767268940,
+        "position": 80,
+        "listenedDuration": 105,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:30.000Z",
+          "status": "playing",
+          "position": 90,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 80s playing, 10s elapsed, predicted 90s, observed 90s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:30.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:30.000Z",
+        "createdAt": 1767268950,
+        "position": 90,
+        "listenedDuration": 115,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:40.000Z",
+          "status": "playing",
+          "position": 100,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 90s playing, 10s elapsed, predicted 100s, observed 100s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:40.000Z",
+        "createdAt": 1767268960,
+        "position": 100,
+        "listenedDuration": 125,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:02:50.000Z",
+          "status": "playing",
+          "position": 110,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 100s playing, 10s elapsed, predicted 110s, observed 110s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:00:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:02:50.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:02:50.000Z",
+        "createdAt": 1767268970,
+        "position": 110,
+        "listenedDuration": 135,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:03:00.000Z",
+          "status": "playing",
+          "position": 0,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Track reached its end and started over (anchor 110s playing, 10s elapsed, predicted 120s, observed 0s, tolerance 3.2s, duration 120s)",
+        "Ended listen #1 (loop) after 145s",
+        "Started listen #2 (loop, repeat of previous listen)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:03:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:03:00.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:03:00.000Z",
+        "createdAt": 1767268980,
+        "position": 0,
+        "listenedDuration": 0,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:03:10.000Z",
+          "status": "playing",
+          "position": 10,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 0s playing, 10s elapsed, predicted 10s, observed 10s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:03:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:03:10.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:03:10.000Z",
+        "createdAt": 1767268990,
+        "position": 10,
+        "listenedDuration": 10,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    },
+    {
+      "input": {
+        "kind": "observation",
+        "observation": {
+          "at": "2026-01-01T12:03:20.000Z",
+          "status": "playing",
+          "position": 20,
+          "playIndex": 0
+        }
+      },
+      "notes": [
+        "Continued playing (anchor 10s playing, 10s elapsed, predicted 20s, observed 20s, tolerance 3.2s)"
+      ],
+      "player": {
+        "platformId": "NoDevice-SingleUser",
+        "playFirstSeenAt": "2026-01-01T12:03:00.000Z",
+        "playLastUpdatedAt": "2026-01-01T12:03:20.000Z",
+        "playerLastUpdatedAt": "2026-01-01T12:03:20.000Z",
+        "createdAt": 1767269000,
+        "position": 20,
+        "listenedDuration": 20,
+        "status": {
+          "reported": "playing",
+          "calculated": "playing",
+          "stale": false,
+          "orphaned": false
+        },
+        "playIndex": 0
+      }
+    }
+  ],
+  "listenStartIndex": 0
+}

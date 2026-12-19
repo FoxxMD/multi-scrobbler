@@ -2,7 +2,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import type EventEmitter from "events";
 import SpotifyWebApi from "spotify-web-api-node";
 import request from 'superagent';
-import { type BrainzMeta, COMPONENT_AUTH_TYPE, SCROBBLE_TS_SOC_END, SCROBBLE_TS_SOC_START, type ScrobbleTsSOC } from "../../core/Atomic.ts";
+import { type BrainzMeta, COMPONENT_AUTH_TYPE, SCROBBLE_TS_SOC_END, type ScrobbleTsSOC } from "../../core/Atomic.ts";
 import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import { combinePartsToString, truncateStringToLength } from "../../core/StringUtils.ts";
 import { creditIsrc, isrcMeta, nameToCredit, withMetadata } from "../../core/MusicMetadata.ts";
@@ -178,7 +178,9 @@ export default class SpotifySource extends MemoryPositionalSource implements Pag
               delete (obj.item as SpotifyApi.TrackObjectFull).album.available_markets;  
             }
 
-            scrobbleTsSOC = SCROBBLE_TS_SOC_START;
+            // the tracked listen built from this play is scrobbled at its end, like Spotify's history (getMyRecentlyPlayedTracks) does.
+            // Set here, not on poll results, so listens ended by a cleanup tick get it too
+            scrobbleTsSOC = SCROBBLE_TS_SOC_END;
             played_at = dayjs(timestamp);
             artists = art;
             name = n;
@@ -398,13 +400,7 @@ export default class SpotifySource extends MemoryPositionalSource implements Pag
                 plays.push(currPlay);
             }
         }
-        const newPlays = await this.processRecentPlays(plays);
-        // hint that scrobble timestamp source of truth should be when the track ended (player changed tracks)
-        // rather than when we first saw the track
-        //
-        // this is because Spotify play history (getMyRecentlyPlayedTracks) timestamps based on end of play
-        // and when we backlog we want timestamps to be as accurate as possible
-        return newPlays.map(x => ({...x, meta: {...x.meta, scrobbleTsSOC: SCROBBLE_TS_SOC_END}}))
+        return await this.processRecentPlays(plays);
     }
 
     getPaginatedUnitOfTime(): dayjs.ManipulateType {

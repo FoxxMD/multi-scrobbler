@@ -26,6 +26,8 @@ export interface PlayerProps {
     nowPlaying?: boolean
     sot?: SOURCE_SOT_TYPES
     playbackReporting?: boolean
+    /** Show `data` exactly as given, with no live counters. For a player that is not live, IE a replay being scrubbed */
+    frozen?: boolean
 }
 
 const bufferExplanation = (<>
@@ -43,7 +45,8 @@ export const ChakraPlayer = (props: PlayerProps) => {
         data,
         nowPlaying = false,
         sot = SOURCE_SOT.PLAYER,
-        playbackReporting
+        playbackReporting,
+        frozen = false
     } = props;
 
     const {
@@ -96,7 +99,7 @@ export const ChakraPlayer = (props: PlayerProps) => {
         // but cannot use interval id in useEffect or it causes circular dependencies since we set intervalId here too
         // so clear inside the set state function (bad) using the previous data argument, before returning new value
         let interval: number | undefined;
-        if(!isNowPlaying && data.status?.calculated === 'playing' && data.position !== undefined && !data.status?.stale && !data.status?.orphaned) {
+        if(!frozen && !isNowPlaying && data.status?.calculated === 'playing' && data.position !== undefined && !data.status?.stale && !data.status?.orphaned) {
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setProgressBuffer(data.position);
             interval = window.setInterval(() => {
@@ -113,7 +116,7 @@ export const ChakraPlayer = (props: PlayerProps) => {
                 }
                 return interval;
             });
-        } else if(isNowPlaying) {
+        } else if(isNowPlaying && !frozen) {
             interval = window.setInterval(() => {
                 // force now playing-only player to re-render
                 // so we can stop rendering it if it passes expiration date
@@ -137,7 +140,7 @@ export const ChakraPlayer = (props: PlayerProps) => {
             }
         }
         return () => clearInterval(interval);
-    },[setProgressBuffer, data, setIntervalId, setLastUpdated, isNowPlaying]);
+    },[setProgressBuffer, data, setIntervalId, setLastUpdated, isNowPlaying, frozen]);
 
     if(expiration !== undefined && dayjs().isAfter(dayjs(expiration))) {
         return null;

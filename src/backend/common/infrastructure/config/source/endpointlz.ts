@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, maxBodySizeSchema, type EnvSourceSchema} from "./index.ts";
+import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, inferredProgressDataSchema, maxBodySizeSchema, type EnvSourceSchema} from "./index.ts";
 import { envMetaNormalize } from "../../../../utils/ZodUtils.ts";
 
 export const listenbrainzEndpointDataSchema = z.object({
@@ -39,6 +39,7 @@ export const listenbrainzEndpointDataSchema = z.object({
         description: "The listenbrainz \"username\" to associate with this Source"
     }),
     ...commonSourceDataSchema.shape,
+    ...inferredProgressDataSchema.shape,
 });
 
 export const listenbrainzEndpointOptionsSchema = z.object({

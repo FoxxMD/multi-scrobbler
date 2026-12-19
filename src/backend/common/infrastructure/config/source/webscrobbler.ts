@@ -1,5 +1,5 @@
 import * as z from "zod";
-import {commonSourceConfigSchema, commonSourceDataSchema, type EnvSourceSchema} from "./index.ts";
+import {commonSourceConfigSchema, commonSourceDataSchema, inferredProgressDataSchema, type EnvSourceSchema} from "./index.ts";
 import { envMetaNormalize, transformSplitMaybeString } from "../../../../utils/ZodUtils.ts";
 
 export const webScrobblerDataSchema = z.object({
@@ -42,6 +42,7 @@ export const webScrobblerDataSchema = z.object({
         description: "Only allow scrobbling from specific WebScrobbler Connectors",
         examples: ["mixcloud", "soundcloud", "bandcamp"]
     }),
+    ...inferredProgressDataSchema.shape,
     ...commonSourceDataSchema.shape,
 });
 

@@ -277,6 +277,29 @@ describe('Detects duplicate and unique scrobbles from client recent history', fu
                 assert.isFalse((await testScrobbler.alreadyScrobbled(repeatPlay))[0]);
             });
 
+            // https://github.com/FoxxMD/multi-scrobbler/issues/691
+            it('Is not detected as duplicate of a scrobble this client sent for a separate listen of the same player', async function () {
+                const recent = normalizePlays(normalizedWithDur, {
+                    initialDate: firstPlayDate,
+                    defaultMeta: {source: 'jellyfin'}
+                });
+                await using testScrobbler = await generateTestScrobbler();
+                // the service's copy has no listen provenance
+                testScrobbler.testRecentScrobbles = recent;
+                const first = recent[recent.length - 1];
+                const withListen = (play: PlayObject, seq: number): PlayObject => ({...play, meta: {...play.meta, listen: {tracker: 'player-1', seq, startReason: 'new', basis: 'observed'}}});
+
+                // played again right after itself, with another track skipped in between so it is not flagged as a repeat
+                const again = withListen(clone(first), 2);
+                again.data.playDate = first.data.playDate!.add(first.data.duration! + 2, 's');
+                assert.isTrue((await testScrobbler.alreadyScrobbled(again))[0]);
+
+                await testScrobbler.addScrobbled([withListen(first, 1)]);
+                assert.isFalse((await testScrobbler.alreadyScrobbled(again))[0]);
+                // the same listen sent again is still a duplicate
+                assert.isTrue((await testScrobbler.alreadyScrobbled(withListen(clone(first), 1)))[0]);
+            });
+
             it('Is not detected as duplicate when play date matches fuzzy and play source SOT is history', async function () {
 
                 const play = generatePlay({

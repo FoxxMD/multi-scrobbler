@@ -19,6 +19,7 @@ import { JobDetailRoutable } from './components/jobs/JobDetail';
 import { JobCreateFetchable } from './components/jobs/JobCreate';
 import { MirrorDetailRoutable, MirrorListFetchable } from './components/mirrors/Mirrors';
 import { Toaster } from './components/Toaster';
+import { PlayerReplayViewer } from './components/playerReplay/PlayerReplayViewer';
 import { AuthGate, LoginForm, LogOut, SetPasswordForm } from './components/auth/Auth';
 import { useHasAccess } from './auth/authClient';
 import type { PropsWithChildren } from 'react';
@@ -105,6 +106,10 @@ const routesNested: RouteObject[] = [
         {
             path: "mirrors/:mirrorId",
             element: <MSErrorBoundary><MirrorDetailRoutable/></MSErrorBoundary>
+        },
+        {
+            path: "replay",
+            element: <Container p="0" boxSize="full" maxWidth="4xl"><MSErrorBoundary><PlayerReplayViewer/></MSErrorBoundary></Container>
         },
         {
             path: "login",

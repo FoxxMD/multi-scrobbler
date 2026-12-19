@@ -60,13 +60,13 @@ export default class MalojaSource extends MemorySource {
         this.setStatus('Checking for new Plays');
         await this.processRecentPlays([]);
         const resp = await this.api.getPaginatedTimeRangeListens({limit, cursor: 0});
-        return resp.data.map((x) => ({...x, meta: {...x.meta, parsedFrom: PARSED_FROM.history}}));
+        return resp.data.map((x) => ({...x, meta: {...x.meta, sourceSOT: SOURCE_SOT.HISTORY, parsedFrom: PARSED_FROM.history}}));
     }
 
     getUpstreamRecentlyPlayed = async (options: RecentlyPlayedOptions = {}): Promise<PlayObject[]> => {
         try {
             const resp = await this.api.getPaginatedTimeRangeListens({limit: 20, cursor: 0});
-            return resp.data;
+            return resp.data.map((x) => ({...x, meta: {...x.meta, sourceSOT: SOURCE_SOT.HISTORY}}));
         } catch (e) {
             throw e;
         }

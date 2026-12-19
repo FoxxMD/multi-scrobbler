@@ -1,6 +1,6 @@
 import * as z from "zod";
 import {pollingOptionsSchema} from "../common.ts";
-import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, type EnvSourceSchema} from "./index.ts";
+import {commonSourceConfigSchema, commonSourceDataSchema, commonSourceOptionsSchema, inferredHistoryProgressDataSchema, type EnvSourceSchema} from "./index.ts";
 
 export const innertubeOptionsSchema = z.object({
     /**
@@ -93,6 +93,7 @@ export const ytMusicDataSchema = z.object({
         description: "Additional options for authorization and tailoring YTM client.\n\nYou can pass *any* properties from ytjs.dev `SessionOptions` here, even if they are undocumented."
     }),
     ...pollingOptionsSchema.shape,
+    ...inferredHistoryProgressDataSchema.shape,
     ...commonSourceDataSchema.shape,
 });
 

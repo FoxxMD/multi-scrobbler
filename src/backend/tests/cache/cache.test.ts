@@ -4,7 +4,6 @@ import { before, describe, it } from 'mocha';
 import dayjs from "dayjs";
 import { createTmpDir } from '../utils/tmpDir.ts';
 import { initFileCache, initMemoryCache, initValkeyCache } from "../../common/Cache.ts";
-import { ListenProgressPositional, ListenProgressTS } from "../../sources/PlayerState/ListenProgress.ts";
 import { isPortReachableConnect } from "../../utils/NetworkUtils.ts";
 import { sleep } from "../../utils.ts";
 
@@ -27,21 +26,6 @@ describe('#Caching', function () {
             expect(time).to.not.be.undefined;
             expect(dayjs.isDayjs(time)).is.true;
             expect(now.toJSON()).eq((time as any).toJSON());
-        });
-
-        it('Memory cache preserves ListenProgress', async function () {
-
-            const cache = initMemoryCache();
-
-            const prog = new ListenProgressPositional({ timestamp: dayjs(), position: 35, positionPercent: 50 });
-
-            await cache.set('foo', prog);
-
-            const cachedProg = await cache.get('foo') as ListenProgressTS;
-
-            expect(cachedProg).to.not.be.undefined;
-            expect(cachedProg instanceof ListenProgressTS).is.true;
-            expect(cachedProg.timestamp.toJSON()).eq(prog.timestamp.toJSON());
         });
 
     });

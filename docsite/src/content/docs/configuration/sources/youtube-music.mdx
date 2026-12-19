@@ -185,6 +185,25 @@ Only one of these methods needs to be used.
     </TabItem>
 </Tabs>
 
+### Inferred Progress
+
+YouTube Music adds a track to your history as soon as it starts, however briefly it plays. By default this Source scrobbles every track that appears in history.
+
+With `inferProgress` enabled in `data`, Multi-scrobbler instead assumes a track that appears in history has just started and plays to the end, unless another track appears after it. It shows the track as Now Playing with an estimated position and decides itself when the track is scrobbled, using this Source's [scrobble thresholds](/configuration/sources#scrobble-thresholds). A track replaced before it passes the threshold is not scrobbled.
+
+* Pauses are not visible in history
+* A track that is already playing when Multi-scrobbler (or this Source) starts is not scrobbled, it is only used as the starting point for history
+* A track repeated with nothing played in between is only counted once
+* The start time is only as accurate as your polling `interval`
+
+```json title="config.json"
+{
+  "data": {
+    "inferProgress": true
+  }
+}
+```
+
 ## Configuration
 
 <DetailsAdmo type="tip" summary="Session Options">

@@ -6,15 +6,19 @@ import clone from "clone";
 import AppleMusicSource from "../../sources/AppleMusicSource.ts";
 import EventEmitter from "events";
 import { generatePlay, generatePlays } from '../../../core/tests/utils/PlayTestUtils.ts';
+import type { PlayObject } from '../../../core/PlaySchema.ts';
 import type { AppleMusicSourceConfig } from '../../common/infrastructure/config/source/applemusic.ts';
 import { sleep } from '../../utils.ts';
 import dayjs from 'dayjs';
+import MockDate from 'mockdate';
+import { after } from 'mocha';
 
 chai.use(asPromised);
 
 const createAppleMusicSource = async (opts?: {
     config?: any
     emitter?: EventEmitter
+    ctor?: typeof AppleMusicSource
 }) => {
     const {
         config = {
@@ -26,10 +30,11 @@ const createAppleMusicSource = async (opts?: {
                 logDiff: true
             }
         },
-        emitter = new EventEmitter
+        emitter = new EventEmitter,
+        ctor = AppleMusicSource
     } = opts || {};
     
-    const source = new AppleMusicSource('test', config as AppleMusicSourceConfig, { localUrl: new URL('https://example.com'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test' }, emitter);
+    const source = new ctor('test', config as AppleMusicSourceConfig, { localUrl: new URL('https://example.com'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test' }, emitter);
     
     await source.buildDatabase();
     await source.buildTransformRules();
@@ -320,5 +325,103 @@ describe('Apple Music - Format Play Object', function () {
             expect(play.data.track?.name).to.equal('SONG E');
             expect(play.data.artists?.map(x => x.name)).to.deep.equal(['ARTIST E']);
         }
+    });
+});
+
+
+class ObservableAppleMusic extends AppleMusicSource {
+    get scrobblesFromPlayer() { return this.playerProfile.scrobbles; }
+    /** What the API returns on the next fetch */
+    history: PlayObject[] = [];
+    constructor(...args: ConstructorParameters<typeof AppleMusicSource>) {
+        super(...args);
+        this.getTracks = async () => this.history;
+    }
+}
+
+describe('Apple Music - Inferred Progress', function () {
+
+    after(() => MockDate.reset());
+
+    const startSource = async (inferProgress = true) => {
+        const source = await createAppleMusicSource({config: {data: {token: 'mock-token', mediaUserToken: 'mock-media', inferProgress}}, ctor: ObservableAppleMusic}) as ObservableAppleMusic;
+        const history = generatePlays(20, {duration: 200});
+        // hydrate history like onPollPostAuthCheck, then start polling so only plays that appear later are new
+        source.history = history;
+        await source.getRecentlyPlayed();
+        source.polling = true;
+        return {source, history};
+    }
+
+    const poll = async (source: ObservableAppleMusic, history: PlayObject[], at: dayjs.Dayjs) => {
+        MockDate.set(at.toDate());
+        source.history = history;
+        return await source.getRecentlyPlayed();
+    }
+
+    it('scrobbles a play once it passes the threshold, when the next play appears in history', async function () {
+        const {source, history} = await startSource();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+
+        // a new play in history does not scrobble yet, it has only just started
+        expect(await poll(source, [first, ...history], start)).length(0);
+        expect(source.players.size).eq(1);
+
+        const discovered = await poll(source, [second, first, ...history], start.add(120, 's'));
+        expect(discovered).length(1);
+        expect(discovered[0].data.track?.name).eq(first.data.track?.name);
+        expect(discovered[0].data.listenedFor).closeTo(120, 1);
+        expect(discovered[0].meta.listen?.basis).eq('inferred');
+    });
+
+    it('does not scrobble a play that was skipped', async function () {
+        const {source, history} = await startSource();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+
+        await poll(source, [first, ...history], start);
+        expect(await poll(source, [second, first, ...history], start.add(10, 's'))).length(0);
+    });
+
+    it('does not scrobble a skipped play when it appears in history with the next play', async function () {
+        const {source, history} = await startSource();
+        const start = dayjs();
+        const first = generatePlay({duration: 200});
+        const skipped = generatePlay({duration: 200});
+        const third = generatePlay({duration: 200});
+
+        await poll(source, [first, ...history], start);
+        // first plays for 200s with nothing new in history
+        for(let t = 30; t <= 200; t += 30) {
+            await poll(source, [first, ...history], start.add(t, 's'));
+        }
+        // skipped (3s) then third appear together
+        const discovered = await poll(source, [third, skipped, first, ...history], start.add(205, 's'));
+        expect(discovered.map(x => x.data.track?.name)).to.not.include(skipped.data.track?.name);
+    });
+
+    it('does not scrobble a skipped play that appears with the next play on the first poll', async function () {
+        const {source, history} = await startSource();
+        const skipped = generatePlay({duration: 200});
+        const second = generatePlay({duration: 200});
+        const discovered = await poll(source, [second, skipped, ...history], dayjs().add(5, 's'));
+        expect(discovered).length(0);
+    });
+
+    it('does not start listens when hydrating history', async function () {
+        const {source} = await startSource();
+        expect(source.players.size).eq(0);
+    });
+
+    it('returns history plays and does not use players when inferProgress is not enabled', async function () {
+        const {source, history} = await startSource(false);
+        expect(source.scrobblesFromPlayer).eq(false);
+        const first = generatePlay({duration: 200});
+        const plays = await poll(source, [first, ...history], dayjs());
+        expect(plays).length(1);
+        expect(source.players.size).eq(0);
     });
 });

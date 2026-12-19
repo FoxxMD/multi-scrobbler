@@ -1,6 +1,7 @@
 import type {EventEmitter} from "events";
 import type {InternalConfig} from "../common/infrastructure/Atomic.ts";
 import type {LibrefmSourceConfig} from "../common/infrastructure/config/source/librefm.ts";
+import { SOURCE_SOT } from "../../core/Atomic.ts";
 import LastfmSource from "./LastfmSource.ts";
 import LastfmApiClient, { LIBREFM_HOST, LIBREFM_PATH } from "../common/vendor/LastfmApiClient.ts";
 import type {LastfmData} from "../common/infrastructure/config/client/lastfm.ts";
@@ -30,7 +31,7 @@ export default class LibrefmSource extends LastfmSource {
     protected async doBuildInitData(): Promise<true | string | undefined> {
         const {logger, ...internalRest} = this.internalOptions
         this.api = new LastfmApiClient(this.name, {...this.config.data, rateLimit: {points: 1, duration: 1}}, {type: 'librefm', ...internalRest, logger: this.logger});
-        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger);
+        this.getScrobblesForTimeRange = createGetScrobblesForTimeRangeFunc(this.api, this.api.logger, SOURCE_SOT.HISTORY);
         return await this.api.initialize();
     }
 }

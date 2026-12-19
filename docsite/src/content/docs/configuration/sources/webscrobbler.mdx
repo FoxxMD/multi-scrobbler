@@ -95,6 +95,24 @@ This affects **only** MS's behavior and does not affect the general connector be
 
 :::
 
+### Inferred Progress
+
+By default this Source scrobbles every scrobble it receives and only uses "now playing" events to show what is playing.
+
+With `inferProgress` enabled in `data`, Multi-scrobbler instead assumes each "now playing" or scrobble event starts a playthrough that plays to the end of the track, unless another event replaces it first. It shows the track's estimated position and decides itself when the track is scrobbled, using this Source's [scrobble thresholds](/configuration/sources#scrobble-thresholds). A track replaced before it passes the threshold is not scrobbled.
+
+* `inferProgressOffset` - how far into a track (`0` to `1`) your player sends its scrobble, used when a scrobble does not include when the track started. Default `0.5`
+* Pauses are only known if your player sends them, and repeating a track is only counted if your player sends an event for each playthrough
+
+```json title="config.json"
+{
+  "data": {
+    "inferProgress": true,
+    "inferProgressOffset": 0.5
+  }
+}
+```
+
 ## Configuration
 
 <Config config="WebScrobblerSourceConfig" fileContent={JsonConfig} name="webscrobbler">

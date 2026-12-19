@@ -160,6 +160,10 @@ export const NAV_LINKS: SideNavProps[] = [
             {
                 title: 'Mirrors',
                 url: '/mirrors'
+            },
+            {
+                title: 'Player Replay',
+                url: '/replay'
             }
         ]
     },

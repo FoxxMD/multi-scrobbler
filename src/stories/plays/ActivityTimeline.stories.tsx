@@ -8,6 +8,8 @@ import { generatePlayApiCommonDetailed } from "../../core/tests/utils/apiFixture
 import { generatePlayWithLifecycle, playWithLifecycleScrobble } from "../../core/tests/utils/fixtures.js";
 import { asJsonPlayObject } from '../../core/PlayMarshalUtils.js';
 import { diffObjects } from '../../core/DataUtils.js';
+import { parseReplay } from '../../client/components/playerReplay/replayModel.js';
+import repeatAndSeek from '../fixtures/replays/repeat-and-seek.json';
 
 const submitted = {track: 'Our Wave', artists: ['Chris Lake with Bonobo ft. Alexis Roberts']};
 const parseChanges = (artists: string[]) => ({submitted, patch: diffObjects(submitted, {track: 'Our Wave', artists})});
@@ -212,4 +214,23 @@ export const ParseWithReference = meta.story({
     }
   }
   ],
+});
+
+/** A Play discovered from a player carries the tracker's replay as debug data */
+export const PlayerReplay = meta.story({
+    loaders: [
+    async () => {
+      const {play: playGenerated, steps} = generatePlayWithLifecycle();
+      const play = asJsonPlayObject(playGenerated);
+      const activity = generatePlayApiCommonDetailed({
+        playOpts: [{play}],
+        inputOpts: [{play}],
+        steps
+      });
+      return {
+        activity: {...activity, events: [{eventName: 'playerReplay' as const, playId: 1, data: parseReplay(repeatAndSeek)}, ...(activity.events ?? [])]}
+      };
+    }
+    ],
+    args: {collapsibleOpen: true},
 });

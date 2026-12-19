@@ -9,16 +9,13 @@ import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import { isNodeNetworkException } from "../common/errors/NodeErrors.ts";
 import { UpstreamError } from "../common/errors/UpstreamError.ts";
 import { DEFAULT_RETRY_MULTIPLIER, type FormatPlayObjectOptions, type InternalConfig, type PlayerStateDataMaybePlay } from "../common/infrastructure/Atomic.ts";
-import type {ComponentAuthType, PlayPlatformId} from '../../core/Atomic.ts';
+import type {ComponentAuthType} from '../../core/Atomic.ts';
 import type {SubSonicSourceConfig} from "../common/infrastructure/config/source/subsonic.ts";
 import { getSubsonicResponse, type EntryData, type OpenSubsonicExtensionsResponse, type SubsonicNowPlayingResponse, type SubsonicGetSongResponse, type SubsonicResponse, type SubsonicResponseCommon } from "../common/vendor/subsonic/interfaces.ts";
 import { removeDuplicates } from "../utils.ts";
 import { findCauseByFunc } from "../utils/ErrorUtils.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.ts";
-import { SubsonicPlayerState } from './PlayerState/SubsonicPlayerState.ts';
-import type {PlayerStateOptions} from './PlayerState/AbstractPlayerState.ts';
-import type {Logger} from '@foxxmd/logging';
 import { baseFormatPlayObj } from '../utils/PlayTransformUtils.ts';
 import { noRetryOnUpstreamError, tryApiCall } from '../utils/RequestUtils.ts';
 import { nameToCredit, creditsToNames, withImage } from "../../core/MusicMetadata.ts";
@@ -423,7 +420,6 @@ export class SubsonicSource extends MemoryPositionalSource {
         return {...entry, artists: extra.artists, albumArtists: extra.albumArtists, coverArt: entry.coverArt ?? extra.coverArt};
     }
 
-    getNewPlayer = (logger: Logger, id: PlayPlatformId, opts: PlayerStateOptions) => new SubsonicPlayerState(logger, id, opts);
 
     public getApiData(): SubsonicSourceApiJson {
         return {

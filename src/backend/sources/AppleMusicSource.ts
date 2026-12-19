@@ -2,11 +2,13 @@ import dayjs, { type Dayjs } from "dayjs";
 import type EventEmitter from "events";
 import pMap from 'p-map';
 import { MusicKit, type MeHistoryRecentlyPlayedTracksProps, type Song } from "node-musickit-api";
-import { COMPONENT_AUTH_TYPE, type ComponentAuthType } from "../../core/Atomic.ts";
+import { COMPONENT_AUTH_TYPE, SOURCE_SOT, type ComponentAuthType } from "../../core/Atomic.ts";
 import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import type { InternalConfig } from "../common/infrastructure/Atomic.ts";
 import type { AppleMusicSourceConfig } from "../common/infrastructure/config/source/applemusic.ts";
-import AbstractSource, { type RecentlyPlayedOptions } from "./AbstractSource.ts";
+import type { RecentlyPlayedOptions } from "./AbstractSource.ts";
+import MemorySource from "./MemorySource.ts";
+import { eventSourceProfile } from "./PlayerTracker/profiles.ts";
 import { creditIsrc, isrcMeta, nameToCredit, withMetadata } from "../../core/MusicMetadata.ts";
 import { namesToCredits } from "../../core/MusicMetadata.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
@@ -31,7 +33,7 @@ export interface HistoryConsistencyResult {
     reason?: string;
 }
 
-export default class AppleMusicSource extends AbstractSource {
+export default class AppleMusicSource extends MemorySource {
 
     private readonly MAX_HISTORY_KEPT = 3;
     private readonly POLL_TRACK_LIMIT = 20;
@@ -54,6 +56,8 @@ export default class AppleMusicSource extends AbstractSource {
         this.canPoll = true;
         this.canBacklog = false;
         this.supportsUpstreamRecentlyPlayed = true;
+        this.playerSourceOfTruth = SOURCE_SOT.HISTORY;
+        this.playerProfile = eventSourceProfile(config.data);
     }
 
     protected async doBuildInitData(): Promise<true | string | undefined> {
@@ -159,10 +163,11 @@ export default class AppleMusicSource extends AbstractSource {
 
     getRecentlyPlayed = async (options: RecentlyPlayedOptions = {}) => {
         const plays = await this.getTracks(this.POLL_TRACK_LIMIT);
-        return this.parseRecentAgainstResponse(plays).plays;
+        const newPlays = this.parseRecentAgainstResponse(plays).plays;
+        return this.config.data?.inferProgress === true ? await this.observeHistoryPlays(newPlays) : newPlays;
     }
 
-    private getTracks = async (limit: number): Promise<PlayObject[]> => {
+    protected getTracks = async (limit: number): Promise<PlayObject[]> => {
         const clampedLimit = Math.max(1, Math.min(this.UPSTREAM_TRACK_LIMIT, Math.round(limit)));
         const result = await this.musicKit.me.history.getRecentlyPlayedTracks({ limit: clampedLimit as MeHistoryRecentlyPlayedTracksProps["limit"], types: ["songs", "library-songs"] });
         if (result.error) {
