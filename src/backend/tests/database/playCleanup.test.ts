@@ -6,6 +6,11 @@ import { fixtureCreateComponent, fixtureCreatePlay } from '../utils/databaseFixt
 import { DrizzlePlayRepository } from '../../common/database/drizzle/repositories/PlayRepository.ts';
 import { transientDb } from '../utils/TransientTestUtils.ts';
 import type { RetentionOptions } from '../../common/infrastructure/config/database.ts';
+import { loggerTest } from '@foxxmd/logging';
+import type { DbConcrete } from '../../common/database/drizzle/drizzleUtils.ts';
+import { WildcardEmitter } from '../../common/WildcardEmitter.ts';
+import type { MSBackendEventMap } from '../../common/infrastructure/MSBackendEventMap.ts';
+import { TestSource } from '../source/TestSource.ts';
 
 const days = (n: number) => dayjs.duration(n, 'days');
 
@@ -17,6 +22,21 @@ const retention = (opts: Partial<RetentionOptions> = {}): RetentionOptions => ({
 });
 
 const transformData = [{stageName: 'a', stageType: 'user', hook: 'preCompare', source: 'x', inputs: [{type: 'musicbrainz', input: {secret: 'raw'}}]}];
+
+let sharedDb: DbConcrete;
+
+/** Both components use one database, as they do in the app */
+class SharedDbSource extends TestSource {
+    protected override async getDatabase() {
+        return sharedDb;
+    }
+}
+
+const startSource = async (id: string, retention: {deleteAfter?: number, compactAfter?: number} = {}) => {
+    const source = new SharedDbSource('spotify', id, {id, options: {retention}}, {localUrl: new URL('https://example.com'), configDir: 'fake', dataDir: 'fake', logger: loggerTest, version: 'test'}, new WildcardEmitter<MSBackendEventMap>());
+    await source.initialize();
+    return source;
+}
 
 const seed = async (age: number, state: 'scrobbled' | 'failed' | 'duped' | 'queued' = 'scrobbled') => {
     const db = await transientDb();
@@ -76,6 +96,35 @@ describe('Play cleanup', function () {
             await repo.retentionCleanup('client', {...retention(), componentId: component.id});
 
             const play = await db.query.plays.findFirst({where: {id: row.id}});
+            expect(play).not.eq(undefined);
+            expect(play?.compacted).eq(null);
+        });
+    });
+
+    describe('component retention cleanup', function () {
+
+        it("deletes and compacts only the component's own plays", async function () {
+            sharedDb = await transientDb();
+            const day = 24 * 60 * 60;
+            const other = await startSource('other');
+            const deletes = await startSource('deletes', {deleteAfter: day});
+            const compacts = await startSource('compacts', {compactAfter: day});
+            const at = dayjs().subtract(2, 'days');
+            const seedPlay = async (componentId: number) => {
+                const [row] = await sharedDb.insert(plays).values({...fixtureCreatePlay({state: 'discovered', componentId}), seenAt: at, updatedAt: at}).returning();
+                await sharedDb.insert(playInputs).values({playId: row.id, play: row.play, data: {raw: true}});
+                return row;
+            };
+            const otherPlay = await seedPlay(other.componentId);
+            const deletedPlay = await seedPlay(deletes.componentId);
+            const compactedPlay = await seedPlay(compacts.componentId);
+
+            await deletes.retentionCleanup();
+            await compacts.retentionCleanup();
+
+            expect(await sharedDb.query.plays.findFirst({where: {id: deletedPlay.id}})).eq(undefined);
+            expect((await sharedDb.query.plays.findFirst({where: {id: compactedPlay.id}}))?.compacted).eq('input-transform');
+            const play = await sharedDb.query.plays.findFirst({where: {id: otherPlay.id}});
             expect(play).not.eq(undefined);
             expect(play?.compacted).eq(null);
         });
