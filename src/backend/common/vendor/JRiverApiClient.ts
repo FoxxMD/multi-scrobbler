@@ -68,6 +68,8 @@ export interface Info {
     Name: string
     Status: string
     FileKey: string
+    // custom fields requested with the `Fields` query param
+    [key: string]: string | number | undefined
 }
 
 export interface Zones {
@@ -160,8 +162,13 @@ export class JRiverApiClient extends AbstractApiClient {
         }
     }
 
-    getInfo = async (zoneId: string = '-1') => {
-        return await this.callApi<Info>(request.get(`${this.url}Playback/Info`).query({Zone: zoneId}));
+    getInfo = async (zoneId: string = '-1', fields: string[] = []) => {
+        const req = request.get(`${this.url}Playback/Info`).query({Zone: zoneId});
+        if (fields.length > 0) {
+            // Playback/Info returns any field name (including custom library fields) listed here
+            req.query({Fields: fields.join(',')});
+        }
+        return await this.callApi<Info>(req);
     }
 
     getZones = async () => {

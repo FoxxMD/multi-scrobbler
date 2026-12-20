@@ -5,7 +5,8 @@
     "data": {
       "url": "0.0.0.0",
       "username": "auser",
-      "password": "apassword"
+      "password": "apassword",
+      "fieldsPreset": "picard"
     },
     "enable": true
   }

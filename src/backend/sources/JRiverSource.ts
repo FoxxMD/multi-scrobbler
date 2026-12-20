@@ -5,13 +5,38 @@ import { URL } from "url";
 import { COMPONENT_AUTH_TYPE, type ComponentAuthType } from "../../core/Atomic.ts";
 import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import type {FormatPlayObjectOptions, InternalConfig} from "../common/infrastructure/Atomic.ts";
-import type {JRiverSourceConfig} from "../common/infrastructure/config/source/jriver.ts";
+import type {JRiverFields, JRiverSourceConfig} from "../common/infrastructure/config/source/jriver.ts";
 import { type Info, JRiverApiClient, PLAYER_STATE } from "../common/vendor/JRiverApiClient.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
-import { nameToCredit } from "../../core/MusicMetadata.ts";
-import { namesToCredits } from "../../core/MusicMetadata.ts";
+import { creditsWithIds, isrcMeta, mbMeta, nameToCredit, namesToCredits } from "../../core/MusicMetadata.ts";
+import { parseArtistCredits } from "../utils/StringUtils.ts";
+
+/** Field names that match Picard's default tag names */
+export const JRIVER_FIELDS_PRESETS: Record<string, JRiverFields> = {
+    picard: {
+        recordingMbid: 'MUSICBRAINZ_TRACKID',
+        releaseMbid: 'MUSICBRAINZ_ALBUMID',
+        artistMbids: 'MUSICBRAINZ_ARTISTID',
+        artists: 'ARTISTS',
+        isrc: 'ISRC'
+    }
+};
+
+/**
+ * Combine a fields preset with user-supplied field names.
+ *
+ * User values win over the preset and a field explicitly set to `undefined` does not erase a preset value.
+ * */
+export const resolveJRiverFields = (data: {fields?: JRiverFields, fieldsPreset?: string} = {}): JRiverFields => {
+    const preset = data.fieldsPreset !== undefined ? JRIVER_FIELDS_PRESETS[data.fieldsPreset] : undefined;
+    const defined = Object.fromEntries(Object.entries(data.fields ?? {}).filter(([, val]) => val !== undefined)) as JRiverFields;
+    return {...preset, ...defined};
+};
+
+// JRiver list fields (artists, multi-value tags) are semi-colon separated
+const splitList = (val: string): string[] => val.split(';').map(x => x.trim()).filter(x => x !== '');
 
 export class JRiverSource extends MemoryPositionalSource {
     declare config: JRiverSourceConfig;
@@ -21,6 +46,9 @@ export class JRiverSource extends MemoryPositionalSource {
     client: JRiverApiClient;
     clientReady: boolean = false;
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
+
+    /** Resolved custom field names to request from JRiver and read metadata from */
+    fields: JRiverFields;
 
     constructor(name: any, config: JRiverSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
         const {
@@ -33,9 +61,12 @@ export class JRiverSource extends MemoryPositionalSource {
 
         const {
             data: {
-                url = 'http://localhost:52199/MCWS/v1/'
+                url = 'http://localhost:52199/MCWS/v1/',
+                fields,
+                fieldsPreset,
             } = {},
         } = config;
+        this.fields = resolveJRiverFields({fields, fieldsPreset});
         this.url = JRiverSource.parseConnectionUrl(url);
         this.client = new JRiverApiClient(name, {...data, url: this.url.toString()}, {logger: this.logger});
         this.requiresAuth = true;
@@ -86,8 +117,8 @@ export class JRiverSource extends MemoryPositionalSource {
         }
     }
 
-    static formatPlayObj(obj: Info, options: FormatPlayObjectOptions & {version?: string} = {}): PlayObject {
-        const {newFromSource = true} = options;
+    static formatPlayObj(obj: Info, options: FormatPlayObjectOptions & {version?: string, fields?: JRiverFields, ignoreSemicolonDelimiter?: boolean} = {}): PlayObject {
+        const {newFromSource = true, fields = {}, ignoreSemicolonDelimiter = false} = options;
 
         const {
             Artist,
@@ -100,15 +131,44 @@ export class JRiverSource extends MemoryPositionalSource {
             ZoneName,
         } = obj;
 
-        const artists = Artist === null || Artist === undefined ? [] : [Artist];
+        /** Read a custom field as a non-empty string */
+        const infoString = (key?: string): string | undefined => {
+            if (key === undefined) {
+                return undefined;
+            }
+            const val = obj[key];
+            if (typeof val !== 'string') {
+                return undefined;
+            }
+            const trimmed = val.trim();
+            return trimmed === '' ? undefined : trimmed;
+        };
+        const artistStr = infoString(fields.artists) ?? Artist;
+        let artists: string[] = [];
+        if (artistStr !== undefined && artistStr.trim() !== '') {
+            if (ignoreSemicolonDelimiter) {
+                artists = [artistStr];
+            } else {
+                const parsed = parseArtistCredits(artistStr, [';']);
+                if (parsed !== undefined) {
+                    artists = [parsed.primary, ...(parsed.secondary ?? [])].map(x => x.trim()).filter(x => x !== '');
+                }
+            }
+        }
+
+        const artistMbidStr = infoString(fields.artistMbids);
+        const recordingMbid = infoString(fields.recordingMbid);
+        const releaseMbid = infoString(fields.releaseMbid);
+        const isrc = infoString(fields.isrc);
+
         const album = Album === null || Album === '' ? undefined : Album;
         const length = Number.parseInt(DurationMS.toString()) / 1000;
 
         const play: PlayObjectMinimal = {
             data: {
-                track: nameToCredit(Name),
-                album: nameToCredit(album),
-                artists: namesToCredits(artists),
+                track: nameToCredit(Name, mbMeta(recordingMbid, 'recording'), isrcMeta(isrc)),
+                album: nameToCredit(album, mbMeta(releaseMbid, 'release')),
+                artists: creditsWithIds(namesToCredits(artists), artistMbidStr !== undefined ? splitList(artistMbidStr) : undefined, 'musicbrainz', 'artist'),
                 duration: Math.round(length),
                 playDate: dayjs()
             },
@@ -135,7 +195,8 @@ export class JRiverSource extends MemoryPositionalSource {
 
         //should it use zones?
         //const zoneResp = await this.client.getZones();
-        const infoResp = await this.client.getInfo();
+        const fieldNames = [...new Set(Object.values(this.fields).filter((x): x is string => x !== undefined))];
+        const infoResp = await this.client.getInfo('-1', fieldNames);
         const {
             body: {
                 data,
@@ -144,7 +205,11 @@ export class JRiverSource extends MemoryPositionalSource {
         if(data !== undefined) {
             const {State} = data;
             if(State !== PLAYER_STATE.STOPPED) {
-                play = [JRiverSource.formatPlayObj(data, {version: this.client.version})];
+                play = [JRiverSource.formatPlayObj(data, {
+                    version: this.client.version,
+                    fields: this.fields,
+                    ignoreSemicolonDelimiter: this.config.data.ignoreSemicolonDelimiter ?? false
+                })];
             }
         }
 
