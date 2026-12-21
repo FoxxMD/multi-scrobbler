@@ -11,6 +11,7 @@ import { rockskyStageSchema } from "./rocksky/RockskyTransformerUtil.ts";
 import { spotifyStageSchema } from "./spotify/SpotifyTransformerUtil.ts";
 import { coverArtArchiveStageSchema } from "./coverartarchive/CoverArtArchiveTransformerUtil.ts";
 import { matchStageSchema } from "./match/MatchTransformerUtil.ts";
+import { jsonExtStageSchema } from "./jsonext/JsonExtTransformerUtil.ts";
 
 /** Every Stage usable in a Hook. Each Stage's schema lives next to its Transformer -- add new Stages here. */
 export const stageSchema = z.discriminatedUnion('type', [
@@ -20,7 +21,8 @@ export const stageSchema = z.discriminatedUnion('type', [
     rockskyStageSchema,
     spotifyStageSchema,
     coverArtArchiveStageSchema,
-    matchStageSchema
+    matchStageSchema,
+    jsonExtStageSchema
 ]).meta({title: 'Stage'});
 
 export type Stage = z.output<typeof stageSchema>;

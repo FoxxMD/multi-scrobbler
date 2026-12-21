@@ -14,6 +14,7 @@ import { configFromEnv as rsConfigFromEnv } from "./rocksky/RockskyTransformerUt
 import { configFromEnv as caaConfigFromEnv } from "./coverartarchive/CoverArtArchiveTransformerUtil.ts";
 import type { RockskyTransformerConfig } from "./rocksky/RockskyTransformerUtil.ts";
 import { configFromEnv as spotifyConfigFromEnv, type SpotifyTransformerConfig } from "./spotify/SpotifyTransformerUtil.ts";
+import type { JsonExtTransformerConfig } from "./jsonext/JsonExtTransformerUtil.ts";
 import type { CovertArtArchiveTransformerConfig } from "./coverartarchive/CoverArtArchiveTransformerUtil.ts";
 import { asMetadataProvider, type AggregateMetadataResponse, type MetadataProvider } from "../metadataProviders/MetadataProviderUtils.ts";
 import type { AlbumSearchResult, ArtistSearchResult, MetadataSearchStreamLine, TrackDataCreditBase, TrackSearchResult } from "../../../core/Api.ts";
@@ -158,6 +159,10 @@ export default class TransformerManager {
             case 'match': {
                 const MatchTransformer = (await import("./match/MatchTransformer.ts")).default;
                 t = new MatchTransformer({ ...config }, {logger: tLogger, regexCache: this.cache.regexCache, cache: this.cache.cacheTransform});
+            }   break;
+            case 'json-ext': {
+                const JsonExtTransformer = (await import("./jsonext/JsonExtTransformer.ts")).default;
+                t = new JsonExtTransformer({ ...config as JsonExtTransformerConfig }, {logger: tLogger, regexCache: this.cache.regexCache, cache: this.cache.cacheTransform});
             }   break;
             default:
                 throw new Error(`No transformer of type '${config.type}' exists.`);
