@@ -538,7 +538,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                             </RadioGroup.Root>}
                                         />
                                         <Separator my="1"/>
-                                        <DataIssueChecks job={{...burstModeOptions(values.bursts), exportSkipBadTimestamps: values.exportSkipBadTimestamps, exportUpstreamCheck: values.upstreamCheck}}/>
+                                        <DataIssueChecks job={{exportCollapseBursts: values.bursts !== 'send', exportKeepEpochBursts: values.bursts === 'keepEpoch', exportSkipBadTimestamps: values.exportSkipBadTimestamps, exportUpstreamCheck: values.upstreamCheck}}/>
                                     </Stack>
                                 </Stack>
                                 <Collapsible.Root>

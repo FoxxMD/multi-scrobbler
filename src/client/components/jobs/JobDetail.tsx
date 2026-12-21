@@ -386,7 +386,7 @@ export const ExportTarget = (props: { job: JobApiJson, target: JobTargetApiJson 
             {target.skipped > 0 ? <Text textStyle="sm" color="fg.muted">{target.skipped.toLocaleString()} were not sent because of the data issue options.</Text> : undefined}
             {runtime?.waiting !== undefined ? <Text textStyle="sm" color="fg.warning">{runtime.waiting}</Text> : undefined}
             {runtime?.epochPlays !== undefined && target.epochDecision === null ? <EpochDecisionButtons job={job} target={target}/> : undefined}
-            {job.exportKeepEpochBursts && target.epochDecision !== null ? <Text textStyle="sm" color="fg.muted">{EPOCH_DECISION_TEXT[target.epochDecision]}</Text> : undefined}
+            {job.exportCollapseBursts && job.exportKeepEpochBursts && target.epochDecision !== null ? <Text textStyle="sm" color="fg.muted">{EPOCH_DECISION_TEXT[target.epochDecision]}</Text> : undefined}
             {target.status !== 'running' && target.status !== 'completed' && queuedLeft > 0 ? <Text textStyle="sm" color="fg.muted">{queuedLeft.toLocaleString()} queued Plays will still be sent to the Client.</Text> : undefined}
             {target.status === 'running' && target.breaker.failedInARow > 0 ? <Text textStyle="sm" color="fg.warning">{target.breaker.failedInARow} failed in a row, the export stops at {Math.max(job.exportQueueLimit, 10)}.</Text> : undefined}
             {target.error !== null && target.status === 'failed' ? <ErrorAlert error={target.error}/> : undefined}

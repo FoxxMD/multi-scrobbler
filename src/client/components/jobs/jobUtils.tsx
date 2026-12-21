@@ -261,4 +261,6 @@ export const DataIssueChecks = (props: { job: DataIssueChecksJob }) => {
         {checks.badTimestamps !== undefined ? <Text textStyle="xs" color="fg.muted">Bad timestamps in bursts: {checks.badTimestamps}</Text> : undefined}
     </Stack>;
 };
-export const burstModeOptions = (mode: BurstMode): Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'> => ({exportCollapseBursts: mode !== 'send', exportKeepEpochBursts: mode === 'keepEpoch'});
+export const burstModeOptions = (mode: BurstMode): Partial<Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'>> =>
+    // the stored keepEpoch choice is kept when collapse is off, it is ignored then
+    mode === 'send' ? {exportCollapseBursts: false} : {exportCollapseBursts: true, exportKeepEpochBursts: mode === 'keepEpoch'};
