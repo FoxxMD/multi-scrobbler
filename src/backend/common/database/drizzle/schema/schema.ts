@@ -284,6 +284,8 @@ export const jobs = sqliteTable("jobs", {
   exportCollapseBursts: integer({mode: 'boolean'}).notNull().default(false),
   // true (with exportCollapseBursts) => bursts before 2 Jan 1970 are kept whole and plays before then are sent without a dupe check
   exportKeepEpochBursts: integer({mode: 'boolean'}).notNull().default(false),
+  // true => exports send every mirror play without dupe checks or data issue options, those stay stored and are ignored
+  exportYolo: integer({mode: 'boolean'}).notNull().default(false),
   // raw stage config snapshot (always a list), parsed again when exporting
   transformOptions: text({ mode: 'json' }).$type<unknown[]>(),
   transformSource: text({ mode: 'json' }).$type<JobTransformSource>(),

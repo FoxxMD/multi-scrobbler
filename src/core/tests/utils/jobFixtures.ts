@@ -80,6 +80,7 @@ export const generateJobApiJson = (data: Partial<JobApiJson> = {}): JobApiJson =
         exportOrder: 'asc',
         exportQueueLimit: 20,
         exportUpstreamCheck: true,
+        exportYolo: false,
         exportDiscarded: false,
         exportSkipBadTimestamps: false,
         exportCollapseBursts: false,

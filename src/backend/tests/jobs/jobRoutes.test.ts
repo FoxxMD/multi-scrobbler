@@ -455,6 +455,15 @@ describe('Job API', function () {
             expect(notCollapsed.status).eq(201);
             expect(notCollapsed.body).to.deep.include({exportCollapseBursts: false, exportKeepEpochBursts: true});
 
+            // YOLO mode is stored next to the data issue options, which are not touched
+            const yolo = await createWithTargets(app, {targets: [7], exportYolo: true, upstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            expect(yolo.status).eq(201);
+            expect(yolo.body).to.deep.include({exportYolo: true, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            const yoloOff = await request(app).patch(`/api/jobs/${yolo.body.id}`).send({exportYolo: false});
+            expect(yoloOff.body).to.deep.include({exportYolo: false, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            const yoloBack = await request(app).patch(`/api/jobs/${yolo.body.id}`).send({exportYolo: true});
+            expect(yoloBack.body).to.deep.include({exportYolo: true, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+
             const listed = (await request(app).get('/api/jobs')).body as JobApiJson[];
             expect(listed[0].targets.map(x => x.componentId)).eql([7]);
         });

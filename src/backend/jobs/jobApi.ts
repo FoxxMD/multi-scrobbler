@@ -74,6 +74,7 @@ export const toJobApiJson = (job: JobSelect, mirror: PlayMirrorSelect, opts: {co
     exportSkipBadTimestamps: job.exportSkipBadTimestamps,
     exportCollapseBursts: job.exportCollapseBursts,
     exportKeepEpochBursts: job.exportKeepEpochBursts,
+    exportYolo: job.exportYolo,
     targets: (opts.targets ?? []).map(x => toJobTargetApiJson(x, opts.resolveClient?.(x.componentId), opts.records?.get(x.componentId))),
     mirrorPlaysInRange: opts.mirrorPlaysInRange ?? 0,
     importStatus: job.importStatus,
