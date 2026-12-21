@@ -1314,11 +1314,16 @@ describe('Play Transforms', function () {
             calls: StageHandleOptions[] = [];
             fetches = 0;
             byComponent = false;
+            outcome: PlayObject['meta']['stageOutcome'];
             public cacheByComponent() { return this.byComponent; }
             public async getTransformerData(): Promise<any> { this.fetches++; return 'data'; }
             protected async doHandle(parts: any, play: PlayObject, transformData: string, opts?: StageHandleOptions): Promise<PlayObject> {
                 this.calls.push(opts ?? {});
-                return clone(play);
+                const p = clone(play);
+                if(this.outcome !== undefined) {
+                    p.meta.stageOutcome = this.outcome;
+                }
+                return p;
             }
         }
 
@@ -1359,6 +1364,16 @@ describe('Play Transforms', function () {
                 await b.comp.transformPlay(play, TRANSFORM_HOOK.preCompare);
                 expect(t.fetches, `byComponent=${byComponent}`).eq(byComponent ? 2 : 1);
             }
+        });
+
+        it('Lets a stage set its own outcome', async function () {
+            const stub = new StubTransformer({type: 'match', name: 'test'}, {logger: loggerTest, cache: memorycache()});
+            stub.outcome = {flowResult: 'stop', actionResult: 'review', actionReason: 'x'};
+            const {comp} = await build([{type: 'match'}, {type: 'match'}], stub);
+            const {play, steps} = await comp.transformPlay(generatePlay(), TRANSFORM_HOOK.preCompare, {useCachedResult: false});
+            expect(steps).length(1);
+            expect(steps[0]).deep.include({flowResult: 'stop', actionResult: 'review', actionReason: 'x'});
+            expect(play.meta.stageOutcome).is.undefined;
         });
     });
 
