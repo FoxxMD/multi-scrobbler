@@ -3,7 +3,7 @@ import chai, { expect } from 'chai';
 import asPromised from 'chai-as-promised';
 import { before, describe, it } from 'mocha';
 import { generateArtistCredits, generatePlay, generateTealPlayRecord, withBrainz } from "../../../core/tests/utils/PlayTestUtils.ts";
-import { listRecordToPlay } from "../../common/vendor/teal/TealApiClient.ts";
+import { listRecordToPlay, uriToMbid } from "../../common/vendor/teal/TealApiClient.ts";
 import { playToRecord } from "../../common/vendor/teal/TealApiClient.ts";
 import dayjs from 'dayjs';
 import TealScrobbler from '../../scrobblers/TealfmScrobbler.ts';
@@ -36,9 +36,9 @@ describe('#tealfm Record to Play', function() {
         const [rec, {tid, did}] = generateTealPlayRecord();
         const play = listRecordToPlay(rec);
 
-        expect(creditMbid(play.data.album, 'release')).eq(rec.value.releaseMbId);
-        expect(creditMbid(play.data.track, 'recording')).eq(rec.value.recordingMbId);
-        expect(creditIds(play.data.artists, 'musicbrainz', 'artist')).eql(rec.value.artists!.map(x => x.artistMbId));
+        expect(creditMbid(play.data.album, 'release')).eq(uriToMbid(rec.value.releaseMbId));
+        expect(creditMbid(play.data.track, 'recording')).eq(uriToMbid(rec.value.recordingMbId));
+        expect(creditIds(play.data.artists, 'musicbrainz', 'artist')).eql(rec.value.artists!.map(x => uriToMbid(x.artistMbId)));
         expect(creditIsrc(play?.data.track)).eq(rec.value.isrc);
     });
 

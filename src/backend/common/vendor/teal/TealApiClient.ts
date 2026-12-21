@@ -152,6 +152,9 @@ export class TealApiAuthenticatedClient extends AbstractTealApiClient {
     }
 }
 
+/** Teal records store MBIDs as `mbid:<uuid>` URIs, our metadata (and Listenbrainz) need the bare uuid */
+export const uriToMbid = (uri: string | undefined): string | undefined => uri?.replace(/^mbid:/, '');
+
 export const recordToPlay = (record: TealPlayRecord, options: RecordOptions = {}): PlayObject => {
     const artists = record.artists ?? [];
     let musicService: string | undefined;
@@ -169,11 +172,11 @@ export const recordToPlay = (record: TealPlayRecord, options: RecordOptions = {}
 
     const play: PlayObjectMinimal = {
         data: {
-            track: nameToCredit(record.trackName, mbMeta(record.recordingMbId, 'recording'), isrcMeta(record.isrc)),
-            artists: artists.filter(x => x.artistName !== undefined).map(x => nameToCredit(x.artistName, mbMeta(x.artistMbId, 'artist'))),
+            track: nameToCredit(record.trackName, mbMeta(uriToMbid(record.recordingMbId), 'recording'), isrcMeta(record.isrc)),
+            artists: artists.filter(x => x.artistName !== undefined).map(x => nameToCredit(x.artistName, mbMeta(uriToMbid(x.artistMbId), 'artist'))),
             duration: record.duration,
             playDate: dayjs(record.playedTime),
-            album: nameToCredit(record.releaseName, mbMeta(record.releaseMbId, 'release')),
+            album: nameToCredit(record.releaseName, mbMeta(uriToMbid(record.releaseMbId), 'release')),
         },
         meta: {
             source: 'tealfm',
