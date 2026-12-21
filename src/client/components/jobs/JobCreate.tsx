@@ -529,7 +529,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                         </HStack>
                                         <form.Field
                                             name="bursts"
-                                            children={(field) => <RadioGroup.Root size="sm" value={field.state.value} onValueChange={(d) => field.handleChange(d.value as BurstMode)}>
+                                            children={(field) => <RadioGroup.Root size="sm" value={field.value} onValueChange={(d) => field.handleChange(d.value as BurstMode)}>
                                                 <Stack gap="1" ps="2">
                                                     {BURST_MODES.map(x => <RadioGroup.Item key={x} value={x}>
                                                         <RadioGroup.ItemHiddenInput/><RadioGroup.ItemIndicator/><RadioGroup.ItemText>{BURST_MODE_LABELS[x]}</RadioGroup.ItemText>
