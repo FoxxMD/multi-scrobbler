@@ -15,6 +15,7 @@ import { Cacheable } from "cacheable";
 import type { LifecycleStep, QueueContext } from "../../../core/Atomic.ts";
 import type { PlayMatchResult, PlayObject } from "../../../core/PlaySchema.ts";
 import TransformerManager from "../../common/transforms/TransformerManager.ts";
+import type { StageHandleOptions } from "../../common/transforms/AbstractTransformer.ts";
 import type AbstractTransformer from "../../common/transforms/AbstractTransformer.ts";
 import { transientCache } from "../utils/TransientTestUtils.ts";
 import dayjs from "dayjs";
@@ -1303,6 +1304,40 @@ describe('Play Transforms', function () {
             expect(res.data.map(x => x.score)).eql([90, 50, 10]);
             expect(res.errors.map(x => x.service)).eql(['rocksky']);
             expect(res.errors[0].error.message).eq('rocksky is down');
+        });
+    });
+
+
+    describe('Stage handling options', function () {
+
+        class StubTransformer extends MatchTransformer {
+            calls: StageHandleOptions[] = [];
+            public async getTransformerData(): Promise<any> { return 'data'; }
+            protected async doHandle(parts: any, play: PlayObject, transformData: string, opts?: StageHandleOptions): Promise<PlayObject> {
+                this.calls.push(opts ?? {});
+                return clone(play);
+            }
+        }
+
+        const build = async (hooks: object[], stub?: StubTransformer, tmanager = new TestTransformerManager(loggerTest, transientCache())) => {
+            if(!tmanager.hasTransformerConfigByIdentifiers('match', 'test')) { tmanager.addTransformerConfig({type: 'match', name: 'test'}); }
+            const t = stub ?? new StubTransformer({type: 'match', name: 'test'}, {logger: loggerTest, cache: memorycache()});
+            // @ts-expect-error protected, test injection
+            tmanager.transformers.set('match', new Map([['test', t]]));
+            const comp = createTestComponent({transformManager: tmanager, options: {playTransform: {preCompare: hooks as any}}});
+            await comp.buildTransformRules();
+            return {comp, t: t as StubTransformer, tmanager};
+        }
+
+        it('Passes useCachedResult and component to the transformer', async function () {
+            const {comp, t} = await build([{type: 'match'}]);
+            const play = generatePlay();
+            await comp.transformPlay(play, TRANSFORM_HOOK.preCompare);
+            expect(t.calls[0].useCachedResult).eq(true);
+            expect(t.calls[0].component).deep.include({uid: comp.getUid(), type: comp.type, mode: (comp as any).componentType});
+
+            await comp.transformPlay(generatePlay(), TRANSFORM_HOOK.preCompare, {useCachedResult: false});
+            expect(t.calls[1].useCachedResult).eq(false);
         });
     });
 
