@@ -1,7 +1,7 @@
 import { Alert, Badge, Button, Card, Link as ChakraLink, DataList, Flex, Heading, HStack, SkeletonText, Stack, Text } from '@chakra-ui/react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { BAD_TIMESTAMP_BEFORE_MS, BURST_MAX_GAP_MS, BURST_MIN_PLAYS, type JobApiJson, type MirrorIssueGroupJson, type MirrorIssueSummaryJson } from "../../../core/Job";
 import { fetchMirrorIssuePage, tanQueries } from "../../queries";
 import { ActivitySummary } from "../ActivityDetail";

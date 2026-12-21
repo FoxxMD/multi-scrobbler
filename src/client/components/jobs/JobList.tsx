@@ -1,6 +1,6 @@
 import { Box, Button, Card, Container, Flex, Heading, HStack, LinkBox, LinkOverlay, SkeletonText, Stack, Text, Wrap } from '@chakra-ui/react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import type { JobApiJson } from "../../../core/Job";
 import { tanQueries } from "../../queries";
 import { ErrorAlert } from "../ErrorAlert";

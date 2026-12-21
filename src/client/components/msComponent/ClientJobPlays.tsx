@@ -2,7 +2,7 @@ import { CloseButton, createOverlay, Dialog, Link as ChakraLink, Portal, Skeleto
 import { useSSEAnyEvent, useSSEContext } from "@flamefrontend/sse-runtime-react";
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ky from 'ky';
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { asCleanupSseEvent, asJobSseEvent, type MsSseEvent } from "../../../core/Api";
 import type { CleanupAction, ClientJobPlaysSummaryJson, JobCleanupProgressJson } from "../../../core/Job";
 import { tanQueries } from "../../queries";

@@ -7,7 +7,7 @@ import {
   type BadgeProps,
   Badge
 } from "@chakra-ui/react"
-import { Link as RouterLink } from "react-router";
+import { Link as RouterLink } from "react-router-dom";
 import { ExternalLinkIconRaw } from "./icons/ChakraIcons"
 import { useHasAccess } from "../auth/authClient";
 

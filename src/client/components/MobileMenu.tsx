@@ -7,7 +7,7 @@ import {
     type BreakpointName,
 } from "@chakra-ui/react";
 import React, { useEffect, useState, type ComponentProps } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation } from 'react-router-dom';
 import { MenuButton, XIcon } from "./icons/ChakraIcons";
 import { NAV_LINKS, SideNavItems } from "./SideNav";
 import { useHasAccess } from "../auth/authClient";

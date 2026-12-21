@@ -1,7 +1,7 @@
 import React, { type ComponentProps, Fragment } from "react"
 import { Stack, Heading, Separator, HStack, Flex, Badge, Card,  LinkOverlay, LinkBox } from '@chakra-ui/react';
 import { type ComponentCommonApiJson, type ComponentsApiJson, isComponentClientApiJson, isComponentSourceApiJson, type MsSseEvent, asSseEvent } from "../../../core/Api.js";
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { TextMuted } from "../TextMuted.js";
 import { capitalize } from "../../../core/StringUtils.js";
 import { ChevronRightButton, IdleIcon } from "../icons/ChakraIcons.js";

@@ -1,6 +1,6 @@
 import { Box, Flex, Heading, HStack, IconButton, Image, LinkBox, LinkOverlay, Stack, Status, Switch, Text } from '@chakra-ui/react';
 import React, { type ComponentProps, type PropsWithChildren } from "react";
-import { Link as RouterLink } from 'react-router';
+import { Link as RouterLink } from 'react-router-dom';
 import { VersionNext } from "../Version";
 import { MobileSidebarNav } from "./MobileMenu";
 import { TextMuted } from "./TextMuted";

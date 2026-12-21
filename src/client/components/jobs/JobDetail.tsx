@@ -5,7 +5,7 @@ import { useSSEAnyEvent, useSSEContext } from "@flamefrontend/sse-runtime-react"
 import { asCleanupSseEvent, asJobSseEvent, type MsSseEvent } from "../../../core/Api";
 import { useState, type ReactNode } from 'react';
 import { LuCheck, LuPencil, LuX } from 'react-icons/lu';
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { type CleanupAction, EXPORT_QUEUE_LIMIT_MAX, type JobApiJson, type JobMetricsApiJson, type JobTargetApiJson, jobExportTimings } from "../../../core/Job";
 import { ChakraClip } from "../ChakraClipboard";
 import { capitalize } from "../../../core/StringUtils";

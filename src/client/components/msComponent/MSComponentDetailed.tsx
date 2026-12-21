@@ -15,7 +15,7 @@ import {
     useSSEContext,
     useSSEAnyEvent
 } from "@flamefrontend/sse-runtime-react";
-import { Link } from "react-router";
+import { Link } from "react-router-dom";
 import { CountIndicatorStreamable, DateIndicatorStreamable, DeadLetterIndicatorStreamable, QueuedIndicatorStreamable, JobsStatStreamable, JobPlaysStatStreamable, StaticStat } from "./Stats.js";
 import { ListContainerFilterable } from "../playActivity/ActivityList.js";
 import { useParams } from "react-router-dom";
