@@ -328,6 +328,18 @@ SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt < ${BAD_TIMEST
     }
 
     /**
+     * Ids of the plays from `from` to `to` (inclusive, ms) that are in a burst, IE what an export sending bursts as they are sends without a dupe check.
+     * Only reads the plays near that span, so it is cheap enough for every page of an export.
+     * */
+    burstIdsBetween = async (args: {mirrorId: number, from: number, to: number}): Promise<number[]> => {
+        // runs are cut at the edges of what is read, so read far enough around the span that a play in it always has its burst neighbours
+        const margin = BURST_MIN_PLAYS * BURST_MAX_GAP_MS;
+        const rows = await this.db.all<{id: number}>(sql`${this.mirrorIssueRuns(args.mirrorId, [args.from - margin, args.to + margin])}
+SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt >= ${args.from} AND playedAt <= ${args.to}`);
+        return rows.map(x => x.id);
+    }
+
+    /**
      * Changes whenever plays are added to or removed from the mirror. Cheap (index only).
      * shortcut: misses deleting the newest play then inserting the same number (rowid reuse), add a mirror write counter if that matters
      * */

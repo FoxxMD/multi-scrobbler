@@ -116,7 +116,7 @@ export const MirrorIssuesPreview = (props: { mirrorId: number, range?: [number, 
 }
 
 const exportIssuesText = (job: Pick<JobApiJson, 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'>): string => {
-    const keep = job.exportCollapseBursts && job.exportKeepEpochBursts ? ' Bursts before 1970 are sent whole.' : '';
+    const keep = job.exportCollapseBursts && job.exportKeepEpochBursts ? ' Undated bursts are sent whole.' : '';
     if (job.exportSkipBadTimestamps && job.exportCollapseBursts) {
         return `Exports skip bad timestamps and send one Play per burst.${keep}`;
     }

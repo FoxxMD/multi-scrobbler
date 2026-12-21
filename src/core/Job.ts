@@ -258,7 +258,7 @@ export const BAD_TIMESTAMP_BEFORE_MS = 86_400_000;
 /** Plays of the same track and artists at most this far apart (ms) are in one burst. Real repeat listens are a track length apart */
 export const BURST_MAX_GAP_MS = 2000;
 /** fewest Plays in a burst */
-export const BURST_MIN_PLAYS = 3;
+export const BURST_MIN_PLAYS = 2;
 
 /** Mirror Plays timestamped more than this (ms) after their row was created (seenAt, when imported) have an invalid timestamp */
 export const BAD_TIMESTAMP_FUTURE_MS = 86_400_000;
@@ -431,7 +431,7 @@ export const jobCreateSchema = z.object({
     upstreamCheck: z.boolean().default(true).meta({description: "Clients fetch scrobbles from their service to skip ones it already has. false only skips scrobbles the Client already has in the database, which is much faster for large exports but can duplicate scrobbles that reached the service some other way"}),
     exportDiscarded: z.boolean().default(false).meta({description: "true => scrobbles that the job's transforms discard are added to each Client in the discarded state, without scrobbling them. false => they are not sent to the Clients"}),
     exportSkipBadTimestamps: z.boolean().default(false).meta({description: 'true => mirror scrobbles with a bad timestamp (see the mirror data issues) are not sent to the Clients'}),
-    exportCollapseBursts: z.boolean().default(false).meta({description: 'true => only the first scrobble of each burst (see the mirror data issues), in export order, is sent to the Clients. Exports wait for the import to finish'}),
+    exportCollapseBursts: z.boolean().default(false).meta({description: 'true => only the first scrobble of each burst (see the mirror data issues), in export order, is sent to the Clients. Exports wait for the import to finish. false => every scrobble of a burst is sent, without a dupe check since they look like duplicates of each other'}),
     exportKeepEpochBursts: z.boolean().default(false).meta({description: 'Only with exportCollapseBursts. true => bursts before 2 Jan 1970 (IE play counts copied from older software) are sent whole and every scrobble before 2 Jan 1970 is sent without a dupe check. Each Client is first checked for scrobbles before 2 Jan 1970, if it has some the export waits for a decision (send or skip) for that Client'}),
     start: z.boolean().default(false).meta({description: 'Start the import and all exports once created'}),
 }).refine(x => !x.exportKeepEpochBursts || x.exportCollapseBursts, {message: 'exportKeepEpochBursts needs exportCollapseBursts', path: ['exportKeepEpochBursts']}).meta({title: 'Create Job'});

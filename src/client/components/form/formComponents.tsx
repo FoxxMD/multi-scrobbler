@@ -14,14 +14,17 @@ export const FormCheckbox = <T extends boolean | undefined>({
   field,
   label,
   helperText,
-  disabled
+  disabled,
+  size
 }: {
   field: ReactFormField<T>
   label: string | ReactNode
   helperText?: ReactNode
   disabled?: boolean
+  size?: 'sm'
 }) => <Field.Root invalid={field.errors.length > 0} disabled={disabled}>
     <Checkbox.Root
+        size={size}
         checked={field.value ?? false}
         onCheckedChange={(details) => field.handleChange(!!details.checked as T)}
         onBlur={field.handleBlur}

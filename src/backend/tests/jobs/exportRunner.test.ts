@@ -270,7 +270,7 @@ describe('Job export runner', function () {
         }
         await exportTask(runner, target.id);
         const labels = {job: String(job.id), name: 'fake'};
-        expect([...await stagesOf(exportStageSeconds, labels)]).to.have.members(['page_read', 'job_transform', 'queue_play', 'stats', 'pass']);
+        expect([...await stagesOf(exportStageSeconds, labels)]).to.have.members(['page_read', 'burst_read', 'job_transform', 'queue_play', 'stats', 'pass']);
         const waits = (await exportWaitSeconds.get()).values.filter(x => x.labels.job === String(job.id));
         expect(waits.find(x => x.labels.reason === 'Client queue is full')?.value).greaterThan(0);
     });
@@ -429,6 +429,52 @@ describe('Job export runner', function () {
                 expect((await targetRepo.getById(target.id))!).to.include({status: 'completed', exported: 2, skipped: 4});
             });
         }
+
+        it('sends bursts as they are without a dupe check, across pages', async function () {
+            const {runner, target, targetRepo, client, historical, mirror} = await setup({timestamps: [], rangeTo: 30_000, coverage: [[0, 30_000]], order: 'asc', limit: 2, upstreamCheck: false});
+            await insertTrack(historical, mirror.id, 'B', [5000, 6000, 7000]);
+            await insertTrack(historical, mirror.id, 'X', [20_000]);
+            await runner.startExport(target.id);
+            await until(() => runner.runtime.exports[target.id]?.waiting === 'Client queue is full');
+            client.process();
+            await until(() => client.queued.length === 4);
+            client.process();
+            await exportTask(runner, target.id);
+            // the Client's dupe check would match the plays of the burst to each other
+            const burst = ['B', {upstreamCheck: false, dupeCheck: false}];
+            expect(client.queued.map((x, i) => [x.data.track?.name, client.playContexts[i]])).to.deep.eq([burst, burst, burst, ['X', {upstreamCheck: false}]]);
+            expect((await targetRepo.getById(target.id))!).to.include({status: 'completed', exported: 4, skipped: 0});
+        });
+
+        it('scrobbles every play of a burst sent as it is through a real client', async function () {
+            const scrobbler = new TestScrobbler();
+            await scrobbler.initialize();
+            scrobbler.scrobbleSleep = 50;
+            scrobbler.scrobbleDelay = 0;
+            scrobbler.initScrobbleMonitoring().catch((e) => {
+                if (!isAbortError(e)) {
+                    console.error(e);
+                }
+            });
+            try {
+                const now = dayjs().subtract(1, 'day').valueOf();
+                const {runner, target, targetRepo, historical, mirror} = await setup({db: scrobbler.playRepoTest.db, timestamps: [], rangeTo: now + 1000, coverage: [[0, now + 1000]], realClient: scrobbler as unknown as ExportClient, upstreamCheck: false});
+                // play counts copied into the service: the same play a second apart
+                const base = generatePlay({track: nameToCredit('B'), artists: namesToCredits(['A'])});
+                await historical.insertIgnoreDuplicates([now - 2000, now - 1000, now].map(ts => ({
+                    uid: `m${mirror.id}:B:${ts}`,
+                    mirrorId: mirror.id,
+                    play: {...base, data: {...base.data, playDate: dayjs(ts)}},
+                })));
+                await runner.startExport(target.id);
+                await exportTask(runner, target.id);
+                const done = (await targetRepo.getById(target.id))!;
+                expect(done).to.include({status: 'completed', exported: 3, queued: 3});
+                expect(done.stats).to.deep.eq({scrobbled: 3});
+            } finally {
+                await scrobbler[Symbol.asyncDispose]();
+            }
+        });
 
         it('waits for the import to finish before collapsing bursts', async function () {
             const {runner, target, targetRepo, client, jobRepo, job} = await setup({importing: true, collapse: true});
