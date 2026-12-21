@@ -857,22 +857,31 @@ export class DrizzlePlayRepository extends DrizzleBaseRepository<'plays'> {
     }
 
     /**
-     * A play of the job, played at exactly the same ms, made from the same input (IE the same mirror play). For job plays queued without a dupe check:
+     * A play of the job, played at exactly the same ms, made from the same mirror play. For job plays queued without a dupe check:
      * burst plays a second apart all match each other in checkExisting, this only matches the same mirror play queued again.
-     * shortcut: two mirror plays with the same data at the same ms count as one, match on the mirror row id if such twins turn up
+     *
+     * Matches on the mirror row id in `meta.mirrorPlayId`, so mirror twins (same data, same ms, distinct uids) are both kept.
+     * Plays queued before the id existed, or without one, match on the hash of the untransformed mirror play instead.
+     * Mirror ids change if the mirror rows are deleted and re-imported, the cursor only re-reads the current page so this only matters for the page in flight.
      * */
     public findJobPlayExact = async (play: PlayObject, opts: {jobId: number, input: PlayObject, notStates?: PlaySelect['state'][]} & ComponentConstrainedRepoOpts): Promise<PlayWith<'queueStates' | 'parent'> | undefined> => {
         const {componentId = this.componentId, jobId, input, notStates} = opts;
         if(play.data.playDate === undefined) {
             return undefined;
         }
+        const playHash = hashObject(playContentBasicInvariantTransform(input).data);
+        const mirrorPlayId = play.meta?.mirrorPlayId;
         const where: FindWhere<'plays'> = {
             componentId: componentId ?? EmptyFilter,
             jobId,
             playedAt: {eq: play.data.playDate},
-            input: {playHash: hashObject(playContentBasicInvariantTransform(input).data)},
             state: notStates === undefined ? EmptyFilter : {notIn: notStates},
         };
+        if(mirrorPlayId === undefined) {
+            where.input = {playHash};
+        } else {
+            where.RAW = (t) => sql`(json_extract(${t.play}, '$.meta.mirrorPlayId') = ${mirrorPlayId} or (json_extract(${t.play}, '$.meta.mirrorPlayId') is null and ${t.id} in (select ${playInputs.playId} from ${playInputs} where ${playInputs.playHash} = ${playHash})))`;
+        }
         const res = await this.db.query.plays.findFirst({where, with: {queueStates: true, parent: true}});
         return res === undefined ? undefined : {...res, play: hydratePlaySelect(res)} as PlayWith<'queueStates' | 'parent'>;
     }

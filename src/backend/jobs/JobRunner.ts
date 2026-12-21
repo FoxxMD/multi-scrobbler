@@ -876,7 +876,7 @@ export class JobRunner {
                 kept.push(r);
             }
 
-            let plays: PlayObject[] = kept.map(r => ({...r.play, original: {play: r.play}}));
+            let plays: PlayObject[] = kept.map(r => ({...r.play, meta: {...r.play.meta, mirrorPlayId: r.id}, original: {play: r.play}}));
             // queued without a dupe check
             const unchecked = new Set<PlayObject>(sendUnchecked ? plays.filter((_, i) => isEpochPlay(kept[i].playedAt)) : []);
             if(!job.exportCollapseBursts && kept.length > 0) {

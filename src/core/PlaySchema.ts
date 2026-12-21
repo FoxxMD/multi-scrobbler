@@ -136,6 +136,7 @@ export const playMetaSchema = z.object({
     playId: z.string().optional().meta({description: 'Atomic ID for this instance of played tracked IE a unique ID for "this track played at this time"'}),
     newFromSource: z.boolean().optional(),
     jobId: z.int().optional().meta({description: 'Import job that exported this play to a Client'}),
+    mirrorPlayId: z.int().optional().meta({description: 'Mirror row a job exported this play from'}),
     url: playMetaUrlStrictSchema.optional(),
     user: z.string().optional(),
     mediaType: z.string().optional(),
@@ -403,7 +404,7 @@ export const publicPlayDataSchema = playDataSchema.pick({
     playDate: true, playDateCompleted: true, listenedFor: true, listenRanges: true, repeat: true,
 });
 
-type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId' | 'listen' | 'playerReplay';
+type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId' | 'mirrorPlayId' | 'listen' | 'playerReplay';
 export const publicPlayMetaSchema = playMetaSchema.pick({
     source: true, seenAt: true, musicService: true, parsedFrom: true, trackId: true, playId: true, newFromSource: true,
     user: true, mediaType: true, server: true, library: true, trackProgressPosition: true, mediaPlayerName: true,

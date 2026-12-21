@@ -5,6 +5,7 @@ import { EventEmitter } from 'node:events';
 import { isAbortError } from 'abort-controller-x';
 import { loggerTest } from '@foxxmd/logging';
 import { transientDb } from '../utils/TransientTestUtils.ts';
+import { sql } from 'drizzle-orm';
 import { MirrorRepository } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
 import { JobRepository } from '../../common/database/drizzle/repositories/JobRepository.ts';
 import { JobTargetRepository } from '../../common/database/drizzle/repositories/JobTargetRepository.ts';
@@ -471,6 +472,73 @@ describe('Job export runner', function () {
                 const done = (await targetRepo.getById(target.id))!;
                 expect(done).to.include({status: 'completed', exported: 3, queued: 3});
                 expect(done.stats).to.deep.eq({scrobbled: 3});
+            } finally {
+                await scrobbler[Symbol.asyncDispose]();
+            }
+        });
+
+        it('does not queue a re-read page again for plays queued without a mirror id', async function () {
+            const scrobbler = new TestScrobbler();
+            await scrobbler.initialize();
+            scrobbler.scrobbleSleep = 50;
+            scrobbler.scrobbleDelay = 0;
+            scrobbler.initScrobbleMonitoring().catch((e) => {
+                if (!isAbortError(e)) {
+                    console.error(e);
+                }
+            });
+            try {
+                const now = dayjs().subtract(1, 'day').valueOf();
+                const {db, runner, target, targetRepo, historical, mirror} = await setup({db: scrobbler.playRepoTest.db, timestamps: [], rangeTo: now + 1000, coverage: [[0, now + 1000]], realClient: scrobbler as unknown as ExportClient, upstreamCheck: false});
+                await historical.insertIgnoreDuplicates([{
+                    uid: `m${mirror.id}:B:${now}`,
+                    mirrorId: mirror.id,
+                    play: generatePlay({playDate: dayjs(now), track: nameToCredit('B'), artists: namesToCredits(['A'])}),
+                }]);
+                await runner.startExport(target.id);
+                await exportTask(runner, target.id);
+                expect((await targetRepo.getById(target.id))!).to.include({status: 'completed', queued: 1});
+
+                // plays queued before the mirror id existed
+                await db.run(sql`update plays set play = json_remove(play, '$.meta.mirrorPlayId')`);
+                await targetRepo.update(target.id, {status: 'idle', cursor: null, exported: 0, queued: 0});
+                await runner.startExport(target.id);
+                await exportTask(runner, target.id);
+                expect((await targetRepo.getById(target.id))!).to.include({exported: 1, queued: 0});
+            } finally {
+                await scrobbler[Symbol.asyncDispose]();
+            }
+        });
+
+        it('scrobbles mirror twins and does not queue a re-read page again', async function () {
+            const scrobbler = new TestScrobbler();
+            await scrobbler.initialize();
+            scrobbler.scrobbleSleep = 50;
+            scrobbler.scrobbleDelay = 0;
+            scrobbler.initScrobbleMonitoring().catch((e) => {
+                if (!isAbortError(e)) {
+                    console.error(e);
+                }
+            });
+            try {
+                const now = dayjs().subtract(1, 'day').valueOf();
+                const {runner, target, targetRepo, historical, mirror} = await setup({limit: 1, db: scrobbler.playRepoTest.db, timestamps: [], rangeTo: now + 1000, coverage: [[0, now + 1000]], realClient: scrobbler as unknown as ExportClient, upstreamCheck: false});
+                // same data at the same ms, distinct uids
+                const base = generatePlay({track: nameToCredit('B'), artists: namesToCredits(['A'])});
+                await historical.insertIgnoreDuplicates(['t1', 't2'].map(u => ({
+                    uid: `m${mirror.id}:B:${now}:${u}`,
+                    mirrorId: mirror.id,
+                    play: {...base, data: {...base.data, playDate: dayjs(now)}},
+                })));
+                await runner.startExport(target.id);
+                await exportTask(runner, target.id);
+                expect((await targetRepo.getById(target.id))!).to.include({status: 'completed', exported: 2, queued: 2});
+                expect((await targetRepo.getById(target.id))!.stats).to.deep.eq({scrobbled: 2});
+
+                await targetRepo.update(target.id, {status: 'idle', cursor: null, exported: 0, queued: 0});
+                await runner.startExport(target.id);
+                await exportTask(runner, target.id);
+                expect((await targetRepo.getById(target.id))!).to.include({exported: 2, queued: 0});
             } finally {
                 await scrobbler[Symbol.asyncDispose]();
             }
