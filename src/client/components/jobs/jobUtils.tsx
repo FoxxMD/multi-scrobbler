@@ -1,4 +1,4 @@
-import { Badge, Progress, Stack, Text, type BadgeProps } from '@chakra-ui/react';
+import { Alert, Badge, Progress, Stack, Text, Span, type BadgeProps, Link as ChakraLink } from '@chakra-ui/react';
 import { useSSEAnyEvent, useSSEContext } from "@flamefrontend/sse-runtime-react";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -238,9 +238,12 @@ export const BURST_MODE_LABELS: Record<BurstMode, string> = {
     keepEpoch: 'One Play per burst, keep undated bursts',
 };
 export const burstMode = (job: Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'>): BurstMode => !job.exportCollapseBursts ? 'send' : job.exportKeepEpochBursts ? 'keepEpoch' : 'collapse';
-type DataIssueChecksJob = Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts' | 'exportUpstreamCheck' | 'exportSkipBadTimestamps'>;
+type DataIssueChecksJob = Pick<JobApiJson, 'exportYolo' | 'exportCollapseBursts' | 'exportKeepEpochBursts' | 'exportUpstreamCheck' | 'exportSkipBadTimestamps'>;
 /** What the Data Issues options do to the dupe checks and to bad timestamps in bursts. Other Plays follow the Duplicate check option */
 export const dataIssueChecks = (job: DataIssueChecksJob): {ms: string, downstream: string, badTimestamps?: string} => {
+    if (job.exportYolo) {
+        return {ms: 'Off', downstream: 'Off'};
+    }
     const mode = burstMode(job);
     const downstream = job.exportUpstreamCheck ? 'On' : 'Off';
     const checks = mode === 'send' ? {ms: 'Off for burst Plays', downstream: 'Off for burst Plays'}
@@ -264,3 +267,17 @@ export const DataIssueChecks = (props: { job: DataIssueChecksJob }) => {
 export const burstModeOptions = (mode: BurstMode): Partial<Pick<JobApiJson, 'exportCollapseBursts' | 'exportKeepEpochBursts'>> =>
     // the stored keepEpoch choice is kept when collapse is off, it is ignored then
     mode === 'send' ? {exportCollapseBursts: false} : {exportCollapseBursts: true, exportKeepEpochBursts: mode === 'keepEpoch'};
+
+/** Shown while YOLO mode is on, the Duplicate check and Data Issues options are disabled then */
+export const YoloAlert = () => <Alert.Root status="warning">
+    <Alert.Indicator/>
+    <Alert.Content>
+        
+        <Alert.Description>
+            <Stack gap="1">
+            <Span>All duplicate checks and data issue checks are disabled.</Span>
+            <Span><Text>See the <ChakraLink textDecoration="underline" href="docs/transfer/exporting/#yolo-mode" target="_blank">docs</ChakraLink>.</Text></Span>
+            </Stack>
+        </Alert.Description>
+    </Alert.Content>
+</Alert.Root>;

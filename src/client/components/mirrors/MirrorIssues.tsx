@@ -115,7 +115,10 @@ export const MirrorIssuesPreview = (props: { mirrorId: number, range?: [number, 
     return <TextMuted textStyle="sm">{issueSummaryText(data)} in this range of the mirror look invalid. See them on the mirror page.</TextMuted>;
 }
 
-const exportIssuesText = (job: Pick<JobApiJson, 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'>): string => {
+const exportIssuesText = (job: Pick<JobApiJson, 'exportYolo' | 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'>): string => {
+    if (job.exportYolo) {
+        return 'Exports send them as they are, without any checks.';
+    }
     const keep = job.exportCollapseBursts && job.exportKeepEpochBursts ? ' Undated bursts are sent whole.' : '';
     if (job.exportSkipBadTimestamps && job.exportCollapseBursts) {
         return `Exports skip bad timestamps and send one Play per burst.${keep}`;
@@ -130,7 +133,7 @@ const exportIssuesText = (job: Pick<JobApiJson, 'exportSkipBadTimestamps' | 'exp
 }
 
 /** Shown on a job when its range of the mirror has data issues */
-export const JobIssuesAlert = (props: { job: Pick<JobApiJson, 'mirror' | 'rangeFrom' | 'rangeTo' | 'importStatus' | 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'> }) => {
+export const JobIssuesAlert = (props: { job: Pick<JobApiJson, 'mirror' | 'rangeFrom' | 'rangeTo' | 'importStatus' | 'exportYolo' | 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'> }) => {
     const {job} = props;
     const range: [number, number] = [job.rangeFrom === null ? Number.MIN_SAFE_INTEGER : dayjs(job.rangeFrom).valueOf(), dayjs(job.rangeTo).valueOf()];
     // fetched again when the import changes status, not on every imported batch (each fetch reads the whole range)

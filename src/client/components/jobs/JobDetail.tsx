@@ -6,7 +6,7 @@ import { asCleanupSseEvent, asJobSseEvent, type MsSseEvent } from "../../../core
 import { useState, type ReactNode } from 'react';
 import { LuCheck, LuPencil, LuX } from 'react-icons/lu';
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { type CleanupAction, EXPORT_QUEUE_LIMIT_MAX, type JobApiJson, type JobMetricsApiJson, type JobTargetApiJson, jobExportTimings } from "../../../core/Job";
+import { type CleanupAction, EXPORT_QUEUE_LIMIT_MAX, type JobApiJson, type JobMetricsApiJson, type JobTargetApiJson, effectiveExportOptions, jobExportTimings } from "../../../core/Job";
 import { ChakraClip } from "../ChakraClipboard";
 import { capitalize } from "../../../core/StringUtils";
 import { TextMuted } from "../TextMuted";
@@ -18,8 +18,8 @@ import { baseUrl } from "../../utils";
 import { ErrorAlert } from "../ErrorAlert";
 import { toaster } from "../Toaster";
 import { JobBackButton } from "./JobList";
-import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstMode, DataIssueChecks, burstModeOptions, exportProgress, ExportProgressBar, FILE_FORMAT_NAMES, formatJobDate, formatPlayedDate, importCountsText, ImportProgressBar, importOriginText, importProgress, JobStatusBadge, ProcessRateText, RateLimitText, useProcessRate, useJobEvents, useSetJob } from "./jobUtils";
-import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo } from "./jobInfo";
+import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstMode, DataIssueChecks, burstModeOptions, exportProgress, ExportProgressBar, FILE_FORMAT_NAMES, formatJobDate, formatPlayedDate, importCountsText, ImportProgressBar, importOriginText, importProgress, JobStatusBadge, ProcessRateText, RateLimitText, useProcessRate, useJobEvents, useSetJob, YoloAlert } from "./jobUtils";
+import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo, YoloInfo } from "./jobInfo";
 import { InfoPopover } from '../ToggleTip';
 
 type ControlAction = 'start' | 'pause' | 'stop';
@@ -386,7 +386,7 @@ export const ExportTarget = (props: { job: JobApiJson, target: JobTargetApiJson 
             {target.skipped > 0 ? <Text textStyle="sm" color="fg.muted">{target.skipped.toLocaleString()} were not sent because of the data issue options.</Text> : undefined}
             {runtime?.waiting !== undefined ? <Text textStyle="sm" color="fg.warning">{runtime.waiting}</Text> : undefined}
             {runtime?.epochPlays !== undefined && target.epochDecision === null ? <EpochDecisionButtons job={job} target={target}/> : undefined}
-            {job.exportCollapseBursts && job.exportKeepEpochBursts && target.epochDecision !== null ? <Text textStyle="sm" color="fg.muted">{EPOCH_DECISION_TEXT[target.epochDecision]}</Text> : undefined}
+            {effectiveExportOptions(job).keepEpochBursts && target.epochDecision !== null ? <Text textStyle="sm" color="fg.muted">{EPOCH_DECISION_TEXT[target.epochDecision]}</Text> : undefined}
             {target.status !== 'running' && target.status !== 'completed' && queuedLeft > 0 ? <Text textStyle="sm" color="fg.muted">{queuedLeft.toLocaleString()} queued Plays will still be sent to the Client.</Text> : undefined}
             {target.status === 'running' && target.breaker.failedInARow > 0 ? <Text textStyle="sm" color="fg.warning">{target.breaker.failedInARow} failed in a row, the export stops at {Math.max(job.exportQueueLimit, 10)}.</Text> : undefined}
             {target.error !== null && target.status === 'failed' ? <ErrorAlert error={target.error}/> : undefined}
@@ -425,12 +425,32 @@ export const DownstreamCheck = (props: { job: JobApiJson }) => {
     });
     return (
         <Stack gap="1">
-            <Checkbox.Root size="sm" checked={job.exportUpstreamCheck} disabled={isPending} onCheckedChange={(d) => mutate(d.checked === true)}>
+            <Checkbox.Root size="sm" checked={job.exportUpstreamCheck} disabled={isPending || job.exportYolo} onCheckedChange={(d) => mutate(d.checked === true)}>
                 <Checkbox.HiddenInput/>
                 <Checkbox.Control/>
                 <Checkbox.Label>Check downstream services for duplicates
                     <DuplicateCheckInfo/></Checkbox.Label>
             </Checkbox.Root>
+        </Stack>
+    );
+}
+
+export const YoloMode = (props: { job: JobApiJson }) => {
+    const {job} = props;
+    const setJob = useSetJob();
+    const {mutate, isPending} = useMutation({
+        mutationFn: (exportYolo: boolean) => ky.patch(`jobs/${job.id}`, {baseUrl, json: {exportYolo}}).json<JobApiJson>(),
+        onSuccess: setJob,
+        onError: (e) => toaster.create({type: 'error', title: 'Could not change YOLO mode', description: apiErrorMessage(e)}),
+    });
+    return (
+        <Stack gap="2">
+            <Checkbox.Root size="sm" checked={job.exportYolo} disabled={isPending} onCheckedChange={(d) => mutate(d.checked === true)}>
+                <Checkbox.HiddenInput/>
+                <Checkbox.Control/>
+                <Checkbox.Label>YOLO mode<YoloInfo/></Checkbox.Label>
+            </Checkbox.Root>
+            {job.exportYolo ? <YoloAlert/> : undefined}
         </Stack>
     );
 }
@@ -469,7 +489,7 @@ export const DataIssueOptions = (props: { job: JobApiJson }) => {
     });
     return (
         <Stack gap="1" borderWidth="1px" borderRadius="md" p="3">
-            <Checkbox.Root size="sm" checked={job.exportSkipBadTimestamps} disabled={isPending} onCheckedChange={(d) => mutate({exportSkipBadTimestamps: d.checked === true})}>
+            <Checkbox.Root size="sm" checked={job.exportSkipBadTimestamps} disabled={isPending || job.exportYolo} onCheckedChange={(d) => mutate({exportSkipBadTimestamps: d.checked === true})}>
                 <Checkbox.HiddenInput/>
                 <Checkbox.Control/>
                 <Checkbox.Label>Skip bad timestamps<SkipBadTimestampsInfo/></Checkbox.Label>
@@ -478,7 +498,7 @@ export const DataIssueOptions = (props: { job: JobApiJson }) => {
                 <Text textStyle="sm">Bursts</Text>
                 <BurstsInfo/>
             </HStack>
-            <RadioGroup.Root size="sm" value={burstMode(job)} disabled={isPending} onValueChange={(d) => mutate(burstModeOptions(d.value as BurstMode))}>
+            <RadioGroup.Root size="sm" value={burstMode(job)} disabled={isPending || job.exportYolo} onValueChange={(d) => mutate(burstModeOptions(d.value as BurstMode))}>
                 <Stack gap="1" ps="2">
                     {BURST_MODES.map(x => <RadioGroup.Item key={x} value={x}>
                         <RadioGroup.ItemHiddenInput/><RadioGroup.ItemIndicator/><RadioGroup.ItemText>{BURST_MODE_LABELS[x]}</RadioGroup.ItemText>
@@ -573,6 +593,7 @@ export const ExportPanel = (props: { job: JobApiJson }) => {
                     <DataList.Root orientation="horizontal" size="sm">
                         <DataItem label="Order">{job.exportOrder === 'desc' ? 'Newest first' : 'Oldest first'}</DataItem>
                         <DataItem label="Queue limit"><QueueLimit key={job.exportQueueLimit} job={job}/></DataItem>
+                        <DataItem label="YOLO mode"><YoloMode job={job}/></DataItem>
                         <DataItem label="Duplicate check"><DownstreamCheck job={job}/></DataItem>
                         <DataItem label="Transforms">
                             <Stack gap="1">
