@@ -42,6 +42,7 @@ import { getRetentionCompactAfterFromEnv, getRetentionDeleteAfterFromEnv, getRet
 import type {DbConcrete} from "./database/drizzle/drizzleUtils.ts";
 import type {ComponentSelect, PlayEventNew, PlayEventSelect, PlaySelect, PlaySelectWithQueueStates, PlayWith, QueueStateSelect} from "./database/drizzle/drizzleTypes.ts";
 import { DrizzlePlayRepository, playToRepositoryCreatePlayOpts, type QueryPlaysOpts } from "./database/drizzle/repositories/PlayRepository.ts";
+import { type StageComponent } from "./transforms/AbstractTransformer.ts";
 import type { ClientType, MonitoringStatus, OptionalCacheUsage, QueueContext } from "../../core/Atomic.ts";
 import type { PlayMatchResult } from "../../core/PlaySchema.ts";
 import type {SourceType} from "../../core/Atomic.ts";
@@ -191,6 +192,10 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             compact: cProps,
             playerReplayAfter: config.options?.retention?.playerReplayAfter === undefined ? getRetentionPlayerReplayAfterFromEnv() : parseRetentionValue(config.options.retention.playerReplayAfter),
         };
+    }
+
+    protected getStageComponent(): StageComponent {
+        return {uid: this.getUid(), type: this.type, mode: this.componentType, dbId: this.componentId};
     }
 
     public getUid() {
@@ -642,7 +647,7 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             stageName: string = 'Unnamed',
             err: Error | undefined;
         try {
-            [newTransformedPlay, stageName] = await this.transformManager.handleStage(hookItem, playTruth, {asyncId, useCachedResult});
+            [newTransformedPlay, stageName] = await this.transformManager.handleStage(hookItem, playTruth, {asyncId, useCachedResult, component: this.getStageComponent()});
             newTransformedPlay = clone(newTransformedPlay);
         } catch (e) {
             err = e as Error;

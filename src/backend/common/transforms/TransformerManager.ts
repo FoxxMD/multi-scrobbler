@@ -1,6 +1,7 @@
 import { childLogger, type Logger } from "@foxxmd/logging";
 import type AbstractTransformer from "./AbstractTransformer.ts";
-import type {MusicServicesBase, OptionalCacheUsage} from "../../../core/Atomic.ts";
+import type { StageHandleOptions } from "./AbstractTransformer.ts";
+import type {MusicServicesBase} from "../../../core/Atomic.ts";
 import {DEFAULT_TRANSFORMER_ENV_NAME, DEFAULT_TRANSFORMER_NAME, META_PROVIDER_STAGE_TYPES, metadataPreferredProviderSchema, type MetadataPreferredProviders, type MetadataProviderStageType, normalizeStageType, type StageCommon, type TransformerCommon, type TransformerCommonConfig} from "../../../core/Transform.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import * as z from "zod";
@@ -368,11 +369,11 @@ export default class TransformerManager {
         return config;
     }
 
-    public async handleStage(data: StageCommon, play: PlayObject, opts: {asyncId?: string} & OptionalCacheUsage): Promise<[PlayObject, string]> {
+    public async handleStage(data: StageCommon, play: PlayObject, opts: {asyncId?: string} & StageHandleOptions): Promise<[PlayObject, string]> {
         const t: AbstractTransformer = await this.getTransformerByStage(data);
         try {
             const transformedPlay = await this.asyncStore.run(opts.asyncId ?? nanoid(6), async () => {
-                return await t.handle(data, play);
+                return await t.handle(data, play, {useCachedResult: opts.useCachedResult, component: opts.component});
             });
             return [transformedPlay, t.name];
         } catch (e) {
