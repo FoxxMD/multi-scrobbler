@@ -721,6 +721,18 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             step.flowResult = onSuccess;
             step.actionResult = onSuccessAction;
 
+            // the response of a Stage can override its own outcome
+            const {stageOutcome} = newTransformedPlay.meta;
+            if (stageOutcome !== undefined) {
+                for (const [k, v] of Object.entries(stageOutcome)) {
+                    if (v !== undefined) {
+                        // @ts-expect-error keys are shared with step
+                        step[k] = v;
+                    }
+                }
+            }
+            delete newTransformedPlay.meta.stageOutcome;
+
             if (!objectsEqual(playTruth.data, newTransformedPlay.data)) {
                 const o = JSON.parse(JSON.stringify(playTruth.data));
                 const t = JSON.parse(JSON.stringify(newTransformedPlay.data));
