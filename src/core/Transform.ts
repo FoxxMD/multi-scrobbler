@@ -179,6 +179,8 @@ export type StageCommon = z.output<typeof stageCommonSchema> & {
     type: string
     /** Set at runtime from the hash of the Stage's Transformer config */
     stageHash?: string
+    /** runtime only. Set by the transformer. Scope caches to the component running this Stage */
+    cacheByComponent?: boolean
 };
 
 /**

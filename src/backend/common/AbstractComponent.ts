@@ -42,7 +42,7 @@ import { getRetentionCompactAfterFromEnv, getRetentionDeleteAfterFromEnv, getRet
 import type {DbConcrete} from "./database/drizzle/drizzleUtils.ts";
 import type {ComponentSelect, PlayEventNew, PlayEventSelect, PlaySelect, PlaySelectWithQueueStates, PlayWith, QueueStateSelect} from "./database/drizzle/drizzleTypes.ts";
 import { DrizzlePlayRepository, playToRepositoryCreatePlayOpts, type QueryPlaysOpts } from "./database/drizzle/repositories/PlayRepository.ts";
-import { type StageComponent } from "./transforms/AbstractTransformer.ts";
+import { componentCacheId, type StageComponent } from "./transforms/AbstractTransformer.ts";
 import type { ClientType, MonitoringStatus, OptionalCacheUsage, QueueContext } from "../../core/Atomic.ts";
 import type { PlayMatchResult } from "../../core/PlaySchema.ts";
 import type {SourceType} from "../../core/Atomic.ts";
@@ -460,7 +460,10 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             const shouldLog = log ?? this.config.options?.playTransform?.log ?? isDebugMode();
 
             // hookType is part of the key so cached steps from the same stages run on another hook keep their own hook in the lifecycle
-            const transformHash = `playTransform-${hookType}-${hashObject(hook)}-${playContentCacheHash(play)}`;
+            let transformHash = `playTransform-${hookType}-${hashObject(hook)}-${playContentCacheHash(play)}`;
+            if(hook.some(x => x.cacheByComponent)) {
+                transformHash += `-${componentCacheId(this.getStageComponent())}`;
+            }
             const cachedSteps = useCachedResult ?  await this.cache.cacheTransform.get<LifecycleStep[]>(transformHash) : undefined;
             if(cachedSteps !== undefined) {
                 logger.trace(`Cache hit for Steps => ${transformHash}`);
