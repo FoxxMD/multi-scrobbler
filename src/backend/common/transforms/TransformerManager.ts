@@ -366,6 +366,7 @@ export default class TransformerManager {
         const t = await this.getTransformerByStage(stageIdentifierSchema.parse(normalizeStageType(data)));
         const config = t.parseConfig(data);
         config.stageHash = t.configHash;
+        config.cacheByComponent = t.cacheByComponent(config) || undefined;
         return config;
     }
 

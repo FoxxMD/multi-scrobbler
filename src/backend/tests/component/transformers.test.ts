@@ -1312,7 +1312,10 @@ describe('Play Transforms', function () {
 
         class StubTransformer extends MatchTransformer {
             calls: StageHandleOptions[] = [];
-            public async getTransformerData(): Promise<any> { return 'data'; }
+            fetches = 0;
+            byComponent = false;
+            public cacheByComponent() { return this.byComponent; }
+            public async getTransformerData(): Promise<any> { this.fetches++; return 'data'; }
             protected async doHandle(parts: any, play: PlayObject, transformData: string, opts?: StageHandleOptions): Promise<PlayObject> {
                 this.calls.push(opts ?? {});
                 return clone(play);
@@ -1338,6 +1341,24 @@ describe('Play Transforms', function () {
 
             await comp.transformPlay(generatePlay(), TRANSFORM_HOOK.preCompare, {useCachedResult: false});
             expect(t.calls[1].useCachedResult).eq(false);
+        });
+
+        it('Shares caches between components unless the stage opts in to component scoping', async function () {
+            for(const byComponent of [false, true]) {
+                const t = new StubTransformer({type: 'match', name: 'test'}, {logger: loggerTest, cache: memorycache()});
+                t.byComponent = byComponent;
+                const tmanager = new TestTransformerManager(loggerTest, transientCache());
+                const a = await build([{type: 'match'}], t, tmanager);
+                const b = await build([{type: 'match'}], t, tmanager);
+                // same cache, different component
+                (b.comp as any).componentId = 99;
+                (a.comp as any).componentId = 1;
+                (b.comp as any).cache = (a.comp as any).cache;
+                const play = generatePlay();
+                await a.comp.transformPlay(play, TRANSFORM_HOOK.preCompare);
+                await b.comp.transformPlay(play, TRANSFORM_HOOK.preCompare);
+                expect(t.fetches, `byComponent=${byComponent}`).eq(byComponent ? 2 : 1);
+            }
         });
     });
 
