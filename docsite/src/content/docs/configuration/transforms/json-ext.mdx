@@ -1,0 +1,215 @@
+---
+title: JSON External Stage
+description: Transform Plays with your own program
+tableOfContents:
+  minHeadingLevel: 2
+  maxHeadingLevel: 5
+---
+
+import SchemaExample from '@site/src/components/SchemaExample.mdx';
+import RequestExample from './_json-ext/request.json?raw';
+import ResponseExample from './_json-ext/response.json?raw';
+
+The **JSON External** [Stage](/configuration/transforms#stage) sends your Play to a program you run, as JSON, and applies the reply to the Play.
+
+Use it to fix or enrich Plays with your own code, in any language, or with a service MS does not support.
+
+For each Play, MS:
+
+1. `POST`s the Play, plus some extra information about the Stage, to your endpoint.
+2. Reads the reply. The reply can be a full Play or only the parts you want to change.
+3. Applies the reply to the Play, but only for the [Rules](#rules) the Stage enables.
+
+## Configuration
+
+### Endpoint Setup
+
+The endpoint is configured in the `data` of a [Transformer](/configuration/transforms#configuring-stages). It must be named so the Stage can use it.
+
+```json5 title="config.json" brackets
+{
+  // [!link /AIO Config/ /configuration?configType=aio#configuration-types]
+  // ...your AIO Config
+  "transformers": [
+    {
+      "type": "json-ext",
+      "name": "MyJsonService",
+      "data": {
+        "endpoint": "http://localhost:6006/ms",
+        "endpointHealth": "http://localhost:6006/health",
+        "headers": { "Authorization": "Bearer abc" },
+        "timeout": 2000,
+        "retries": 0,
+        "onEndpointHealthFail": "ignore"
+      },
+      "defaults": {
+        "responseType": "partial",
+        "config": { "myKey": "myValue" }
+      }
+    }
+  ]
+}
+```
+
+There is no ENV configuration for this Stage.
+
+| Property | Required | Default | Description |
+|---|---|---|---|
+| `endpoint` | yes | | URL of your program. Can also be a unix socket, see [below](#unix-sockets) |
+| `headers` | no | | Extra headers to send with every request, EX an `Authorization` header |
+| `endpointHealth` | no | | URL to `GET` to check your program is ready. Any `2xx` response is good |
+| `timeout` | no | `2000` | Milliseconds to wait for a response, **per attempt** |
+| `retries` | no | `0` | How many times to retry a failed request before the Stage fails |
+| `onEndpointHealthFail` | no | `ignore` | What to do when the health check is not good. See [Health Check](#health-check) |
+
+#### Unix Sockets
+
+`endpoint` and `endpointHealth` can use a unix socket instead of a network address. Use either:
+
+* An absolute path to the socket, EX `/run/ms/ms.sock`. This is sent to `/` on the socket.
+* A `http+unix` URL with the socket path URL-encoded, EX `http+unix://%2Frun%2Fms%2Fms.sock/ms`. Use this to choose the route.
+
+#### Retries
+
+Only these failures are retried: timeouts, network errors, `5xx` responses, `408` and `429`. Other `4xx` responses mean your program rejected the request, so they fail the Stage right away.
+
+A response that is not valid is never retried.
+
+The longest a Play can wait for your program is about `(retries + 1) × timeout`, plus a short wait between attempts.
+
+#### Health Check
+
+If `endpointHealth` is set, MS checks it once when the Stage is first used. `onEndpointHealthFail` decides what a bad check means:
+
+* `ignore` - MS logs a warning and Stages still call `endpoint`. If your program is really down, the request fails by itself.
+* `skip` - Stages are skipped (see `onSkip` in [Configuring Stages](/configuration/transforms#configuring-stages)) while the check is failing.
+* `fail` - Stages fail (see `onFailure`) while the check is failing.
+
+For `skip` and `fail`, MS checks again when a Stage runs and the last check is more than 30 seconds old. This means Stages start working again when your program starts after MS, with no restart.
+
+### Stage Configuration
+
+These options can be set in the `defaults` of the Transformer, or in a Stage. The Stage wins.
+
+| Property | Default | Description |
+|---|---|---|
+| `responseType` | `partial` | `partial` - only the parts in the reply change. `full` - parts that are missing from the reply are removed. See [Response](#response) |
+| `cacheComponentId` | `false` | Cache replies per Source/Client. See [Caching](#caching) |
+| `config` | | Any JSON object. Sent to your program as `requestMeta.config`. `defaults.config` and the Stage `config` are merged, and the Stage wins for each key |
+
+### Rules
+
+Rules choose which parts of the reply MS applies. All Rules are on by default. Set a Rule to `false` to ignore that part.
+
+| Rule | Play property it changes |
+|---|---|
+| `title` | Track name |
+| `artists` | Artist names and list |
+| `albumArtists` | Album artist names and list |
+| `album` | Album name |
+| `duration` | Duration |
+| `meta` | Ids (MBID, ISRC, Spotify...) of the track, album, and every artist |
+| `art` | Images of the track, album, and every artist |
+
+Example Hook, with `art` off and the Stage options overridden:
+
+```json5 title="config.json" brackets
+{
+  "playTransform": {
+    "preCompare": [
+      {
+        "type": "json-ext",
+        "name": "MyJsonService",
+        "art": false, // [!code highlight]
+        "responseType": "full",
+        "config": { "myKey": "override" }
+      }
+    ]
+  }
+}
+```
+
+## Request
+
+MS sends a `POST` with a JSON body. The body is the Play, as it is shown by other public MS APIs, with a `requestMeta` object added.
+
+| `requestMeta` property | Description |
+|---|---|
+| `stageName` | Name of the Transformer |
+| `componentId` | The config `id` of the Source/Client running the Stage. It is only unique together with `componentType` and `componentMode` |
+| `componentType` | Type of the Source/Client, EX `lastfm` |
+| `componentMode` | `source` or `client` |
+| `config` | The merged `config` of the Stage |
+
+[**Download Request JSON Schema**](/schemas/json-ext-request.json)
+
+<SchemaExample schemaName="json-ext-request" content={RequestExample}/>
+
+## Response
+
+Reply with a `2xx` status and a JSON body. The body is a full or partial Play with an optional `stage`.
+
+[**Download Response JSON Schema**](/schemas/json-ext-response.json)
+
+<SchemaExample schemaName="json-ext-response" content={ResponseExample}/>
+
+Only these properties of `data` are used: `track`, `album`, `artists`, `albumArtists` and `duration`. Everything else, including `uid` and the top-level `meta`, is ignored. Credits (`track`, `album`, `artists`...) have a `name`, an optional `image`, and optional `metadata` (ids).
+
+### Nothing to Change
+
+* A `204` status, or an empty body, means "no changes". The Play is left as it is.
+* A body of `{}` also leaves the Play as it is, but MS logs a **warning** because it is likely a bug in your program. To drop a Play on purpose, use `stage.actionResult` (below).
+* A body without `data`, or with an empty `data`, never changes the Play data, even with `responseType: full`.
+
+### Partial vs Full
+
+Inside a non-empty `data`:
+
+* A value in the reply replaces the value in the Play.
+* `null` always removes the value.
+* A **missing** value is kept with `partial` and removed with `full`.
+
+`data: null` is not allowed. It fails the Stage.
+
+For a list (`artists`, `albumArtists`) the reply replaces the whole list in the order you send. Every item must have a `name`. An item with the same name as an existing credit keeps that credit's ids and image unless the reply changes them.
+
+If the `artists` or `albumArtists` Rule is off but `meta` or `art` is on, the reply is applied to the existing credits **by position**. Names and the length of the list do not change.
+
+### Renamed Credits
+
+If a credit gets a new name and the reply does not include new `metadata` for it (or the `meta` Rule is off), the old ids are removed because they might not belong to the new name. Images are kept unless the `art` Rule is on and the reply changes them.
+
+### Stage Outcome
+
+The reply can set the outcome of its own Stage with `stage`. These values win over `onSuccess` and `onSuccessAction` in the Hook.
+
+| Property | Description |
+|---|---|
+| `flowResult` | `continue` or `stop` the Hook |
+| `flowReason` | Shown in the Play lifecycle |
+| `actionResult` | `approve`, `discard`, or `review` the Play |
+| `actionReason` | Shown in the Play lifecycle |
+
+`stage` is only used when the Stage succeeds.
+
+## Errors
+
+These fail the Stage, which then follows `onFailure` in the Hook:
+
+* The request times out, or fails after all `retries`
+* The endpoint replies with a non-`2xx` status
+* The reply is not JSON, or does not match the response schema
+* An item in a list has no `name`
+
+## Caching
+
+MS caches the reply for a Play for a short time (15 seconds, `options.ttl` on the Transformer) and the result of a whole Hook for 2 minutes. This avoids calling your program again for the same Play.
+
+By default the cache is shared by all Sources and Clients. If two components run the same Stage with the same Play inside that time, your program is only called once.
+
+To call your program for each component, either:
+
+* Set `cacheComponentId` to `true`. The cache is then separate for every component.
+* Use a different `config` in the Stage of each component. The `config` is part of the cache.
+
+When you re-queue a Play from the dashboard with the cache turned off, your program is called again.
