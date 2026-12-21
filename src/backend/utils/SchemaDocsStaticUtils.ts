@@ -10,6 +10,7 @@ import {markdownTable} from 'markdown-table'
 import { sourceAIOConfigSchema } from "../common/infrastructure/config/source/sources.ts";
 import { sourceConfigSchemaMapAsync } from "../common/infrastructure/config/source/sourcesMap.ts";
 import { clientAIOConfigSchema } from "../common/infrastructure/config/client/clients.ts";
+import { jsonExtRequestSchema, jsonExtResponseSchema } from "../common/transforms/jsonext/JsonExtTransformerUtil.ts";
 import { blackboxNowPlayingPayloadSchema, blackboxScrobblePayloadSchema } from "../common/infrastructure/config/client/blackbox.ts";
 
 mkdirSync(resolve(projectRootDir, 'docsite/public/schemas'), {recursive: true});
@@ -136,3 +137,6 @@ writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/aio.json'), JSON.s
 
 writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/blackbox-payload-scrobble.json'), JSON.stringify(generateSchema(blackboxScrobblePayloadSchema)));
 writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/blackbox-payload-nowPlaying.json'), JSON.stringify(generateSchema(blackboxNowPlayingPayloadSchema)));
+
+writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/json-ext-request.json'), JSON.stringify(generateSchema(jsonExtRequestSchema)));
+writeFileSync(resolve(projectRootDir, 'docsite/public/schemas/json-ext-response.json'), JSON.stringify(generateSchema(jsonExtResponseSchema)));

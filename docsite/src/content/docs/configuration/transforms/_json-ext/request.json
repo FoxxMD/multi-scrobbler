@@ -1,0 +1,30 @@
+{
+  "uid": "7a9b3c1e-1c3d-4b6e-9c52-1c2a1f3d9a10",
+  "data": {
+    "track": {
+      "name": "Hand In Glove - 2011 Remaster"
+    },
+    "artists": [
+      {
+        "name": "The Smiths"
+      }
+    ],
+    "album": {
+      "name": "Hatful of Hollow"
+    },
+    "duration": 162
+  },
+  "meta": {
+    "source": "spotify",
+    "trackId": "1xlkleZh90GUEyBegEKyr3"
+  },
+  "requestMeta": {
+    "stageName": "MyJsonService",
+    "componentId": "mySpotify",
+    "componentType": "spotify",
+    "componentMode": "source",
+    "config": {
+      "myKey": "myValue"
+    }
+  }
+}

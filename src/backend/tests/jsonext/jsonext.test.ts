@@ -13,7 +13,12 @@ import { generatePlay } from "../../../core/tests/utils/PlayTestUtils.ts";
 import { mbMeta, nameToCredit } from "../../../core/MusicMetadata.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import JsonExtTransformer, { applyCredit, applyCredits, resolveField } from "../../common/transforms/jsonext/JsonExtTransformer.ts";
-import { jsonExtRequestSchema, type JsonExtTransformerConfig } from "../../common/transforms/jsonext/JsonExtTransformerUtil.ts";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import * as z from "zod";
+import { projectRootDir } from "../../common/infrastructure/Atomic.ts";
+import { toPublicPlay } from "../../../core/PlaySchema.ts";
+import { jsonExtRequestSchema, jsonExtResponseSchema, type JsonExtTransformerConfig } from "../../common/transforms/jsonext/JsonExtTransformerUtil.ts";
 import { stageSchema } from "../../common/transforms/stageSchemas.ts";
 import { SkipTransformStageError, StageTransformError } from "../../common/errors/MSErrors.ts";
 import { findCauseByReference } from "../../utils/ErrorUtils.ts";
@@ -341,5 +346,25 @@ describe('JSON External Transformer', function () {
                 })();
             });
         }
+    });
+});
+
+describe('JSON External docs examples', function () {
+    const dir = resolve(projectRootDir, 'docsite/src/content/docs/configuration/transforms/_json-ext');
+    const read = async (name: string) => JSON.parse(await readFile(resolve(dir, name), 'utf8'));
+
+    it('request example matches schema', async function () {
+        const example = await read('request.json');
+        expect(z.encode(jsonExtRequestSchema, jsonExtRequestSchema.parse(example))).to.deep.eq(example);
+    });
+
+    it('response example matches schema', async function () {
+        const example = await read('response.json');
+        expect(jsonExtResponseSchema.parse(example)).to.deep.eq(example);
+    });
+
+    it('request sent by transformer matches schema', function () {
+        const body = JSON.parse(JSON.stringify({ ...toPublicPlay(generatePlay()), requestMeta: { stageName: 'x' } }));
+        expect(z.encode(jsonExtRequestSchema, jsonExtRequestSchema.parse(body))).to.deep.eq(body);
     });
 });
