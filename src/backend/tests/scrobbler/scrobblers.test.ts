@@ -851,6 +851,21 @@ describe('Client start', function () {
                 expect(inits).eq(1);
             }
         ));
+
+    it('Keeps running processing stoppable when monitoring is initialized again', async function() {
+        await using testScrobbler = await generateTestScrobbler();
+        await testScrobbler.initScrobbleMonitoring();
+        for(let i = 0; i < 2000 && !testScrobbler.scrobbling; i++) {
+            await sleep(1);
+        }
+
+        await testScrobbler.initScrobbleMonitoring();
+        await sleep(10);
+
+        expect(testScrobbler.scrobbling).to.be.true;
+        await testScrobbler.tryStopScrobbling();
+        expect(testScrobbler.scrobbling).to.be.false;
+    });
 });
 
 const normalizedScrobbler = async () => {
