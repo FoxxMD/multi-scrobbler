@@ -144,7 +144,9 @@ const dialog = createOverlay<AuthDialogProps>((props) => {
         return [undefined, false];
     },[data.errors]);
 
-    let content: React.JSX.Element | null = null;
+    let content: React.JSX.Element = (
+        <Text><strong>Authenticate</strong> again to renew Multi-Scrobbler's access before it expires. You will be redirected to the service's site and then back here.</Text>
+    );
     if (authFailure[0] !== undefined && authFailure[1] === true) {
         content = (
             <>
@@ -281,7 +283,7 @@ const MenuItemStop = componentStateMenuItem(PowerOffIcon, 'stop', 'Stop');
 const MenuItemStart = componentStateMenuItem(PowerIcon, 'start', 'Start');
 const MenuItemIgnore = componentStateMenuItem(EyeClosedIcon, 'ignore', 'Ignore')
 const MenuItemMonitor = componentStateMenuItem(EyeIcon, 'monitor', 'Monitor');
-const MenuItemAuth = componentStateMenuItem(UnlockIconRaw, 'auth', 'Auth');
+const MenuItemAuth = componentStateMenuItem(UnlockIconRaw, 'auth', 'Authenticate...');
 const MenuItemSync = componentStateMenuItem(SyncPlayIconRaw, 'syncHistorical', 'Sync Plays...');
 const MenuItemJobCleanup = componentStateMenuItem(LuEraser, 'jobCleanup', 'Job Cleanup');
 
@@ -315,7 +317,7 @@ export const ComponentStateBadgeActionable = (props: Omit<ComponentProps<typeof 
     const authFailure = useMemo(() => {
         for(const e of props.data.errors ?? []) {
             const authState = findAnyAuthError(e);
-            if(authState !== undefined) {
+            if(authState[0] !== undefined) {
                 return authState;
             }
         }
@@ -357,7 +359,11 @@ export const ComponentStateBadgeActionable = (props: Omit<ComponentProps<typeof 
             primaryAction = <RetryButton onClick={() => mutate('restart')}  disabled={isPending} {...primaryActionProps}/>;
     }
 
-    if(authFailure[0] !== undefined && !([COMPONENT_STATE.NOT_READY,COMPONENT_STATE.ERROR] as ComponentState[]).includes(props.data.state)) {
+    // NOT_READY/ERROR with an auth failure already have an unlock button
+    const hasUnlockButton = authFailure[0] !== undefined && ([COMPONENT_STATE.NOT_READY,COMPONENT_STATE.ERROR] as ComponentState[]).includes(props.data.state);
+    // interactive auth can be renewed before it fails
+    const canAuth = authFailure[0] !== undefined || props.data.authType === COMPONENT_AUTH_TYPE.interactive;
+    if(canAuth && !hasUnlockButton && props.data.state !== COMPONENT_STATE.INITIALIZING) {
         menuItems.push(<MenuItemAuth/>)
     }
 
