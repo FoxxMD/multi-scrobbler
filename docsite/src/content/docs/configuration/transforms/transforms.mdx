@@ -140,6 +140,7 @@ Each [**hook**](#hook) is made up of one or more **Stages**. A Stage is a self-c
 * The [Rocksky](/configuration/transforms/rocksky) Stage tries to match Play data with the Rocksky metadata API to enrich meta IDs (like MBID, ISRC), duration, and artwork
 * The [Spotify](/configuration/transforms/spotify) Stage tries to match Play data with the Spotify catalog (prioritizing ISRC lookups) to standardize the Artist/Title/Album data
 * The [Cover Art Archive](/configuration/transforms/coverartarchive) Stage adds album art to your scrobble based on Musicbrainz Relase/Release-Group MBID
+* The [JSON External](/configuration/transforms/json-ext) Stage sends your Play to a program you run and applies the response, so you can transform Plays with any language or service
 
 Each Stage in a Hook receives Play data from the previous Stage.
 
@@ -335,7 +336,7 @@ Multi-Scrobbler looks for configured Stages in this order:
   * ENV configured stages are always named `MSEnv`
 * The **default**, built-in Stage from Multi-Scrobbler. This is always named `MSDefault`
 
-All of the [Modification Stages](#stage) have an `MSDefault` configured Stage except for Spotify.
+All of the [Modification Stages](#stage) have an `MSDefault` configured Stage except for Spotify and JSON External.
 
 #### Overriding Configuration
 

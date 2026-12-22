@@ -42,6 +42,7 @@ import { getRetentionCompactAfterFromEnv, getRetentionDeleteAfterFromEnv, getRet
 import type {DbConcrete} from "./database/drizzle/drizzleUtils.ts";
 import type {ComponentSelect, PlayEventNew, PlayEventSelect, PlaySelect, PlaySelectWithQueueStates, PlayWith, QueueStateSelect} from "./database/drizzle/drizzleTypes.ts";
 import { DrizzlePlayRepository, playToRepositoryCreatePlayOpts, type QueryPlaysOpts } from "./database/drizzle/repositories/PlayRepository.ts";
+import { componentCacheId, type StageComponent } from "./transforms/AbstractTransformer.ts";
 import type { ClientType, MonitoringStatus, OptionalCacheUsage, QueueContext } from "../../core/Atomic.ts";
 import type { PlayMatchResult } from "../../core/PlaySchema.ts";
 import type {SourceType} from "../../core/Atomic.ts";
@@ -191,6 +192,10 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             compact: cProps,
             playerReplayAfter: config.options?.retention?.playerReplayAfter === undefined ? getRetentionPlayerReplayAfterFromEnv() : parseRetentionValue(config.options.retention.playerReplayAfter),
         };
+    }
+
+    protected getStageComponent(): StageComponent {
+        return {uid: this.getUid(), type: this.type, mode: this.componentType, dbId: this.componentId};
     }
 
     public getUid() {
@@ -455,7 +460,10 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             const shouldLog = log ?? this.config.options?.playTransform?.log ?? isDebugMode();
 
             // hookType is part of the key so cached steps from the same stages run on another hook keep their own hook in the lifecycle
-            const transformHash = `playTransform-${hookType}-${hashObject(hook)}-${playContentCacheHash(play)}`;
+            let transformHash = `playTransform-${hookType}-${hashObject(hook)}-${playContentCacheHash(play)}`;
+            if(hook.some(x => x.cacheByComponent)) {
+                transformHash += `-${componentCacheId(this.getStageComponent())}`;
+            }
             const cachedSteps = useCachedResult ?  await this.cache.cacheTransform.get<LifecycleStep[]>(transformHash) : undefined;
             if(cachedSteps !== undefined) {
                 logger.trace(`Cache hit for Steps => ${transformHash}`);
@@ -642,7 +650,7 @@ export default abstract class AbstractComponent extends AbstractInitializable {
             stageName: string = 'Unnamed',
             err: Error | undefined;
         try {
-            [newTransformedPlay, stageName] = await this.transformManager.handleStage(hookItem, playTruth, {asyncId, useCachedResult});
+            [newTransformedPlay, stageName] = await this.transformManager.handleStage(hookItem, playTruth, {asyncId, useCachedResult, component: this.getStageComponent()});
             newTransformedPlay = clone(newTransformedPlay);
         } catch (e) {
             err = e as Error;
@@ -712,6 +720,18 @@ export default abstract class AbstractComponent extends AbstractInitializable {
         } else {
             step.flowResult = onSuccess;
             step.actionResult = onSuccessAction;
+
+            // the response of a Stage can override its own outcome
+            const {stageOutcome} = newTransformedPlay.meta;
+            if (stageOutcome !== undefined) {
+                for (const [k, v] of Object.entries(stageOutcome)) {
+                    if (v !== undefined) {
+                        // @ts-expect-error keys are shared with step
+                        step[k] = v;
+                    }
+                }
+            }
+            delete newTransformedPlay.meta.stageOutcome;
 
             if (!objectsEqual(playTruth.data, newTransformedPlay.data)) {
                 const o = JSON.parse(JSON.stringify(playTruth.data));

@@ -165,6 +165,8 @@ export const playMetaSchema = z.object({
     /** Was the component activitely monitoring when this Play was created? */
     wasMonitored: z.boolean().optional().meta({description: 'Was the component activitely monitoring when this Play was created?'}),
     lifecycleInputs: z.custom<LifecycleInput>().array().optional(),
+    /** Set by a transformer to override the flow/action of its Stage. Moved onto the step, then removed */
+    stageOutcome: z.custom<Pick<LifecycleStep, 'flowResult' | 'flowReason' | 'actionResult' | 'actionReason'>>().optional(),
     /** Carries parse decisions until the play is persisted, then moved to a 'parse' PlayEvent */
     parseRecord: parseRecordSchema.optional(),
     playlistId: z.string().optional().meta({description: 'ID of the playlist the track was played from'}),
@@ -403,7 +405,7 @@ export const publicPlayDataSchema = playDataSchema.pick({
     playDate: true, playDateCompleted: true, listenedFor: true, listenRanges: true, repeat: true,
 });
 
-type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId' | 'listen' | 'playerReplay';
+type PlayMetaInternalKeys = 'sourceSOT' | 'scrobbleTsSOC' | 'comment' | 'wasMonitored' | 'lifecycleInputs' | 'parseRecord' | 'jobId' | 'listen' | 'playerReplay' | 'stageOutcome';
 export const publicPlayMetaSchema = playMetaSchema.pick({
     source: true, seenAt: true, musicService: true, parsedFrom: true, trackId: true, playId: true, newFromSource: true,
     user: true, mediaType: true, server: true, library: true, trackProgressPosition: true, mediaPlayerName: true,
