@@ -69,13 +69,15 @@ There is no ENV configuration for this Stage.
 * An absolute path to the socket, EX `/run/ms/ms.sock`. This is sent to `/` on the socket.
 * A `http+unix` URL with the socket path URL-encoded, EX `http+unix://%2Frun%2Fms%2Fms.sock/ms`. Use this to choose the route.
 
+The socket path may not contain spaces or other characters that need URL encoding (apart from `/`).
+
 #### Retries
 
 Only these failures are retried: timeouts, network errors, `5xx` responses, `408` and `429`. Other `4xx` responses mean your program rejected the request, so they fail the Stage right away.
 
 A response that is not valid is never retried.
 
-The longest a Play can wait for your program is about `(retries + 1) × timeout`, plus a short wait between attempts.
+The longest a Play can wait for your program is about `(retries + 1) × timeout`, plus the wait between attempts, which starts at 1 second and doubles up to 5 seconds.
 
 #### Health Check
 
@@ -171,7 +173,7 @@ Inside a non-empty `data`:
 
 `data: null` is not allowed. It fails the Stage.
 
-For a list (`artists`, `albumArtists`) the reply replaces the whole list in the order you send. Every item must have a `name`. An item with the same name as an existing credit keeps that credit's ids and image unless the reply changes them.
+For a list (`artists`, `albumArtists`) the reply replaces the whole list in the order you send. Every item must have a `name`. A blank `name`, on any credit, fails the Stage. An item with the same name as an existing credit keeps that credit's ids and image unless the reply changes them.
 
 If the `artists` or `albumArtists` Rule is off but `meta` or `art` is on, the reply is applied to the existing credits **by position**. Names and the length of the list do not change.
 

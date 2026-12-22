@@ -74,6 +74,9 @@ describe('JSON External Transformer', function () {
                 const metadata = mbMeta('mb2', 'recording') ? [mbMeta('mb2', 'recording')!] : undefined;
                 expect(applyCredit(existing, { name: 'New', metadata }, ALL, 'partial')).eql({ name: 'New', image: 'old.png', metadata });
             });
+            it('rejects a blank name', function () {
+                expect(() => applyCredit(existing, { name: ' ' }, ALL, 'partial')).to.throw('blank');
+            });
             it('null removes a part', function () {
                 expect(applyCredit(existing, { image: null, metadata: null }, ALL, 'partial')).eql({ name: 'Old' });
             });
@@ -197,6 +200,29 @@ describe('JSON External Transformer', function () {
             expect((await counted({ retries: 2 }, [500, 500, 204])).err).is.undefined;
             expect((await counted({ retries: 2 }, [400])).count).eq(1);
             expect((await counted({}, [500])).count).eq(1);
+        });
+
+        it('reads a JSON reply sent with a binary content type', async function () {
+            const { t } = await create();
+            await withRequestInterception([http.post(ENDPOINT, () => new HttpResponse('{"data":{"track":{"name":"Binary"}}}', { headers: { 'content-type': 'application/octet-stream' } }))], async () => {
+                expect((await run(t, {}, generatePlay())).data.track?.name).eq('Binary');
+            })();
+        });
+
+        it('does not retry a reply with broken JSON', async function () {
+            const { t } = await create({ retries: 2 });
+            let count = 0;
+            await withRequestInterception([http.post(ENDPOINT, () => { count++; return new HttpResponse('{bad', { headers: { 'content-type': 'application/json' } }); })], async () => {
+                await expect(run(t, {}, generatePlay())).to.be.rejected;
+            })();
+            expect(count).eq(1);
+        });
+
+        it('rejects invalid data when parsing a Stage', async function () {
+            for (const endpoint of [undefined, '/run/my app/ms.sock', 'http+unix://%2Frun%2Fmy%20app.sock/ms']) {
+                const t = new JsonExtTransformer({ type: 'json-ext', name: 'test', data: { endpoint: endpoint! } }, { logger: loggerTest, cache: memorycache() });
+                expect(() => t.parseConfig({ type: 'json-ext' }), String(endpoint)).to.throw(endpoint === undefined ? 'endpoint' : 'Unix socket paths');
+            }
         });
 
         it('reaches a unix socket', async function () {
