@@ -42,6 +42,9 @@ const child = <K extends keyof JsonExtResponseCredit>(r: JsonExtResponseCredit |
 
 /** Apply the response credit to an existing credit, for the parts the rules allow */
 export const applyCredit = (existing: Credit | undefined, r: JsonExtResponseCredit | null | undefined, rules: CreditRules, type: ResponseType): Credit | undefined => {
+    if (rules.name && r?.name?.trim() === '') {
+        throw new Error('A name in the response cannot be blank');
+    }
     const name = rules.name ? apply(resolveField(child(r, 'name'), type), existing?.name) : existing?.name;
     if (name === undefined) {
         // removed, or nothing to attach metadata and art to
@@ -174,7 +177,8 @@ export default class JsonExtTransformer extends AtomicPartsTransformer<ApplyTerm
     }
 
     protected doParseConfig(stage: JsonExtStage): JsonExtStage {
-        // validated here too since parseConfig can run before initialize()
+        // validated here too since parseConfig can run before initialize(), and so bad data fails the hook build with a clear error
+        jsonExtDataSchema.parse(this.config.data);
         const defaults = jsonExtStageOptionsSchema.parse(this.config.defaults ?? {});
         const config = defaults.config === undefined && stage.config === undefined ? undefined : { ...defaults.config, ...stage.config };
         return {
@@ -211,9 +215,13 @@ export default class JsonExtTransformer extends AtomicPartsTransformer<ApplyTerm
             ...toPublicPlay(play),
             requestMeta: { stageName: this.name, componentId: c?.uid, componentType: c?.type, componentMode: c?.mode, config: stage.config }
         };
-        const res = await pRetry(() => request.post(endpoint).set(headers ?? {}).type('json').timeout(timeout).send(body), {
+        const res = await pRetry(() => request.post(endpoint).set(headers ?? {}).type('json').timeout(timeout)
+            // always read text: superagent does not for some content types, and its JSON parse errors would be retried
+            .buffer(true).parse(request.parse.text)
+            .send(body), {
             retries,
             minTimeout: 1000 * retryTiming.scale,
+            maxTimeout: 5000 * retryTiming.scale,
             onFailedAttempt: (ctx) => {
                 if (retries > 0) {
                     this.logger.warn(new SimpleError(`Request attempt ${ctx.attemptNumber} failed. ${ctx.retriesLeft} retries left`, { cause: ctx.error, shortStack: true }));

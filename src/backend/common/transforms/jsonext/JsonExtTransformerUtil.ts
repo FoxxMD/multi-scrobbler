@@ -10,7 +10,10 @@ const endpointSchema = z.union([
     z.string().regex(/^https?\+unix:\/\//),
     z.string().startsWith('/').transform(p => `http+unix://${encodeURIComponent(p)}/`),
     httpUrl,
-]).meta({description: 'URL, or unix socket path, of your program', examples: ['http://192.168.1.100:6006/ms', '/run/ms/ms.sock']});
+])
+    // superagent only decodes %2F in a socket path, so anything else that needs encoding cannot connect
+    .refine(url => !/^https?\+unix:\/\/[^/]*%(?!2F)/i.test(url), {error: 'Unix socket paths cannot contain spaces or other characters that need URL encoding'})
+    .meta({description: 'URL, or unix socket path, of your program', examples: ['http://192.168.1.100:6006/ms', '/run/ms/ms.sock']});
 
 /** Transformer `data` */
 export const jsonExtDataSchema = z.object({
