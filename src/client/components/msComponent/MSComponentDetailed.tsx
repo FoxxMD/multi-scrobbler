@@ -315,7 +315,7 @@ export const ComponentStateBadgeActionable = (props: Omit<ComponentProps<typeof 
     const authFailure = useMemo(() => {
         for(const e of props.data.errors ?? []) {
             const authState = findAnyAuthError(e);
-            if(authState !== undefined) {
+            if(authState[0] !== undefined) {
                 return authState;
             }
         }
