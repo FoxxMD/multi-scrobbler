@@ -50,6 +50,8 @@ export interface UserListensOptions {
     count?: number
 }
 
+class MissingPayloadError extends UpstreamError {}
+
 export class ListenbrainzApiClient extends AbstractApiClient implements PagelessTimeRangeListens {
 
     declare config: ListenBrainzClientData & {allowDeviceList?: AllowDeviceList, includePlayPosition?: boolean};
@@ -125,7 +127,7 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
     }
 
 
-    callApi = async <T = Response>(reqFunc: () => Request, opts: {retries?: number, logFailure?: boolean} = {}): Promise<T> => {
+    callApi = async <T = Response>(reqFunc: () => Request, opts: {retries?: number, logFailure?: boolean, validate?: (resp: T) => void} = {}): Promise<T> => {
         const {
             maxRequestRetries = 2,
             retryMultiplier = DEFAULT_RETRY_MULTIPLIER
@@ -133,11 +135,16 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
 
         const {
             retries = maxRequestRetries,
-            logFailure = true
+            logFailure = true,
+            validate
         } = opts;
 
         try {
-            return await pRetry(() => this.doCallApi(reqFunc()), {
+            return await pRetry(async () => {
+                const resp = await this.doCallApi<T>(reqFunc());
+                validate?.(resp);
+                return resp;
+            }, {
                 retries: retries,
                 factor: retryMultiplier,
                 minTimeout: 1000 * retryTiming.scale,
@@ -148,6 +155,9 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
                     }
                    },
                 shouldRetry(context) {
+                    if(context.error instanceof MissingPayloadError || typeof (context.error as request.ResponseError & {timeout?: number}).timeout === 'number') {
+                        return true;
+                    }
                     const cause = findCauseByFunc<request.ResponseError>(context.error, (e) => isSuperAgentResponseError(e));
                     if(cause === undefined) {
                         return false;
@@ -276,17 +286,18 @@ export class ListenbrainzApiClient extends AbstractApiClient implements Pageless
                     response: 15000, // wait 15 seconds before timeout if server doesn't respond at all
                     deadline: 30000 // wait 30 seconds overall for request to complete
                 })
-                .query(options));
+                .query(options), {validate: (r) => {
+                    // sometimes (maybe under load?) listenbrainz returns a 200
+                    // but body is empty?? I haven't been able to catch it in debug
+                    // but it does report as an error in logs with
+                    // caused by: TypeError: Cannot read properties of undefined (reading 'count') -- from ListensResponse
+                    //
+                    // so we will do an extra check here to make sure payload actually exists
+                    if(r.body?.payload === undefined) {
+                        throw new MissingPayloadError('LZ returned 200 response but body payload was missing', {showStopper: false});
+                    }
+                }});
             const {body: {payload}} = resp as any;
-            // sometimes (maybe under load?) listenbrainz returns a 200
-            // but body is empty?? I haven't been able to catch it in debug
-            // but it does report as an error in logs with
-            // caused by: TypeError: Cannot read properties of undefined (reading 'count') -- from ListensResponse
-            //
-            // so we will do an extra check here to make sure payload actually exists
-            if(payload === undefined) {
-                throw new UpstreamError('LZ returned 200 response but body payload was missing', {showStopper: false});
-            }
             return payload as ListensResponse;
         } catch (e) {
             throw new UpstreamError('Getting user listens failed', {cause: e});
