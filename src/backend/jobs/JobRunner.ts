@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { EventEmitter } from "node:events";
 import { COMPONENT_STATE, type ComponentState } from "../../core/Api.ts";
 import type { LifecycleStep, QueueContext, TransformPlayResult } from "../../core/Atomic.ts";
-import { BAD_TIMESTAMP_BEFORE_MS, EPOCH_CHECK_MAX, type EpochDecision, isBadTimestamp, isEpochPlay, type JobProcessStatus } from "../../core/Job.ts";
+import { BAD_TIMESTAMP_BEFORE_MS, effectiveExportOptions, EPOCH_CHECK_MAX, type EpochDecision, isBadTimestamp, isEpochPlay, type JobProcessStatus } from "../../core/Job.ts";
 import { policyWindow, type RateLimitStatusJson } from "../../core/RateLimit.ts";
 import { todayAwareFormat } from "../../core/TimeUtils.ts";
 import type { PlayObject } from "../../core/PlaySchema.ts";
@@ -766,7 +766,8 @@ export class JobRunner {
 
             const range: TimeRange = [job.rangeFrom?.valueOf() ?? 0, job.rangeTo.valueOf()];
             const importDone = job.importStatus === 'completed' || (job.componentFromId === null && job.importFile === null);
-            if(job.exportCollapseBursts && !importDone) {
+            const opts = effectiveExportOptions(job);
+            if(opts.collapseBursts && !importDone) {
                 // a partly imported burst can look like 2 plays (not a burst), and queued plays can't be taken back
                 const halted = job.importStatus === 'idle' || job.importStatus === 'running' ? undefined : job.importStatus;
                 await wait(halted === undefined ? 'Waiting for the import to finish, so bursts are complete' : `Waiting for the import to finish, so bursts are complete. The import is ${halted}`, 'Waiting for the import to finish, so bursts are complete');
@@ -785,24 +786,24 @@ export class JobRunner {
                 frontier = covered === undefined ? undefined : [Math.max(covered[0], range[0]), Math.min(covered[1], range[1])];
             }
             // onboarding bursts (play counts copied from older software) are kept whole and Epoch Plays are sent without a dupe check
-            const keepEpoch = job.exportCollapseBursts && job.exportKeepEpochBursts;
+            const keepEpoch = opts.keepEpochBursts;
             let burstIds: Set<number> | undefined;
             let epochBurstIds: Set<number> | undefined;
-            if(job.exportCollapseBursts) {
+            if(opts.collapseBursts) {
                 const version = await this.historicalRepo.mirrorVersion(job.mirrorId);
-                const key = `${version}:${job.exportOrder}:${job.exportSkipBadTimestamps}:${keepEpoch}`;
+                const key = `${version}:${job.exportOrder}:${opts.skipBadTimestamps}:${keepEpoch}`;
                 if(burstSkip?.key !== key) {
-                    burstSkip = {key, ids: new Set(await stage('burst_read', () => this.historicalRepo.burstSkipIds({mirrorId: job.mirrorId, range, order: job.exportOrder, keepGood: job.exportSkipBadTimestamps, keepEpoch})))};
+                    burstSkip = {key, ids: new Set(await stage('burst_read', () => this.historicalRepo.burstSkipIds({mirrorId: job.mirrorId, range, order: job.exportOrder, keepGood: opts.skipBadTimestamps, keepEpoch})))};
                 }
                 burstIds = burstSkip.ids;
-                if(keepEpoch && job.exportSkipBadTimestamps) {
+                if(keepEpoch && opts.skipBadTimestamps) {
                     if(epochBursts?.key !== String(version)) {
                         epochBursts = {key: String(version), ids: new Set(await stage('burst_read', () => this.historicalRepo.epochBurstIds({mirrorId: job.mirrorId, range})))};
                     }
                     epochBurstIds = epochBursts.ids;
                 }
             }
-            const filtering = job.exportSkipBadTimestamps || burstIds !== undefined || (keepEpoch && epochDecision === 'skip');
+            const filtering = opts.skipBadTimestamps || burstIds !== undefined || (keepEpoch && epochDecision === 'skip');
             // read past skipped rows so thousands of them don't cost a pass each
             const limit: number = filtering && skipping ? Math.max(room, EXPORT_SKIP_READ) : room;
             const rows = frontier === undefined ? [] : await stage('page_read', () => this.historicalRepo.findPageForExport({mirrorId: job.mirrorId, range: frontier, order: job.exportOrder, after: cursor ?? undefined, limit}));
@@ -824,7 +825,7 @@ export class JobRunner {
             }
 
             /** skipped by the data issue options, not counting an Epoch Play decision */
-            const issueSkip = (r: typeof rows[number]) => (job.exportSkipBadTimestamps && isBadTimestamp(r.playedAt, r.seenAt) && epochBurstIds?.has(r.id) !== true) || burstIds?.has(r.id) === true;
+            const issueSkip = (r: typeof rows[number]) => (opts.skipBadTimestamps && isBadTimestamp(r.playedAt, r.seenAt) && epochBurstIds?.has(r.id) !== true) || burstIds?.has(r.id) === true;
             if(keepEpoch && epochDecision === null && rows.some(r => isEpochPlay(r.playedAt) && !issueSkip(r))) {
                 // the user may have decided while the export waited
                 epochDecision = (await this.targetRepo.getById(targetId))?.epochDecision ?? null;
@@ -876,10 +877,10 @@ export class JobRunner {
                 kept.push(r);
             }
 
-            let plays: PlayObject[] = kept.map(r => ({...r.play, original: {play: r.play}}));
+            let plays: PlayObject[] = kept.map(r => ({...r.play, meta: {...r.play.meta, mirrorPlayId: r.id}, original: {play: r.play}}));
             // queued without a dupe check
-            const unchecked = new Set<PlayObject>(sendUnchecked ? plays.filter((_, i) => isEpochPlay(kept[i].playedAt)) : []);
-            if(!job.exportCollapseBursts && kept.length > 0) {
+            const unchecked = new Set<PlayObject>(job.exportYolo ? plays : sendUnchecked ? plays.filter((_, i) => isEpochPlay(kept[i].playedAt)) : []);
+            if(!job.exportYolo && !opts.collapseBursts && kept.length > 0) {
                 // bursts are sent as they are, the Client's dupe check would match their plays to each other and send only one
                 const ends = [kept[0].playedAt, kept[kept.length - 1].playedAt];
                 const inBurst = new Set(await stage('burst_read', () => this.historicalRepo.burstIdsBetween({mirrorId: job.mirrorId, from: Math.min(...ends), to: Math.max(...ends)})));
@@ -922,7 +923,7 @@ export class JobRunner {
                 // a cleanup started while this page was read, the next pass waits for it and reads the page again
                 continue;
             }
-            const context: QueueContext | undefined = job.exportUpstreamCheck ? undefined : {upstreamCheck: false};
+            const context: QueueContext | undefined = opts.upstreamCheck ? undefined : {upstreamCheck: false};
             const queueOpts = {jobId: this.jobId, steps: jobSteps.size > 0 ? jobSteps : undefined};
             const created: unknown[] = [];
             // one call per run of plays with the same context, in export order

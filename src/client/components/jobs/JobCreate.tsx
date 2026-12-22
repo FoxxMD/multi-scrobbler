@@ -15,8 +15,8 @@ import { FormCheckbox, FormFieldErrors, FormNativeSelect, FormNumberInput, FormR
 import { TextMuted } from "../TextMuted";
 import { toaster } from "../Toaster";
 import { JobBackButton } from "./JobList";
-import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstModeOptions, DataIssueChecks, useSetJob } from "./jobUtils";
-import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo } from "./jobInfo";
+import { apiErrorMessage, BURST_MODE_LABELS, BURST_MODES, type BurstMode, burstModeOptions, DataIssueChecks, useSetJob, YoloAlert } from "./jobUtils";
+import { BurstsInfo, DuplicateCheckInfo, SkipBadTimestampsInfo, YoloInfo } from "./jobInfo";
 import { InfoPopover } from '../ToggleTip';
 import { DATA_ISSUES_DOCS, MirrorIssuesPreview } from "../mirrors/MirrorIssues";
 
@@ -51,6 +51,7 @@ const formSchema = z.object({
     targets: z.array(z.number()),
     exportOrder: z.enum(['asc', 'desc']),
     exportQueueLimit: z.number().int().min(1, 'At least 1').max(EXPORT_QUEUE_LIMIT_MAX, `At most ${EXPORT_QUEUE_LIMIT_MAX}`),
+    exportYolo: z.boolean(),
     upstreamCheck: z.boolean(),
     exportDiscarded: z.boolean(),
     exportSkipBadTimestamps: z.boolean(),
@@ -135,6 +136,7 @@ const formSchema = z.object({
             targets: v.targets,
             exportOrder: v.exportOrder,
             exportQueueLimit: v.exportQueueLimit,
+            exportYolo: v.exportYolo,
             upstreamCheck: v.upstreamCheck,
             exportDiscarded: v.exportDiscarded,
             exportSkipBadTimestamps: v.exportSkipBadTimestamps,
@@ -229,6 +231,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                 targets: [] as number[],
                 exportOrder: 'desc' as JobExportOrder,
                 exportQueueLimit: EXPORT_QUEUE_LIMIT_DEFAULT,
+                exportYolo: false,
                 upstreamCheck: true,
                 exportDiscarded: false,
                 exportSkipBadTimestamps: false,
@@ -512,8 +515,13 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                         helperText={<>If a Stage discards a Play, the Play is added to each Client as Discarded and is not scrobbled. When off, the Play is not sent. Can be changed later. See the <ChakraLink textDecoration="underline" href={JOB_PLAY_STATE_DOCS} target="_blank">docs</ChakraLink>.</>}/>}
                                 /> : undefined}
                                 <form.Field
+                                    name="exportYolo"
+                                    children={(field) => <FormCheckbox size="sm" field={field} label={<>YOLO mode<YoloInfo/></>}/>}
+                                />
+                                {values.exportYolo ? <YoloAlert/> : undefined}
+                                <form.Field
                                     name="upstreamCheck"
-                                    children={(field) => <FormCheckbox size="sm" field={field} label={<>Check downstream services for duplicates<DuplicateCheckInfo/></>}/>}
+                                    children={(field) => <FormCheckbox size="sm" field={field} disabled={values.exportYolo} label={<>Check downstream services for duplicates<DuplicateCheckInfo/></>}/>}
                                 />
                                 <Stack gap="1">
                                     <Text textStyle="sm" fontWeight="medium">Data Issues</Text>
@@ -521,7 +529,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                     <Stack gap="1" borderWidth="1px" borderRadius="md" p="3">
                                         <form.Field
                                             name="exportSkipBadTimestamps"
-                                            children={(field) => <FormCheckbox size="sm" field={field} label={<>Skip bad timestamps<SkipBadTimestampsInfo/></>}/>}
+                                            children={(field) => <FormCheckbox size="sm" field={field} disabled={values.exportYolo} label={<>Skip bad timestamps<SkipBadTimestampsInfo/></>}/>}
                                         />
                                         <HStack gap="1">
                                             <Text textStyle="sm">Bursts</Text>
@@ -529,7 +537,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                         </HStack>
                                         <form.Field
                                             name="bursts"
-                                            children={(field) => <RadioGroup.Root size="sm" value={field.value} onValueChange={(d) => field.handleChange(d.value as BurstMode)}>
+                                            children={(field) => <RadioGroup.Root size="sm" value={field.value} disabled={values.exportYolo} onValueChange={(d) => field.handleChange(d.value as BurstMode)}>
                                                 <Stack gap="1" ps="2">
                                                     {BURST_MODES.map(x => <RadioGroup.Item key={x} value={x}>
                                                         <RadioGroup.ItemHiddenInput/><RadioGroup.ItemIndicator/><RadioGroup.ItemText>{BURST_MODE_LABELS[x]}</RadioGroup.ItemText>
@@ -538,7 +546,7 @@ export const JobCreateForm = (props: JobCreateFormProps) => {
                                             </RadioGroup.Root>}
                                         />
                                         <Separator my="1"/>
-                                        <DataIssueChecks job={{...burstModeOptions(values.bursts), exportSkipBadTimestamps: values.exportSkipBadTimestamps, exportUpstreamCheck: values.upstreamCheck}}/>
+                                        <DataIssueChecks job={{exportYolo: values.exportYolo, exportCollapseBursts: values.bursts !== 'send', exportKeepEpochBursts: values.bursts === 'keepEpoch', exportSkipBadTimestamps: values.exportSkipBadTimestamps, exportUpstreamCheck: values.upstreamCheck}}/>
                                     </Stack>
                                 </Stack>
                                 <Collapsible.Root>

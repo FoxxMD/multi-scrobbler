@@ -109,13 +109,13 @@ flowchart TB
 
 The Client always skips Plays that Multi-Scrobbler already sent to it. Because of this, you can export the same Plays N times without duplicates on the service.
 
-### Transforms and Filtering
+## Transforms and Filtering
 
 You can set [**Transforms**](/configuration/transforms) for the export settings of Job. They modify Play data before they go to each Client, the same as a [`postCompare` hook](/configuration/transforms/#hook) on a Source. You can apply transforms from an existing Source/Client or use a [preset](/configuration/transforms#presets). Be aware that exports are only as fast the [slowest transform](#transforms).
 
 A Stage in the Job's Transforms can also tell the Job to skip a Play, or to add it to the Client in the **Needs Review** state. See [Play State Control in Import/Export Jobs](/configuration/transforms#play-state-control-jobs).
 
-### Failed Plays
+## Failed Plays
 
 If many exported Plays fail in a row, the Export stops and shows the last error. The limit is 10, or the Queue Limit if it is higher. This usually means that the Client configuration is wrong or its service is down. Fix the problem, then select **Resume**.
 
@@ -129,6 +129,10 @@ Multi-Scrobbler does not retry failed Plays from a Job by itself. To retry them,
 * Create a new Job with the same Mirror and export to the Client again. The Client sends the failed Plays and skips the Plays it already has.
 
 </details>
+
+## Export Behavior
+
+You can tune how a Job handles Plays with **Data Issues** and [**Duplicates**](#yolo-mode).
 
 ### Skipping Mirror Data Issues
 
@@ -175,7 +179,7 @@ Last.fm timestamps Plays it has no date for under 1 Jan 1970. Scrobbles copied f
 The export sends undated bursts (1 Jan 1970) without a duplicate check. So, before it sends them, the export looks for undated scrobbles in each Client. If a Client has some, the export waits. On the Job page, select one of these for that Client:
 
 * **Send anyway**: the export sends the undated Plays. Plays that the service already has are sent again.
-  * <Badge text="Warning" size="small" variant="caution" /> This is essentially "YOLO, ignore all checks and send it." Re-exporting the same data again, or using another mirror with duplicate data, sent to the same client will absolutely result in duplicates
+  * <Badge text="Warning" size="small" variant="caution" /> Use with care: nothing stops these Plays from being sent again. Exporting the same data again, or another Mirror with the same data, to the same Client creates duplicates.
 * **Skip undated Plays**: the export does not send undated Plays to that Client.
 
 :::caution
@@ -197,6 +201,8 @@ Some services do not accept Plays dated in 1970. Each of these Plays then fails,
 
 On the Job page, each Client shows how many Plays these options did not send.
 
+These options are ignored while [YOLO mode](#yolo-mode) is on.
+
 <Aside type="tip">
 
 If you are not sure that your data is good, import first and export after you look at it:
@@ -208,7 +214,27 @@ If you are not sure that your data is good, import first and export after you lo
 
 </Aside>
 
-### Export Speed
+### YOLO mode
+
+**YOLO mode** sends every Play in the Job's range to each Client **exactly as it is in the Mirror, with no safeguards:**
+
+* No duplicate check in Multi-Scrobbler and no check of the Client's service for duplicates.
+* The **Data Issues** options are ignored. Plays with bad timestamps and every Play of a burst are sent.
+
+<Aside type="important">
+
+Use this mode when you want to **copy every scrobble** -- data issues, duplicates, bad data, and everything else -- **exactly to a Client.**
+
+Just be aware that every Play is sent, even if the Client or its service already has it. **Exporting to a Client that already has these scrobbles creates duplicates.**
+</Aside>
+
+<Aside type="note">
+
+[Transforms](#transforms-and-filtering) still apply. A Client's own transforms still apply too, and can still discard a Play or set it for review.
+
+</Aside>
+
+## Export Speed
 
 The rate at which Plays are exported from a Job is shown for each Client on the Jobs page. This speed is dependent on several factors, some of which you may need to tune.
 
@@ -290,7 +316,7 @@ You should be aware that this effectively disables any track/artist/album correc
 
 </DetailsAdmo>
 
-### Rate Limits
+## Rate Limits
 
 The [Teal.fm](/configuration/clients/tealfm#configuration) and [Rocksky](/configuration/clients/rocksky#configuration) Clients write to your PDS. Your PDS has a rate limit for each account, and a large Export can use all of it. Then your other apps, for example Bluesky, cannot write to your account.
 

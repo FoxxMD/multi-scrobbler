@@ -123,6 +123,8 @@ export interface JobApiJson {
     exportCollapseBursts: boolean
     /** with exportCollapseBursts: bursts of Epoch Plays are sent whole, and Epoch Plays are sent without a dupe check */
     exportKeepEpochBursts: boolean
+    /** true => exports send every mirror play as it is, without dupe checks. The data issue options and exportUpstreamCheck are kept and ignored */
+    exportYolo: boolean
     targets: JobTargetApiJson[]
     /** mirror plays in the job's range, what an export will go through */
     mirrorPlaysInRange: number
@@ -153,7 +155,7 @@ export interface JobMetricsApiJson {
     version?: string
     uptimeSeconds: number
     process: {memory: Record<string, number>, cpu: Record<string, number>}
-    job: {id: number, status: string, importStatus: string, exportOrder: string, exportQueueLimit: number, exportUpstreamCheck: boolean, mirrorPlaysInRange: number}
+    job: {id: number, status: string, importStatus: string, exportOrder: string, exportQueueLimit: number, exportUpstreamCheck: boolean, exportYolo: boolean, mirrorPlaysInRange: number}
     /** `metricName` is the `name` label of the Client's metrics */
     targets: {componentId: number, name?: string, metricName?: string, status: string, exported: number, queued: number, stats: Partial<Record<string, number>> | null, clientPlays: number}[]
     /** prom-client metrics filtered to this Job and its Clients */
@@ -432,10 +434,19 @@ export const jobCreateSchema = z.object({
     exportDiscarded: z.boolean().default(false).meta({description: "true => scrobbles that the job's transforms discard are added to each Client in the discarded state, without scrobbling them. false => they are not sent to the Clients"}),
     exportSkipBadTimestamps: z.boolean().default(false).meta({description: 'true => mirror scrobbles with a bad timestamp (see the mirror data issues) are not sent to the Clients'}),
     exportCollapseBursts: z.boolean().default(false).meta({description: 'true => only the first scrobble of each burst (see the mirror data issues), in export order, is sent to the Clients. Exports wait for the import to finish. false => every scrobble of a burst is sent, without a dupe check since they look like duplicates of each other'}),
-    exportKeepEpochBursts: z.boolean().default(false).meta({description: 'Only with exportCollapseBursts. true => bursts before 2 Jan 1970 (IE play counts copied from older software) are sent whole and every scrobble before 2 Jan 1970 is sent without a dupe check. Each Client is first checked for scrobbles before 2 Jan 1970, if it has some the export waits for a decision (send or skip) for that Client'}),
+    exportKeepEpochBursts: z.boolean().default(false).meta({description: 'Only applies with exportCollapseBursts, it is ignored without it. true => bursts before 2 Jan 1970 (IE play counts copied from older software) are sent whole and every scrobble before 2 Jan 1970 is sent without a dupe check. Each Client is first checked for scrobbles before 2 Jan 1970, if it has some the export waits for a decision (send or skip) for that Client'}),
+    exportYolo: z.boolean().default(false).meta({description: 'true => every mirror scrobble in the range is sent to the Clients as it is, without duplicate checks in Multi-Scrobbler or the service, and the data issue options are ignored (kept for when this is turned off). The job still never sends the same mirror scrobble to a Client twice'}),
     start: z.boolean().default(false).meta({description: 'Start the import and all exports once created'}),
-}).refine(x => !x.exportKeepEpochBursts || x.exportCollapseBursts, {message: 'exportKeepEpochBursts needs exportCollapseBursts', path: ['exportKeepEpochBursts']}).meta({title: 'Create Job'});
+}).meta({title: 'Create Job'});
 export type JobCreate = z.input<typeof jobCreateSchema>;
+
+/** What an export actually applies. YOLO mode ignores the data issue options and dupe checks, keep undated bursts needs collapse. Stored flags are kept so they come back */
+export const effectiveExportOptions = (job: Pick<JobApiJson, 'exportYolo' | 'exportUpstreamCheck' | 'exportSkipBadTimestamps' | 'exportCollapseBursts' | 'exportKeepEpochBursts'>) => ({
+    upstreamCheck: !job.exportYolo && job.exportUpstreamCheck,
+    skipBadTimestamps: !job.exportYolo && job.exportSkipBadTimestamps,
+    collapseBursts: !job.exportYolo && job.exportCollapseBursts,
+    keepEpochBursts: !job.exportYolo && job.exportCollapseBursts && job.exportKeepEpochBursts,
+});
 
 export const cleanupActionSchema = z.enum(CLEANUP_ACTIONS).meta({description: 'compact removes raw data and keeps the scrobbles, delete removes the scrobbles'});
 
@@ -466,6 +477,7 @@ export const jobUpdateSchema = z.object({
     exportSkipBadTimestamps: z.boolean().optional().meta({description: 'See exportSkipBadTimestamps on Create Job. Applies to scrobbles exported after the change'}),
     exportCollapseBursts: z.boolean().optional().meta({description: 'See exportCollapseBursts on Create Job. Applies to scrobbles exported after the change'}),
     exportKeepEpochBursts: z.boolean().optional().meta({description: 'See exportKeepEpochBursts on Create Job. Applies to scrobbles exported after the change'}),
+    exportYolo: z.boolean().optional().meta({description: 'See exportYolo on Create Job. Applies to scrobbles exported after the change'}),
 }).meta({title: 'Update Job'});
 
 export const jobTargetUpdateSchema = z.object({

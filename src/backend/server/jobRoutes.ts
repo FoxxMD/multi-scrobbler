@@ -217,7 +217,7 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
             version: getRoot().get('version'),
             uptimeSeconds: Math.round(process.uptime()),
             process: {memory: {...process.memoryUsage()}, cpu: {...process.cpuUsage()}},
-            job: {id: job.id, status: deriveJobStatus([job.importStatus, ...stored.map(x => x.status)]), importStatus: job.importStatus, exportOrder: job.exportOrder, exportQueueLimit: job.exportQueueLimit, exportUpstreamCheck: job.exportUpstreamCheck, mirrorPlaysInRange},
+            job: {id: job.id, status: deriveJobStatus([job.importStatus, ...stored.map(x => x.status)]), importStatus: job.importStatus, exportOrder: job.exportOrder, exportQueueLimit: job.exportQueueLimit, exportUpstreamCheck: job.exportUpstreamCheck, exportYolo: job.exportYolo, mirrorPlaysInRange},
             targets,
             metrics,
         } satisfies JobMetricsApiJson);
@@ -416,6 +416,7 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
                     exportSkipBadTimestamps: payload.exportSkipBadTimestamps,
                     exportCollapseBursts: payload.exportCollapseBursts,
                     exportKeepEpochBursts: payload.exportKeepEpochBursts,
+                    exportYolo: payload.exportYolo,
                     ...transforms,
                 });
                 await repos().targetRepo.createForJob(created.id, targetIds);
@@ -449,16 +450,11 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
             return;
         }
         const {jobRepo, mirrorRepo} = repos(req);
-        const {name, exportQueueLimit, upstreamCheck, exportDiscarded, exportSkipBadTimestamps, exportCollapseBursts} = req.body;
-        // keeping onboarding bursts only means something when collapsing bursts, turning collapse off turns it off too
-        const exportKeepEpochBursts = exportCollapseBursts === false && req.body.exportKeepEpochBursts === undefined ? false : req.body.exportKeepEpochBursts;
-        if (exportKeepEpochBursts === true && !(exportCollapseBursts ?? job.exportCollapseBursts)) {
-            return res.status(400).json({error: 'exportKeepEpochBursts needs exportCollapseBursts'});
-        }
-        const changes = {name, exportQueueLimit, exportUpstreamCheck: upstreamCheck, exportDiscarded, exportSkipBadTimestamps, exportCollapseBursts, exportKeepEpochBursts};
+        const {name, exportQueueLimit, upstreamCheck, exportDiscarded, exportSkipBadTimestamps, exportCollapseBursts, exportKeepEpochBursts, exportYolo} = req.body;
+        const changes = {name, exportQueueLimit, exportUpstreamCheck: upstreamCheck, exportDiscarded, exportSkipBadTimestamps, exportCollapseBursts, exportKeepEpochBursts, exportYolo};
         const updated = Object.values(changes).some(x => x !== undefined) ? (await jobRepo.update(job.id, changes))! : job;
         // waiting exports check again: a bigger queue limit, no longer waiting for the import to collapse bursts or for an Epoch Play decision
-        if (exportQueueLimit !== undefined || exportCollapseBursts !== undefined || exportKeepEpochBursts !== undefined) {
+        if (exportQueueLimit !== undefined || exportCollapseBursts !== undefined || exportKeepEpochBursts !== undefined || exportYolo !== undefined) {
             jobs.wake(job.id);
         }
         return res.json(await asApi(updated, mirrorRepo));
@@ -474,8 +470,8 @@ export const setupJobRoutes = (router: Router, jobs: JobManager, sources: Scrobb
         if (target === undefined || target.jobId !== job.id) {
             return res.status(404).json({error: 'Target not found'});
         }
-        if (!job.exportKeepEpochBursts) {
-            return res.status(400).json({error: 'Only for jobs that keep bursts before 1970 (exportKeepEpochBursts)'});
+        if (!(job.exportCollapseBursts && job.exportKeepEpochBursts)) {
+            return res.status(400).json({error: 'Only for jobs that keep undated bursts'});
         }
         if (await targetRepo.setEpochDecisionIfUnset(target.id, req.body.epochDecision) === undefined) {
             return res.status(409).json({error: `This export already decided on Plays before 2 Jan 1970 (${(await targetRepo.getById(target.id))?.epochDecision})`});

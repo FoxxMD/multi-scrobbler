@@ -1,0 +1,1 @@
+ALTER TABLE `jobs` ADD `exportYolo` integer DEFAULT false NOT NULL;

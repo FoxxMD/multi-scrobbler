@@ -450,9 +450,19 @@ describe('Job API', function () {
             expect(job.targets).length(1);
             expect(job.targets[0]).to.deep.include({componentId: 7, name: 'client 7', type: 'maloja', status: 'idle', exported: 0, cursor: null, epochDecision: null});
 
-            // keeping onboarding bursts needs collapsing bursts
+            // keeping undated bursts is stored, and ignored without collapsing bursts
             const notCollapsed = await createWithTargets(app, {targets: [7], exportKeepEpochBursts: true});
-            expect(notCollapsed.status).eq(400);
+            expect(notCollapsed.status).eq(201);
+            expect(notCollapsed.body).to.deep.include({exportCollapseBursts: false, exportKeepEpochBursts: true});
+
+            // YOLO mode is stored next to the data issue options, which are not touched
+            const yolo = await createWithTargets(app, {targets: [7], exportYolo: true, upstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            expect(yolo.status).eq(201);
+            expect(yolo.body).to.deep.include({exportYolo: true, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            const yoloOff = await request(app).patch(`/api/jobs/${yolo.body.id}`).send({exportYolo: false});
+            expect(yoloOff.body).to.deep.include({exportYolo: false, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
+            const yoloBack = await request(app).patch(`/api/jobs/${yolo.body.id}`).send({exportYolo: true});
+            expect(yoloBack.body).to.deep.include({exportYolo: true, exportUpstreamCheck: false, exportSkipBadTimestamps: true, exportCollapseBursts: true, exportKeepEpochBursts: true});
 
             const listed = (await request(app).get('/api/jobs')).body as JobApiJson[];
             expect(listed[0].targets.map(x => x.componentId)).eql([7]);
@@ -536,17 +546,15 @@ describe('Job API', function () {
             expect(issues.body).to.deep.include({exportSkipBadTimestamps: true, exportCollapseBursts: true, exportDiscarded: true});
             const keepEpoch = await request(app).patch(`/api/jobs/${job.id}`).send({exportKeepEpochBursts: true});
             expect(keepEpoch.body).to.deep.include({exportCollapseBursts: true, exportKeepEpochBursts: true});
+            // the stored keep undated bursts choice is kept and ignored while collapse is off
             const collapseOff = await request(app).patch(`/api/jobs/${job.id}`).send({exportCollapseBursts: false});
-            expect(collapseOff.body).to.deep.include({exportSkipBadTimestamps: true, exportCollapseBursts: false, exportKeepEpochBursts: false});
-            expect((await request(app).patch(`/api/jobs/${job.id}`).send({exportKeepEpochBursts: true})).status).eq(400);
-            const both = await request(app).patch(`/api/jobs/${job.id}`).send({exportCollapseBursts: true, exportKeepEpochBursts: true});
-            expect(both.body).to.deep.include({exportCollapseBursts: true, exportKeepEpochBursts: true});
+            expect(collapseOff.body).to.deep.include({exportSkipBadTimestamps: true, exportCollapseBursts: false, exportKeepEpochBursts: true});
+            expect((await request(app).patch(`/api/jobs/${job.id}`).send({exportKeepEpochBursts: true})).status).eq(200);
+            expect((await request(app).patch(`/api/jobs/${job.id}`).send({exportCollapseBursts: false, exportKeepEpochBursts: true})).status).eq(200);
 
-            expect((await request(app).patch(`/api/jobs/${job.id}`).send({exportCollapseBursts: false, exportKeepEpochBursts: true})).status).eq(400);
-
-            // an Epoch Play decision, once, only when keeping onboarding bursts
-            expect((await request(app).patch(`/api/jobs/${job.id}/targets/${targetId}`).send({epochDecision: 'empty'})).status).eq(400);
-            await request(app).patch(`/api/jobs/${job.id}`).send({exportKeepEpochBursts: false});
+            // an Epoch Play decision, once, only when keeping undated bursts
+            expect((await request(app).patch(`/api/jobs/${job.id}/targets/${targetId}`).send({epochDecision: 'skip'})).status).eq(400);
+            await request(app).patch(`/api/jobs/${job.id}`).send({exportCollapseBursts: true, exportKeepEpochBursts: false});
             expect((await request(app).patch(`/api/jobs/${job.id}/targets/${targetId}`).send({epochDecision: 'skip'})).status).eq(400);
             await request(app).patch(`/api/jobs/${job.id}`).send({exportKeepEpochBursts: true});
             const decided = await request(app).patch(`/api/jobs/${job.id}/targets/${targetId}`).send({epochDecision: 'skip'});

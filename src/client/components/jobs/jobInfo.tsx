@@ -24,6 +24,14 @@ export const BurstsInfo = () => <InfoPopover question>
     </Stack>
 </InfoPopover>;
 
+export const YoloInfo = () => <InfoPopover question>
+    <Stack gap="2">
+        <Text>Sends every Play in the range to each Client as it is in the Mirror, with no duplicate checks and no Data Issues options.</Text>
+        <Text>A Job still never sends the same Mirror Play to a Client twice, so a restarted export is safe. Transforms still apply.</Text>
+        <Note/>
+    </Stack>
+</InfoPopover>;
+
 export const DuplicateCheckInfo = () => <InfoPopover question>
     <Stack>
         <Text>MS checks for duplicates in its own database.</Text>
