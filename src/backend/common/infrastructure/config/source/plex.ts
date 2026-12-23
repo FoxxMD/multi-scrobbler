@@ -63,15 +63,18 @@ const envDataSchema = z.object({
     PLEX_TOKEN: plexApiDataSchema.shape.token,
     PLEX_USERS_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.usersAllow.meta())),
     PLEX_USERS_BLOCK: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.usersBlock.meta())),
-    PLEX_DEVICES_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.devicesBlock.meta())),
-    PLEX_DEVICES_BLOCK: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.devicesAllow.meta())),
+    PLEX_DEVICES_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.devicesAllow.meta())),
+    PLEX_DEVICES_BLOCK: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.devicesBlock.meta())),
     PLEX_LIBRARIES_ALLOW: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.librariesAllow.meta())),
     PLEX_LIBRARIES_BLOCK: z.string().optional().pipe(transformSplitMaybeString).meta(envMetaNormalize(plexApiDataSchema.shape.librariesBlock.meta())),
+    PLEX_SCROBBLE_BACKLOG: z.stringbool().optional().meta({
+        description: "Should backlogging and history reconciliation be enabled? (see [Scrobbling Backlog and Reconciling History](#scrobbling-backlog-and-reconciling-history)).",
+        default: true
+    }),
 });
 
 export const envSchemas: EnvSourceSchema<typeof envDataSchema, PlexApiSourceConfig> = {
     env: envDataSchema,
-    pipe: 'in',
     prefix: 'PLEX',
     toConfig: (partial) => ({
             data: {
@@ -83,6 +86,9 @@ export const envSchemas: EnvSourceSchema<typeof envDataSchema, PlexApiSourceConf
                 devicesBlock: partial.PLEX_DEVICES_BLOCK,
                 librariesAllow: partial.PLEX_LIBRARIES_ALLOW,
                 librariesBlock: partial.PLEX_LIBRARIES_BLOCK
+            },
+            options: {
+                scrobbleBacklog: partial.PLEX_SCROBBLE_BACKLOG,
             }
     })
 };
