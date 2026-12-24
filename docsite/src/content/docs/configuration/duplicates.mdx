@@ -250,6 +250,31 @@ In this scenario you still have [dependent Source/Clients](#dependent-source-cli
 
 <img class='image-center' src={withBase("img/diagrams/normalized dupes.png")}/>
 
+### Widen the Time Window {#duplicate-time-threshold}
+
+Sometimes the same listen reaches a Client from two Sources whose timestamps are further apart than the [Close](#how-duplicates-are-detected) threshold allows. For example, Apple Music history has no timestamps, so MS uses the time it noticed the track, which can trail the start time a desktop scrobbler reported to Listenbrainz by up to a minute.
+
+Set `duplicateTimeThreshold` (seconds) in the Client's options to allow plays of the same track that far apart to be the same listen:
+
+```json
+{
+  "type": "tealfm",
+  "name": "myTeal",
+  "data": { },
+  "options": {
+    "duplicateTimeThreshold": 60
+  }
+}
+```
+
+When it is not set the threshold depends on the Source of the play: 10 seconds, or 60 seconds for Sources that do not know exactly when a track started (subsonic, ytmusic, applemusic).
+
+<Aside type="caution">
+
+A larger window can also merge two real listens of the same short track played back to back. Keep it as small as the timestamps you see in your logs need.
+
+</Aside>
+
 ## The Last.fm Problem {#lastfm}
 
 Last.fm will happily accept almost any scrobble data you throw at it.
