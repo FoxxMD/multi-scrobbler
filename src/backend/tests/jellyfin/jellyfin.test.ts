@@ -3,9 +3,12 @@ import { loggerTest } from "@foxxmd/logging";
 import { expect } from 'chai';
 import EventEmitter from "events";
 import { describe, it } from 'mocha';
+import { http, HttpResponse } from 'msw';
 import type { JsonPlayObject, PlayMeta } from "../../../core/PlaySchema.ts";
 
 import JellyfinApiSource from "../../sources/JellyfinApiSource.ts";
+import { AuthError, isAuthError } from "../../common/errors/MSErrors.ts";
+import { withRequestInterception } from "../utils/networking.ts";
 import validSessionJson from './validSession.json' with { type: "json" };
 import type {JellyApiData} from "../../common/infrastructure/config/source/jellyfin.ts";
 import { generatePlay } from "../../../core/tests/utils/PlayTestUtils.ts";
@@ -39,6 +42,24 @@ const createJfApi = (data: JellyApiData): JellyfinApiSource => {
 }
 
 const defaultJfApiCreds = {url: 'http://example.com', user: 'MyUser', apiKey: '1234'};
+const defaultJfUserCreds = {url: 'http://example.com', user: 'MyUser', password: 'secret'};
+
+const createJfUser = (data: JellyApiData): JellyfinApiSource => {
+    const jf = new JellyfinApiSource('Test', {
+        id: `test-user-${Date.now()}`,
+        data,
+        options: {}
+    }, { localUrl: new URL('http://test'), configDir: 'test', dataDir: 'test', logger: loggerTest, version: 'test' }, new EventEmitter());
+    jf.libraries = [{name: 'music', paths: [], id: '1234', collectionType: 'music'}];
+    return jf;
+}
+
+const initMockedApi = async (jf: JellyfinApiSource, baseUrl: string): Promise<void> => {
+    await jf.buildInitData();
+    jf.address = baseUrl;
+    jf.api = jf.client.createApi(baseUrl);
+    jf.imageApi = getImageApi(jf.api);
+};
 
 const validPlayerState: PlayerStateDataMaybePlay = {
     platformId: ['1234', 'MyUser'],
@@ -289,6 +310,26 @@ describe("Jellyfin API Source", function() {
                 await jf.destroy();
             });
 
+            it('Should allow activity based on libraries allow with library id only', async function () {
+                const jf = createJfUser({...defaultJfUserCreds, librariesAllow: ['music']});
+                await jf.buildInitData();
+
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.not.be.true;
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '1234'});
+                expect(jf.isActivityValid(validPlayerState, nowPlayingSession({}))).to.be.true;
+                await jf.destroy();
+            });
+
+            it('Should disallow activity when library id is missing or false without paths', async function () {
+                const jf = createJfUser({...defaultJfUserCreds});
+                await jf.buildInitData();
+
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.be.a('string');
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: false});
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.equal('No CollectionFolder (library) was found for media');
+                await jf.destroy();
+            });
+
             it('Should allow activity based on libraries allow and override library type restriction', async function () {
                 const jf = createJfApi({...defaultJfApiCreds, librariesAllow: ['CoolVideos','music']});
                 await jf.buildInitData();
@@ -306,6 +347,57 @@ describe("Jellyfin API Source", function() {
     
                 expect(jf.isActivityValid(validPlayerState, validSession)).to.not.be.true;
                 expect(jf.isActivityValid(validPlayerState, nowPlayingSession({Path: '/data/someOtherFolder/myMusic.mp3'}))).to.be.true;
+                await jf.destroy();
+            });
+
+            it('Should disallow activity based on libraries block with library id only', async function () {
+                const jf = createJfUser({...defaultJfUserCreds, librariesBlock: ['music']});
+                await jf.buildInitData();
+                jf.libraries.push({name: 'CoolMusic', paths: [], id: '4567', collectionType: 'music'});
+
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '4567'});
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.be.true;
+                jf.mediaIdLibrary.reset();
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '1234'});
+                expect(jf.isActivityValid(validPlayerState, nowPlayingSession({}))).to.not.be.true;
+                await jf.destroy();
+            });
+
+            it('Should enforce library type restriction with library id only', async function () {
+                const jf = createJfUser({...defaultJfUserCreds});
+                await jf.buildInitData();
+                jf.libraries.push({name: 'CoolVideos', paths: [], id: '9999', collectionType: 'musicvideos'});
+
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '9999'});
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.not.be.true;
+                jf.mediaIdLibrary.reset();
+                jf.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '1234'});
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.be.true;
+                await jf.destroy();
+            });
+
+            it('Should allow activity with library id only when librariesAllow overrides library type or additionalAllowedLibraryTypes includes it', async function () {
+                const jfAllow = createJfUser({...defaultJfUserCreds, librariesAllow: ['CoolVideos']});
+                await jfAllow.buildInitData();
+                jfAllow.libraries.push({name: 'CoolVideos', paths: [], id: '9999', collectionType: 'musicvideos'});
+                jfAllow.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '9999'});
+                expect(jfAllow.isActivityValid(validPlayerState, nowPlayingSession({Path: ''}))).to.be.true;
+                await jfAllow.destroy();
+
+                const jfExtraType = createJfUser({...defaultJfUserCreds, additionalAllowedLibraryTypes: ['musicvideos']});
+                await jfExtraType.buildInitData();
+                jfExtraType.libraries.push({name: 'CoolVideos', paths: [], id: '9999', collectionType: 'musicvideos'});
+                jfExtraType.mediaIdLibrary.add({id: '7648c5d1a50b1e03f225a2ce76baef07', libraryId: '9999'});
+                expect(jfExtraType.isActivityValid(validPlayerState, nowPlayingSession({Path: ''}))).to.be.true;
+                await jfExtraType.destroy();
+            });
+
+            it('Should reject cleanly when no libraries were loaded', async function () {
+                const jf = createJfUser({...defaultJfUserCreds});
+                jf.libraries = [];
+                await jf.buildInitData();
+
+                expect(jf.isActivityValid(validPlayerState, validSession)).to.equal('No libraries were found on the server');
                 await jf.destroy();
             });
 
@@ -522,5 +614,491 @@ describe("Jellyfin API Source", function() {
             expect(creditMbid(playStr.data.albumArtists![0], 'artist')).is.undefined;
         });
 
+    });
+
+    describe('Authentication and Library Discovery', function() {
+        const baseUrl = 'http://jellyfin.test';
+
+        it('Authenticates non-admin user with password and loads libraries via UserViews without calling VirtualFolders', async function () {
+            let virtualFoldersCalls = 0;
+            await withRequestInterception([
+                http.post(`${baseUrl}/Users/AuthenticateByName`, async ({ request }) => {
+                    const body = await request.json() as { Username?: string; Pw?: string };
+                    expect(body).to.deep.equal({ Username: 'TestUser', Pw: 'TestPassword' });
+                    return HttpResponse.json({
+                        User: { Id: 'user-nonadmin', Name: 'TestUser', Policy: { IsAdministrator: false } },
+                        AccessToken: 'session-token-nonadmin'
+                    });
+                }),
+                http.get(`${baseUrl}/Library/VirtualFolders`, () => {
+                    virtualFoldersCalls++;
+                    return new HttpResponse(null, { status: 403 });
+                }),
+                http.get(`${baseUrl}/UserViews`, ({ request }) => {
+                    expect(request.headers.get('authorization')).to.include('Token="session-token-nonadmin"');
+                    const params = new URL(request.url).searchParams;
+                    expect(params.get('userId')).to.equal('user-nonadmin');
+                    expect(params.get('includeHidden')).to.equal('true');
+                    return HttpResponse.json({
+                        Items: [
+                            { Id: 'lib-music', Name: 'Music', CollectionType: 'music' },
+                            { Id: 'lib-movies', Name: 'Movies', CollectionType: 'movies' }
+                        ]
+                    });
+                })
+            ], async function () {
+                const jf = createJfUser({ url: baseUrl, user: 'TestUser', password: 'TestPassword' });
+                jf.libraries = [];
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    await jf.testAuth();
+                    expect(jf.api.accessToken).to.equal('session-token-nonadmin');
+
+                    const ready = await jf.onPollPostAuthCheck();
+                    expect(ready).to.be.true;
+                    expect(virtualFoldersCalls).to.equal(0);
+                    expect(jf.libraries).to.deep.equal([
+                        { name: 'Music', id: 'lib-music', paths: [], collectionType: 'music' },
+                        { name: 'Movies', id: 'lib-movies', paths: [], collectionType: 'movies' }
+                    ]);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Falls back to UserViews if VirtualFolders returns 403 for an admin password user', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => HttpResponse.json({
+                User: { Id: 'user-admin', Name: 'AdminUser', Policy: { IsAdministrator: true } },
+                AccessToken: 'session-token-admin'
+            })),
+            http.get(`${baseUrl}/Library/VirtualFolders`, () => new HttpResponse(null, { status: 403 })),
+            http.get(`${baseUrl}/UserViews`, ({ request }) => {
+                expect(request.headers.get('authorization')).to.include('Token="session-token-admin"');
+                return HttpResponse.json({
+                    Items: [{ Id: 'lib-music', Name: 'Music', CollectionType: 'music' }]
+                });
+            })
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'AdminUser', password: 'AdminPassword' });
+            jf.libraries = [];
+            try {
+                await initMockedApi(jf, baseUrl);
+                await jf.testAuth();
+                const ready = await jf.onPollPostAuthCheck();
+                expect(ready).to.be.true;
+                expect(jf.libraries).to.deep.equal([
+                    { name: 'Music', id: 'lib-music', paths: [], collectionType: 'music' }
+                ]);
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Uses VirtualFolders with paths for admin password users when accessible', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => HttpResponse.json({
+                User: { Id: 'user-admin', Name: 'AdminUser', Policy: { IsAdministrator: true } },
+                AccessToken: 'session-token-admin'
+            })),
+            http.get(`${baseUrl}/Library/VirtualFolders`, ({ request }) => {
+                expect(request.headers.get('authorization')).to.include('Token="session-token-admin"');
+                return HttpResponse.json([
+                    { Name: 'Music', ItemId: 'lib-music', Locations: ['/data/allmusic'], CollectionType: 'music' }
+                ]);
+            })
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'AdminUser', password: 'AdminPassword' });
+            jf.libraries = [];
+            try {
+                await initMockedApi(jf, baseUrl);
+                await jf.testAuth();
+                const ready = await jf.onPollPostAuthCheck();
+                expect(ready).to.be.true;
+                expect(jf.libraries).to.deep.equal([
+                    { name: 'Music', id: 'lib-music', paths: ['/data/allmusic'], collectionType: 'music' }
+                ]);
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Preserves API Key authentication and VirtualFolders path discovery', withRequestInterception([
+            http.get(`${baseUrl}/Users`, ({ request }) => {
+                expect(request.headers.get('authorization')).to.include('Token="api-key-123"');
+                return HttpResponse.json([{ Id: 'user-1', Name: 'MyUser' }]);
+            }),
+            http.get(`${baseUrl}/Library/VirtualFolders`, ({ request }) => {
+                expect(request.headers.get('authorization')).to.include('Token="api-key-123"');
+                return HttpResponse.json([
+                    { Name: 'Music', ItemId: 'lib-music', Locations: ['/data/allmusic'], CollectionType: 'music' }
+                ]);
+            })
+        ], async function () {
+            const jf = createJfApi({ url: baseUrl, user: 'MyUser', apiKey: 'api-key-123', password: '   ' });
+            jf.libraries = [];
+            try {
+                await initMockedApi(jf, baseUrl);
+                await jf.testAuth();
+                const ready = await jf.onPollPostAuthCheck();
+                expect(ready).to.be.true;
+                expect(jf.libraries).to.deep.equal([
+                    { name: 'Music', id: 'lib-music', paths: ['/data/allmusic'], collectionType: 'music' }
+                ]);
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Fails onPollPostAuthCheck on non-403 VirtualFolders errors', withRequestInterception([
+            http.get(`${baseUrl}/Users`, () => HttpResponse.json([{ Id: 'user-1', Name: 'MyUser' }])),
+            http.get(`${baseUrl}/Library/VirtualFolders`, () => new HttpResponse(null, { status: 500 }))
+        ], async function () {
+            const jf = createJfApi({ url: baseUrl, user: 'MyUser', apiKey: 'api-key-123' });
+            jf.libraries = [];
+            try {
+                await initMockedApi(jf, baseUrl);
+                await jf.testAuth();
+                const ready = await jf.onPollPostAuthCheck();
+                expect(ready).to.be.false;
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Marks 401 password auth failure as unrecoverable with User/Password message', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => new HttpResponse(null, { status: 401 }))
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'TestUser', password: 'WrongPassword' });
+            try {
+                await initMockedApi(jf, baseUrl);
+                let caught: unknown;
+                try {
+                    await jf.testAuth();
+                } catch (e) {
+                    caught = e;
+                }
+                expect(caught).to.be.instanceOf(Error);
+                const cause = (caught as Error).cause;
+                expect(cause).to.be.instanceOf(AuthError);
+                expect(isAuthError(cause as Error)).to.be.true;
+                expect((cause as AuthError).unrecoverable).to.be.true;
+                expect((cause as AuthError).message).to.equal('User/Password failed to authenticate');
+                expect((cause as AuthError).message).to.not.include('WrongPassword');
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Marks 500 password auth failure as recoverable', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => new HttpResponse(null, { status: 500 }))
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'TestUser', password: 'TestPassword' });
+            try {
+                await initMockedApi(jf, baseUrl);
+                let caught: unknown;
+                try {
+                    await jf.testAuth();
+                } catch (e) {
+                    caught = e;
+                }
+                expect(caught).to.be.instanceOf(Error);
+                const cause = (caught as Error).cause as AuthError;
+                expect(cause).to.be.instanceOf(AuthError);
+                expect(cause.unrecoverable).to.be.false;
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Rejects password auth response missing an AccessToken or with whitespace token and clears stale token', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => HttpResponse.json({
+                User: { Id: 'user-nonadmin', Name: 'TestUser', Policy: { IsAdministrator: false } },
+                AccessToken: '   '
+            }))
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'TestUser', password: 'TestPassword' });
+            try {
+                await initMockedApi(jf, baseUrl);
+                let caught: unknown;
+                try {
+                    await jf.testAuth();
+                } catch (e) {
+                    caught = e;
+                }
+                expect(caught).to.be.instanceOf(Error);
+                expect(jf.authed).to.be.false;
+                expect(jf.api.accessToken).to.equal('');
+            } finally {
+                await jf.destroy();
+            }
+        }));
+
+        it('Rejects password auth response with null User and clears AccessToken', withRequestInterception([
+            http.post(`${baseUrl}/Users/AuthenticateByName`, () => HttpResponse.json({
+                User: null,
+                AccessToken: 'should-be-cleared'
+            }))
+        ], async function () {
+            const jf = createJfUser({ url: baseUrl, user: 'TestUser', password: 'TestPassword' });
+            try {
+                await initMockedApi(jf, baseUrl);
+                let caught: unknown;
+                try {
+                    await jf.testAuth();
+                } catch (e) {
+                    caught = e;
+                }
+                expect(caught).to.be.instanceOf(Error);
+                expect(jf.authed).to.be.false;
+                expect(jf.api.accessToken).to.equal('');
+            } finally {
+                await jf.destroy();
+            }
+        }));
+    });
+
+    describe('Polling and Ancestor Resolution', function() {
+        const baseUrl = 'http://jellyfin.test';
+
+        it('Resolves and caches CollectionFolder via getAncestors for non-admin password users and ignores stopped sessions', async function () {
+            let ancestorCalls = 0;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'user-nonadmin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-1',
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    },
+                    {
+                        ...validSession,
+                        UserId: 'user-nonadmin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-stopped',
+                        NowPlayingItem: undefined
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, ({ params, request }) => {
+                    ancestorCalls++;
+                    expect(params.itemId).to.equal('7648c5d1a50b1e03f225a2ce76baef07');
+                    expect(new URL(request.url).searchParams.get('userId')).to.equal('user-nonadmin');
+                    return HttpResponse.json([
+                        { Id: 'album-1', Type: 'MusicAlbum' },
+                        { Id: '1234', Type: 'CollectionFolder', Name: 'music' }
+                    ]);
+                })
+            ], async function () {
+                const jf = createJfUser({ ...defaultJfUserCreds, url: baseUrl });
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = {
+                        Id: 'user-nonadmin',
+                        Name: 'MyUser',
+                        Policy: {
+                            IsAdministrator: false,
+                            AuthenticationProviderId: 'default',
+                            PasswordResetProviderId: 'default'
+                        }
+                    };
+
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(1);
+                    expect(jf.players.size).to.equal(1);
+
+                    // Second poll must reuse cached libraryId instead of calling getAncestors again
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(1);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Does not call getAncestors for API-key users when path-based libraries are present', async function () {
+            let ancestorCalls = 0;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'user-admin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-1',
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, () => {
+                    ancestorCalls++;
+                    return HttpResponse.json([]);
+                })
+            ], async function () {
+                const jf = createJfApi({ ...defaultJfApiCreds, url: baseUrl });
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = { Id: 'user-admin', Name: 'MyUser' };
+
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(0);
+                    expect(jf.players.size).to.equal(1);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Falls back to getAncestors for API-key sessions when NowPlayingItem Path is empty', async function () {
+            let ancestorCalls = 0;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'user-other',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-empty-path',
+                        NowPlayingItem: { ...validSession.NowPlayingItem, Path: '' },
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, ({ request }) => {
+                    ancestorCalls++;
+                    expect(new URL(request.url).searchParams.get('userId')).to.equal('user-other');
+                    return HttpResponse.json([{ Id: '1234', Type: 'CollectionFolder', Name: 'music' }]);
+                })
+            ], async function () {
+                const jf = createJfApi({ ...defaultJfApiCreds, url: baseUrl });
+                jf.libraries = [{ name: 'music', id: '1234', paths: ['/data/allmusic'], collectionType: 'music' }];
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = { Id: 'user-admin', Name: 'MyUser' };
+
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(1);
+                    expect(jf.players.size).to.equal(1);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Uses authenticated non-admin user Id for getAncestors even when session UserId differs', async function () {
+            let queriedUserId: string | null = null;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'different-session-user',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-nonadmin',
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, ({ request }) => {
+                    queriedUserId = new URL(request.url).searchParams.get('userId');
+                    return HttpResponse.json([{ Id: '1234', Type: 'CollectionFolder', Name: 'music' }]);
+                })
+            ], async function () {
+                const jf = createJfUser({ ...defaultJfUserCreds, url: baseUrl });
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = {
+                        Id: 'authed-nonadmin-id',
+                        Name: 'MyUser',
+                        Policy: {
+                            IsAdministrator: false,
+                            AuthenticationProviderId: 'default',
+                            PasswordResetProviderId: 'default'
+                        }
+                    };
+
+                    await jf.getRecentlyPlayed();
+                    expect(queriedUserId).to.equal('authed-nonadmin-id');
+                    expect(jf.players.size).to.equal(1);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Caches missing CollectionFolder and rejects media without re-querying getAncestors', async function () {
+            let ancestorCalls = 0;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'user-nonadmin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-1',
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, () => {
+                    ancestorCalls++;
+                    return HttpResponse.json([{ Id: 'root-1', Type: 'UserRootFolder' }]);
+                })
+            ], async function () {
+                const jf = createJfUser({ ...defaultJfUserCreds, url: baseUrl });
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = { Id: 'user-nonadmin', Name: 'MyUser' };
+
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(1);
+                    expect(jf.players.size).to.equal(0);
+
+                    await jf.getRecentlyPlayed();
+                    expect(ancestorCalls).to.equal(1);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
+
+        it('Handles getAncestors errors gracefully without aborting polling of other sessions', async function () {
+            let failedItemCalls = 0;
+            await withRequestInterception([
+                http.get(`${baseUrl}/Sessions`, () => HttpResponse.json([
+                    {
+                        ...validSession,
+                        UserId: 'user-nonadmin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-fail',
+                        NowPlayingItem: { ...validSession.NowPlayingItem, Id: 'item-err' },
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    },
+                    {
+                        ...validSession,
+                        UserId: 'user-nonadmin',
+                        UserName: 'MyUser',
+                        DeviceId: 'client-device-ok',
+                        NowPlayingItem: { ...validSession.NowPlayingItem, Id: 'item-ok' },
+                        PlayState: { ...validSession.PlayState, IsPaused: false }
+                    }
+                ])),
+                http.get(`${baseUrl}/Items/:itemId/Ancestors`, ({ params }) => {
+                    if (params.itemId === 'item-err') {
+                        failedItemCalls++;
+                        return new HttpResponse(null, { status: 500 });
+                    }
+                    return HttpResponse.json([{ Id: '1234', Type: 'CollectionFolder', Name: 'music' }]);
+                })
+            ], async function () {
+                const jf = createJfUser({ ...defaultJfUserCreds, url: baseUrl });
+                try {
+                    await initMockedApi(jf, baseUrl);
+                    jf.user = { Id: 'user-nonadmin', Name: 'MyUser' };
+
+                    await jf.getRecentlyPlayed();
+                    expect(failedItemCalls).to.equal(1);
+                    // Valid second session still processed despite first session's getAncestors 500
+                    expect(jf.players.size).to.equal(1);
+
+                    // Transient error was NOT poisoned into cache, so next poll retries failed item
+                    await jf.getRecentlyPlayed();
+                    expect(failedItemCalls).to.equal(2);
+                } finally {
+                    await jf.destroy();
+                }
+            })();
+        });
     });
 });
