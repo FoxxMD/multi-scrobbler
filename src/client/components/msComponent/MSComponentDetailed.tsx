@@ -144,7 +144,13 @@ const dialog = createOverlay<AuthDialogProps>((props) => {
         return [undefined, false];
     },[data.errors]);
 
-    let content: React.JSX.Element | null = null;
+    let content: React.JSX.Element = (
+        <>
+            <Text><strong>Authenticate</strong> again to renew Multi-Scrobbler's access before it expires.</Text>
+            <Text>You will leave this page for the service's site, where you may need to log in or allow access. If the service already remembers you, it may send you straight back without asking anything.</Text>
+            <Text>You will return to the Multi-Scrobbler dashboard. Check this component's status there to confirm it worked.</Text>
+        </>
+    );
     if (authFailure[0] !== undefined && authFailure[1] === true) {
         content = (
             <>
@@ -166,7 +172,7 @@ const dialog = createOverlay<AuthDialogProps>((props) => {
             <>
                 <Text>Auth failed and the error indicated that this component <strong>can</strong> be recovered from this state.</Text>
                 <Text>If you have just setup this component, or the error indicates auth data is now invalid, try to <strong>Authenticate</strong>.</Text>
-                <Text><strong>Authenticate</strong> will redirect you to the upstream service's site where you must login and/or allow Multi-Scrobbler access to your account. After auth is complete you will be redirected back here.</Text>
+                <Text><strong>Authenticate</strong> will redirect you to the upstream service's site where you must login and/or allow Multi-Scrobbler access to your account. After auth is complete you will be returned to the Multi-Scrobbler dashboard.</Text>
                 <Text>If you have previously successfully Authenticated and the error indicates it is networking-related, try to <strong>Test Auth</strong> after the networking issue is resolved.</Text>
             </>
         ); 
@@ -281,7 +287,7 @@ const MenuItemStop = componentStateMenuItem(PowerOffIcon, 'stop', 'Stop');
 const MenuItemStart = componentStateMenuItem(PowerIcon, 'start', 'Start');
 const MenuItemIgnore = componentStateMenuItem(EyeClosedIcon, 'ignore', 'Ignore')
 const MenuItemMonitor = componentStateMenuItem(EyeIcon, 'monitor', 'Monitor');
-const MenuItemAuth = componentStateMenuItem(UnlockIconRaw, 'auth', 'Auth');
+const MenuItemAuth = componentStateMenuItem(UnlockIconRaw, 'auth', 'Authenticate...');
 const MenuItemSync = componentStateMenuItem(SyncPlayIconRaw, 'syncHistorical', 'Sync Plays...');
 const MenuItemJobCleanup = componentStateMenuItem(LuEraser, 'jobCleanup', 'Job Cleanup');
 
@@ -315,7 +321,7 @@ export const ComponentStateBadgeActionable = (props: Omit<ComponentProps<typeof 
     const authFailure = useMemo(() => {
         for(const e of props.data.errors ?? []) {
             const authState = findAnyAuthError(e);
-            if(authState !== undefined) {
+            if(authState[0] !== undefined) {
                 return authState;
             }
         }
@@ -357,7 +363,11 @@ export const ComponentStateBadgeActionable = (props: Omit<ComponentProps<typeof 
             primaryAction = <RetryButton onClick={() => mutate('restart')}  disabled={isPending} {...primaryActionProps}/>;
     }
 
-    if(authFailure[0] !== undefined && !([COMPONENT_STATE.NOT_READY,COMPONENT_STATE.ERROR] as ComponentState[]).includes(props.data.state)) {
+    // NOT_READY/ERROR with an auth failure already have an unlock button
+    const hasUnlockButton = authFailure[0] !== undefined && ([COMPONENT_STATE.NOT_READY,COMPONENT_STATE.ERROR] as ComponentState[]).includes(props.data.state);
+    // interactive auth can be renewed before it fails
+    const canAuth = authFailure[0] !== undefined || props.data.authType === COMPONENT_AUTH_TYPE.interactive;
+    if(canAuth && !hasUnlockButton && props.data.state !== COMPONENT_STATE.INITIALIZING) {
         menuItems.push(<MenuItemAuth/>)
     }
 

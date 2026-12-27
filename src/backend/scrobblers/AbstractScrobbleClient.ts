@@ -993,6 +993,10 @@ export default abstract class AbstractScrobbleClient extends AbstractComponent i
                 return;
             }
         }
+        // a second run would no-op but its cleanup would untrack the running one (IE re-authentication of a running client)
+        if(this.ingressQueuePromise !== undefined) {
+            return;
+        }
         this.setStatus('Starting scrobbling processing');
         // keep local reference since controller is unset before catch may run
         const ingressQueueAbortController = new AbortController();
