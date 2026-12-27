@@ -63,7 +63,7 @@ describe('Play Historical Repository', function () {
             playToRepositoryCreatePlayHistoricalOpts({play: rawPlay({n: 1})}),
             playToRepositoryCreatePlayHistoricalOpts({play: rawPlay({n: 2})}),
         ]);
-        await repo.deletePlays([created[0].id]);
+        await repo.deleteByIds([created[0].id]);
 
         const remaining = await db.select().from(playsHistorical);
         expect(remaining.map(x => x.id)).to.deep.eq([created[1].id]);

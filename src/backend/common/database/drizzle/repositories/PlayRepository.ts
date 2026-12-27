@@ -1015,16 +1015,11 @@ group by componentId,compacted;`);
     }
     async deleteByIds(ids: number[]): Promise<void> {
         await runTransaction(this.db, async () => {
-            for(let i = 0; i < ids.length; i += DELETE_BATCH) {
-                const batch = ids.slice(i, i + DELETE_BATCH);
-                await this.db.delete(playInputs).where(inArray(playInputs.playId, batch));
-                await this.db.delete(playEvents).where(inArray(playEvents.playId, batch));
-                await this.db.delete(queueStates).where(inArray(queueStates.playId, batch));
-                await this.db.update(plays).set({parentId: null}).where(inArray(plays.parentId, batch));
-            }
-            for(let i = 0; i < ids.length; i += DELETE_BATCH) {
-                await this.db.delete(plays).where(inArray(plays.id, ids.slice(i, i + DELETE_BATCH)));
-            }
+            await this.db.delete(playInputs).where(inArray(playInputs.playId, ids));
+            await this.db.delete(playEvents).where(inArray(playEvents.playId, ids));
+            await this.db.delete(queueStates).where(inArray(queueStates.playId, ids));
+            await this.db.update(plays).set({parentId: null}).where(inArray(plays.parentId, ids));
+            await this.db.delete(plays).where(inArray(plays.id, ids));
         });
     }
 }
