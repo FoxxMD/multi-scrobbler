@@ -388,16 +388,6 @@ describe('Listenbrainz Endpoint Behavior', function() {
         ).to.be.eql('Spotify');
     });
 
-
-    it('Should set music_service_name from source', function() {
-
-        const play = generatePlay({artists: namesToCredits(['Artist A']), albumArtists: []}, {source: 'Plex'});
-        const submitPayload = playToListenPayload(play);
-
-        expect(submitPayload.track_metadata.additional_info!.music_service_name).to.be.eql('Plex')
-        
-    });
-
     it('Should not include any device info as media_player by default', function() {
 
         const play = generatePlay({artists: namesToCredits(['Artist A']), albumArtists: []}, {deviceId: 'a1b2c3d4e5-iPhone'});

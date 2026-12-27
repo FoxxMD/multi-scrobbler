@@ -68,14 +68,14 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
             // MB doesn't use this during submission AFAIK
             // instead it relies on (assumes??) you will submit album/release group/etc where album artist gets credit on an individual release
             albumArtists = [],
-            album, 
-            track, 
-            duration, 
+            album,
+            track,
+            duration,
             meta: {
-                brainz = {}, 
+                brainz = {},
             } = {}
         }, meta: {
-            mediaPlayerName, mediaPlayerVersion, musicService, source, deviceId
+            mediaPlayerName, mediaPlayerVersion, musicService, deviceId
         }
     } = play;
     // using submit-listens exmaple from openapi https://rain0r.github.io/listenbrainz-openapi/index.html#/lbCore/submitListens
@@ -123,7 +123,7 @@ export const playToListenPayload = (play: PlayObject, options: PlayToListenPaylo
         media_player: mediaPlayerName ?? msMediaPlayer ?? matchDeviceLabel(deviceId, allowDeviceList),
         media_player_version: mediaPlayerVersion ?? msMediaPlayerVersion,
         music_service: musicService !== undefined ? musicServiceToCononical(musicService) : msMusicService,
-        music_service_name: musicService ?? msMusicServiceName ?? source,
+        music_service_name: musicService ?? msMusicServiceName,
         spotify_id: msSpotifyId,
         spotify_album_id: msSpotifyAlbumId,
         spotify_artist_ids: msSpotifyArtistIds,
