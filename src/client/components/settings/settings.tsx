@@ -1,4 +1,4 @@
-import { useCallback } from "react"
+import { useCallback, useState } from "react"
 import {
     VStack,
     SegmentGroup,
@@ -7,20 +7,28 @@ import {
     Button,
     Tabs,
     Field,
-    NativeSelect
+    NativeSelect,
+    Stack,
+    Text,
+    Dialog,
+    Portal,
+    CloseButton,
+    List
 } from "@chakra-ui/react"
 import { useTheme } from "next-themes"
 import { BsCircleHalf } from "react-icons/bs";
 import { LuMoon, LuSun } from "react-icons/lu"
 import { CheckIcon, makeChakraIcon } from "../icons/ChakraIcons";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import ky from "ky";
-import type { CacheClearType } from "../../../core/Api";
+import type { CacheClearType, OrphanedComponentJson } from "../../../core/Api";
 import { EphemeralElement } from "../Badges";
 import { AccountSettings } from "../auth/Auth";
 import { PublicDashboardSettingsFetchable } from "./PublicDashboardSettings";
 import dayjs from "dayjs";
-import { DATE_FORMATS, TIME_FORMATS, dayjsTimeFormat, formatNumericDate, useDateFormat, useTimeFormat } from "../../utils/index";
+import { DATE_FORMATS, TIME_FORMATS, dayjsTimeFormat, formatNumericDate, useDateFormat, useTimeFormat, baseUrl } from "../../utils/index";
+import { toaster } from "../Toaster";
+import { apiErrorMessage } from "../jobs/jobUtils";
 
 const DarkIcon = makeChakraIcon(LuMoon);
 const LightIcon = makeChakraIcon(LuSun);
@@ -59,6 +67,68 @@ const DateTimeFormatSelects = () => {
     );
 }
 
+const OrphanedPlaysCleanup = () => {
+    const [confirming, setConfirming] = useState(false);
+    const orphaned = useQuery({
+        queryKey: ['orphanedComponents'],
+        queryFn: () => ky.get('components/orphaned', {baseUrl}).json<OrphanedComponentJson[]>(),
+    });
+    const cleanup = useMutation({
+        // large histories take longer than ky's default timeout
+        mutationFn: (ids: number[]) => ky.post('components/orphaned/cleanup', {baseUrl, json: {ids}, timeout: false}).json<{deleted: number}>(),
+        onSuccess: ({deleted}) => toaster.create({type: 'success', title: `Deleted ${deleted.toLocaleString()} Plays`}),
+        onError: (e) => toaster.create({type: 'error', title: 'Could not delete Plays', description: apiErrorMessage(e)}),
+        onSettled: () => {
+            setConfirming(false);
+            return orphaned.refetch();
+        },
+    });
+    const items = orphaned.data ?? [];
+    return (
+        <Stack gap="3" alignItems="flex-start">
+            <Text fontWeight="semibold">Removed Sources and Clients</Text>
+            <Text textStyle="sm" color="fg.muted">Delete the history of Sources and Clients that are no longer running.</Text>
+            {orphaned.isError ? <Text textStyle="sm" color="fg.warning">{apiErrorMessage(orphaned.error)}</Text> : null}
+            {orphaned.isSuccess && items.length === 0 ? <Text textStyle="sm">Nothing to clean up.</Text> : null}
+            <Button colorPalette="red" variant="outline" loading={orphaned.isFetching} disabled={items.length === 0} onClick={() => setConfirming(true)}>
+                Delete Removed History...
+            </Button>
+            <Dialog.Root role="alertdialog" unmountOnExit open={confirming} onOpenChange={(e) => {
+                if (!cleanup.isPending) {
+                    setConfirming(e.open);
+                }
+            }}>
+                <Portal>
+                    <Dialog.Backdrop/>
+                    <Dialog.Positioner>
+                        <Dialog.Content>
+                            <Dialog.CloseTrigger asChild>
+                                <CloseButton disabled={cleanup.isPending}/>
+                            </Dialog.CloseTrigger>
+                            <Dialog.Header>
+                                <Dialog.Title>Delete Removed History</Dialog.Title>
+                            </Dialog.Header>
+                            <Dialog.Body>
+                                <Stack gap="3">
+                                    <Text textStyle="sm">All Plays for these will be permanently deleted:</Text>
+                                    <List.Root ps="5" textStyle="sm">
+                                        {items.map(x => <List.Item key={x.id}>{x.name} ({x.type} {x.mode}): {x.plays.toLocaleString()} Plays</List.Item>)}
+                                    </List.Root>
+                                    <Text textStyle="sm" color="fg.warning">This includes any that are disabled or have a configuration error. If you want to keep one, fix it and restart first.</Text>
+                                </Stack>
+                            </Dialog.Body>
+                            <Dialog.Footer>
+                                <Button variant="outline" disabled={cleanup.isPending} onClick={() => setConfirming(false)}>Cancel</Button>
+                                <Button colorPalette="red" loading={cleanup.isPending} onClick={() => cleanup.mutate(items.map(x => x.id))}>Delete</Button>
+                            </Dialog.Footer>
+                        </Dialog.Content>
+                    </Dialog.Positioner>
+                </Portal>
+            </Dialog.Root>
+        </Stack>
+    );
+}
+
 export const SettingsContainer = () => {
     const { resolvedTheme, setTheme, theme } = useTheme();
     const setThemeCB = useCallback((val: string) => {
@@ -86,7 +156,7 @@ export const SettingsContainer = () => {
                 <Tabs.Trigger value="account">Account</Tabs.Trigger>
                 <Tabs.Trigger value="appearance">Appearance</Tabs.Trigger>
                 <Tabs.Trigger value="publicDashboard">Public Dashboard</Tabs.Trigger>
-                <Tabs.Trigger value="cache">Cache</Tabs.Trigger>
+                <Tabs.Trigger value="cleanup">Cleanup</Tabs.Trigger>
             </Tabs.List>
             <Tabs.Content value="account" pt="8">
                 <AccountSettings/>
@@ -116,7 +186,8 @@ export const SettingsContainer = () => {
             <Tabs.Content value="publicDashboard" pt="8">
                 <PublicDashboardSettingsFetchable/>
             </Tabs.Content>
-            <Tabs.Content value="cache" pt="8">
+            <Tabs.Content value="cleanup" pt="8">
+            <VStack alignItems="flex-start" gap="10">
             <Box>
             <Group attached>
                 <Button colorPalette="red"
@@ -137,6 +208,8 @@ export const SettingsContainer = () => {
                 </Button>
             </Group>
             </Box>
+            <OrphanedPlaysCleanup/>
+            </VStack>
             </Tabs.Content>
         </Tabs.Root>
     )
