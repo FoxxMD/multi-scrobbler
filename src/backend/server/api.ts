@@ -24,7 +24,6 @@ import prom from 'prom-client';
 import { findAuthIssue, SimpleError } from "../common/errors/MSErrors.ts";
 import { DrizzlePlayRepository, type QueryPlaysOpts } from "../common/database/drizzle/repositories/PlayRepository.ts";
 import AbstractHistoricalScrobbleClient from "../scrobblers/AbstractHistoricalScrobbleClient.ts";
-import { DrizzlePlayHistoricalRepository } from "../common/database/drizzle/repositories/PlayHistoricalRepository.ts";
 import type { JobManager } from "../jobs/JobManager.ts";
 import { setupJobRoutes } from "./jobRoutes.ts";
 import { setupCleanupRoutes } from "./cleanupRoutes.ts";
@@ -1055,7 +1054,7 @@ Note: this is only supported by some components.`
 
         if(!hasMetricRepositories()) {
             const db = await getRoot().items.db();
-            setMetricRepositories(new DrizzlePlayRepository(db),new DrizzlePlayHistoricalRepository(db))
+            setMetricRepositories(new DrizzlePlayRepository(db))
         }
 
         const metricsString = await prom.register.metrics();

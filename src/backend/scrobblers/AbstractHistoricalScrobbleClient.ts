@@ -97,7 +97,6 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
 
     /**
      * Find or create the locked mirror for this client's account and move its historical plays into it.
-     * Plays this client stored for another account (the configured account changed) are deleted, they would give wrong dupe checks.
      * */
     /**
      * Parts of ranges the mirror does not cover. Everything after the last range a sync covered counts as covered:
@@ -277,10 +276,6 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }
         const mirror = await this.mirrorRepo.findOrCreate({userId, service: this.type, account, name: `${this.type} ${this.name}`});
         this.mirrorId = mirror.id;
-        const stale = await this.playsHistoricalRepo.deleteComponentOutsideMirror(this.dbComponent.id, mirror.id);
-        if(stale > 0) {
-            this.logger.info(`Deleted ${stale} historical plays of an account this client used before`);
-        }
         const moved = await this.playsHistoricalRepo.assignComponentToMirror(this.dbComponent.id, mirror.id, this.type);
         if(moved > 0) {
             this.logger.info(`Moved ${moved} historical plays into mirror '${mirror.name}'`);
@@ -471,20 +466,21 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
             signal
         } = opts;
         // no historical_play_inputs rows, the raw record stays in the PDS
-        batch = batch.map(({input, ...x}) => ({...x, mirrorId: this.mirrorId, origin: this.type, play: slimHistoricalPlay(x.play)}));
+        // no componentId in a mirror, its plays outlive any one component
+        const owner = this.mirrorId === undefined ? {} : {mirrorId: this.mirrorId, componentId: null};
+        // uid is optional here: it is only required to persist inputs
+        const rows = batch.map(({input, ...x}) => ({...x, ...owner, origin: this.type, play: slimHistoricalPlay(x.play)})) as (RepositoryCreatePlayHistoricalOpts & {uid: string})[];
         try {
-            await this.playsHistoricalRepo.createPlays(batch);
-            return [true, batch.length];
+            return [true, await this.playsHistoricalRepo.insertIgnoreDuplicates(rows, {persistInputs: false})];
         } catch (e) {
-            logger.warn(`Failed to persist batch of ${batch.length} plays, trying individually...`);
+            logger.warn(`Failed to persist batch of ${rows.length} plays, trying individually...`);
         }
         signal?.throwIfAborted();
 
         let valid = 0;
-        for(const p of batch) {
+        for(const p of rows) {
             try {
-                await this.playsHistoricalRepo.createPlays([p]);
-                valid++;
+                valid += await this.playsHistoricalRepo.insertIgnoreDuplicates([p], {persistInputs: false});
             } catch (e) {
                 if(allowFailures) {
                     logger.warn(p.play,`Failed to persist play from record with rKey ${p.play.meta.playId} => ${buildTrackString(p.play)}`);
@@ -498,6 +494,14 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }
 
         return [false, valid];
+    }
+
+    /** Plays this client's dupe checks can see, undefined before the database is ready */
+    async countHistoricalPlays(): Promise<number | undefined> {
+        if(this.mirrorId !== undefined) {
+            return this.playsHistoricalRepo.countMirror({mirrorId: this.mirrorId});
+        }
+        return this.playsHistoricalRepo?.countComponent(this.dbComponent.id);
     }
 
     protected get carPath(): string {
@@ -591,7 +595,7 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
     }
 
     protected async getMirroredScrobblesForPlay(play: PlayObject): Promise<PlayObject[]> {
-        const closeTemporalPlays = await this.playsHistoricalRepo.getTemporallyClosePlays(play);
+        const closeTemporalPlays = await this.playsHistoricalRepo.getTemporallyClosePlays(play, {mirrorId: this.mirrorId});
         return closeTemporalPlays.map(x => x.play);
     }
 

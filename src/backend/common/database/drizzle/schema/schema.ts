@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text, index, uniqueIndex, customType, type AnySQLiteColumn } from "drizzle-orm/sqlite-core";
-import { defineRelations } from 'drizzle-orm';
+import { defineRelations, sql } from 'drizzle-orm';
 import dayjs, { type Dayjs } from "dayjs";
 import { COMPONENT_TYPE_CLIENT, COMPONENT_TYPE_SOURCE, type ErrorLike, type QueueContext } from "../../../../../core/Atomic.ts";
 import type { PlayObject } from "../../../../../core/PlaySchema.ts";
@@ -133,7 +133,8 @@ export const playMirrors = sqliteTable("play_mirrors", {
 
 export const playsHistorical = sqliteTable("plays_historical", {
   id: integer().primaryKey(),
-  uid: text({ length: 200 }).unique(),
+  // upstream record key or import dedupe key, only unique within a mirror
+  uid: text({ length: 200 }),
   componentId: integer().references(() => components.id, {onDelete: 'cascade', onUpdate: 'cascade'}),
   playedAt: DayjsTimestamp('playedAt'),
   seenAt: DayjsTimestamp('seenAt'),
@@ -148,7 +149,8 @@ export const playsHistorical = sqliteTable("plays_historical", {
 }, (table) => [
   index("play_historical_component_id_idx").on(table.componentId),
   index("play_historical_mirror_played_idx").on(table.mirrorId, table.playedAt),
-  uniqueIndex("play_historical_uid_idx").on(table.uid),
+  uniqueIndex("play_historical_mirror_uid_idx").on(table.mirrorId, table.uid),
+  uniqueIndex("play_historical_component_uid_idx").on(table.componentId, table.uid).where(sql`${table.mirrorId} is null`),
   index("play_historical_playedAt_idx").on(table.playedAt)
 ]);
 

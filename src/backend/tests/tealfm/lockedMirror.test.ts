@@ -12,9 +12,9 @@ import { PlayParkedError } from '../../common/errors/MSErrors.ts';
 import { COVERAGE_GIVE_UP_FAILURES, COVERAGE_ORIGIN_DUPE_CHECK, coverageForPlay } from '../../scrobblers/AbstractHistoricalScrobbleClient.ts';
 import { ensureOwner } from '../../common/auth/owner.ts';
 import { MirrorRepository } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
-import { playToRepositoryCreatePlayHistoricalOpts } from '../../common/database/drizzle/repositories/PlayHistoricalRepository.ts';
+import { DrizzlePlayHistoricalRepository, playToRepositoryCreatePlayHistoricalOpts } from '../../common/database/drizzle/repositories/PlayHistoricalRepository.ts';
 import { generatePlayHistoricalEntity } from '../../common/database/drizzle/entityUtils.ts';
-import { playsHistorical } from '../../common/database/drizzle/schema/schema.ts';
+import { components, playsHistorical } from '../../common/database/drizzle/schema/schema.ts';
 import { generatePlay } from '../../../core/tests/utils/PlayTestUtils.ts';
 
 const buildTeal = async (account: string | null = 'did:plc:abc', options: Record<string, unknown> = {}) => {
@@ -47,9 +47,16 @@ const until = async (fn: () => boolean, ms = 2000) => {
 const seed = (t: any, ts: number, mirrorId: number | null = null) => t.db.insert(playsHistorical).values(
     generatePlayHistoricalEntity(generatePlay({playDate: dayjs(ts)}), {componentId: t.dbComponent.id, uid: `rkey${ts}`, mirrorId}));
 
+/** A client that was renamed gets a new component row, on the same database and account */
+const renameComponent = async (t: any) => {
+    const [row] = await t.db.insert(components).values({uid: 'renamed', name: 'renamed', mode: 'client', type: 'tealfm', userId: t.dbComponent.userId}).returning();
+    t.dbComponent = {...t.dbComponent, ...row};
+    t.playsHistoricalRepo = new DrizzlePlayHistoricalRepository(t.db, {componentId: row.id});
+}
+
 describe('#tealfm Locked mirror', function () {
 
-    it('moves historical plays into a locked mirror for its account, deletes plays of another account and covers the last full sync', async function () {
+    it('moves historical plays into a locked mirror for its account, keeps plays of another account and covers the last full sync', async function () {
         const {t, owner, mirrors} = await buildTeal();
         const other = await mirrors.findOrCreate({userId: owner.id, service: 'tealfm', account: 'did:plc:old', name: 'old account'});
         await seed(t, 100);
@@ -64,14 +71,58 @@ describe('#tealfm Locked mirror', function () {
 
         const mirror = (await mirrors.getById(t.mirrorId))!;
         expect(mirror).include({service: 'tealfm', account: 'did:plc:abc', userId: owner.id});
-        const rows = await t.db.select().from(playsHistorical);
-        expect(rows.map((x: any) => [x.uid, x.mirrorId, x.origin])).eql([['rkey100', mirror.id, 'tealfm'], ['rkey200', mirror.id, 'tealfm']]);
+        const rows = await t.db.select().from(playsHistorical).where(eq(playsHistorical.mirrorId, mirror.id));
+        expect(rows.map((x: any) => [x.uid, x.componentId, x.origin])).eql([['rkey100', null, 'tealfm'], ['rkey200', null, 'tealfm']]);
+        // another account's plays stay, so its mirror's coverage stays true
+        expect(await mirrors.countInRange(other.id, [0, 1000])).eq(1);
         expect(mirror.coverage).eql([[0, 5000]]);
         expect(mirror.segments).eql([{range: [0, 5000], origin: 'tealfm', jobId: null}]);
 
         await t.createHistoricalPlays([playToRepositoryCreatePlayHistoricalOpts({play: generatePlay({playDate: dayjs(400)}, {playId: 'rkey400'})})]);
         const [added] = await t.db.select().from(playsHistorical).where(eq(playsHistorical.uid, 'rkey400'));
-        expect(added).include({mirrorId: mirror.id, origin: 'tealfm', componentId: t.dbComponent.id});
+        expect(added).include({mirrorId: mirror.id, origin: 'tealfm', componentId: null});
+    });
+
+    it('shares mirrored plays with a renamed client of the same account', async function () {
+        const {t} = await buildTeal();
+        await t.useLockedMirror();
+        const playDate = dayjs().subtract(1, 'minute');
+        const play = playToRepositoryCreatePlayHistoricalOpts({play: generatePlay({playDate}, {playId: 'shared'})});
+        await t.createHistoricalPlays([play]);
+        const [old] = await t.db.select().from(components).where(eq(components.id, t.dbComponent.id));
+
+        await renameComponent(t);
+        await t.useLockedMirror();
+
+        expect(await t.getSOTScrobblesForPlay(generatePlay({playDate}))).length(1);
+        expect(await t.countHistoricalPlays()).eq(1);
+        expect(await t.createHistoricalPlays([play])).eql([true, 0]);
+        // removing the old client does not take the shared history with it
+        await t.db.delete(components).where(eq(components.id, old.id));
+        expect(await t.countHistoricalPlays()).eq(1);
+    });
+
+    it('stores the same uid once per account', async function () {
+        const {t} = await buildTeal();
+        const play = playToRepositoryCreatePlayHistoricalOpts({play: generatePlay({}, {playId: 'same'})});
+        await t.useLockedMirror();
+        await t.createHistoricalPlays([play]);
+        t.getMirrorAccount = () => 'did:plc:other';
+        await t.useLockedMirror();
+        expect(await t.createHistoricalPlays([play])).eql([true, 1]);
+        expect(await t.db.select().from(playsHistorical)).length(2);
+    });
+
+    it('drops plays without a mirror that the mirror already has', async function () {
+        const {t} = await buildTeal();
+        await t.useLockedMirror();
+        await seed(t, 100, t.mirrorId);
+        await seed(t, 200);
+        await renameComponent(t);
+        await seed(t, 100);
+        await t.useLockedMirror();
+        expect((await t.db.select().from(playsHistorical)).map((x: any) => [x.uid, x.mirrorId]))
+            .eql([['rkey100', t.mirrorId], ['rkey200', null]]);
     });
 
     it('does not cover anything when the last full sync failed', async function () {

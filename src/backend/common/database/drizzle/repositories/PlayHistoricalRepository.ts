@@ -6,7 +6,7 @@ import { historicalPlayInputs, playsHistorical } from "../schema/schema.ts";
 import type {FindWhere, FindMany, WhereClause, PlayHistoricalSelect, PlayHistoricalNew, HistoricalPlayInputNew, HistoricalPlayInputSelect} from "../drizzleTypes.ts";
 import type { MarkOptional } from "ts-essentials";
 import { removeUndefinedKeys } from '../../../../../core/DataUtils.ts';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import dayjs from "dayjs";
 import { EmptyFilter } from "drizzle-orm/relations";
 import { buildDateCompare, type ComponentConstrainedRepoOpts, DrizzleBaseRepository, type DrizzleRepositoryOpts } from "./BaseRepository.ts";
@@ -43,6 +43,8 @@ export interface WithInputOpts {
     /** include historical_play_inputs row as `input` */
     withInput?: boolean
 }
+
+export type MirrorScopeOpts = ComponentConstrainedRepoOpts & {mirrorId?: number};
 
 export type PlayHistoricalSelectMaybeInput = PlayHistoricalSelect & { input?: HistoricalPlayInputSelect | null };
 
@@ -82,12 +84,16 @@ export class DrizzlePlayHistoricalRepository extends DrizzleBaseRepository<'play
         return res;
     }
 
-    hasByUid = async (uid: string, opts: HydrateOpts & ComponentConstrainedRepoOpts = {}): Promise<boolean> => {
+    /** A mirror's plays are shared by every component of its account. Without a mirror they belong to the component */
+    protected scope = ({mirrorId, componentId = this.componentId}: MirrorScopeOpts) =>
+        mirrorId !== undefined ? {mirrorId} : {componentId: (componentId ?? EmptyFilter) as number};
+
+    hasByUid = async (uid: string, opts: MirrorScopeOpts = {}): Promise<boolean> => {
         const res = await this.db.query.playsHistorical.findFirst({
             columns: {id: true},
             where: {
                 uid,
-                componentId: opts.componentId ?? this.componentId ?? EmptyFilter
+                ...this.scope(opts)
             }
         });
         return res !== undefined;
@@ -367,25 +373,24 @@ SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt >= ${args.from
         });
     }
 
-    /** Move a component's plays that have no mirror into mirrorId, in batches. Returns how many moved */
+    /**
+     * Give a component's plays without a mirror to mirrorId, dropping those the mirror already has.
+     * Returns how many were moved
+     * */
     assignComponentToMirror = async (componentId: number, mirrorId: number, origin: string, batchSize: number = 5000): Promise<number> => {
         const t = playsHistorical;
+        const unmirrored = and(eq(t.componentId, componentId), isNull(t.mirrorId));
+        const mirrored = this.db.select({uid: t.uid}).from(t).where(and(eq(t.mirrorId, mirrorId), isNotNull(t.uid)));
+        await this.db.delete(t).where(and(unmirrored, inArray(t.uid, mirrored)));
         let moved = 0;
         while (true) {
-            const ids = (await this.db.select({id: t.id}).from(t).where(and(eq(t.componentId, componentId), isNull(t.mirrorId))).limit(batchSize)).map(x => x.id);
+            const ids = (await this.db.select({id: t.id}).from(t).where(unmirrored).limit(batchSize)).map(x => x.id);
             if (ids.length === 0) {
                 return moved;
             }
-            await this.db.update(t).set({mirrorId, origin}).where(inArray(t.id, ids));
+            await this.db.update(t).set({mirrorId, componentId: null, origin}).where(inArray(t.id, ids));
             moved += ids.length;
         }
-    }
-
-    /** Delete a component's plays that are in a mirror other than mirrorId. Returns how many were deleted */
-    deleteComponentOutsideMirror = async (componentId: number, mirrorId: number): Promise<number> => {
-        const t = playsHistorical;
-        const deleted = await this.db.delete(t).where(and(eq(t.componentId, componentId), isNotNull(t.mirrorId), ne(t.mirrorId, mirrorId))).returning({id: t.id});
-        return deleted.length;
     }
 
     /** Delete plays and their inputs */
@@ -527,16 +532,15 @@ SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt >= ${args.from
         })
     }
 
-    public getTemporallyClosePlays = async (play: PlayObject, opts: {bufferTime?: number} & ComponentConstrainedRepoOpts = {}): Promise<PlayHistoricalSelect[]> => {
+    public getTemporallyClosePlays = async (play: PlayObject, opts: {bufferTime?: number} & MirrorScopeOpts = {}): Promise<PlayHistoricalSelect[]> => {
         const {
-            componentId = this.componentId,
             bufferTime
         } = opts;
 
         const query: FindMany<'playsHistorical'> = {};
 
         const where: FindWhere<'playsHistorical'> = {
-            componentId: componentId ?? EmptyFilter,
+            ...this.scope(opts),
             playedAt: buildDateCompare(getTemporallyCloseDateCompareOp(play, {bufferTime})),
         };
         query.where = where;
@@ -546,11 +550,9 @@ SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt >= ${args.from
         })) as PlayHistoricalSelect[]).map(x => ({...x, play: hydratePlaySelect(x)}));
     }
 
-    public getPlayCountByComponent = async () => {
-
-        const res = await this.db.all<{componentId: number, 'count(*)': number}>(sql`select componentId, count(*) from plays_historical p
-group by componentId;`);
-        return res;
+    countComponent = async (componentId: number): Promise<number> => {
+        const [row] = await this.db.select({count: count()}).from(playsHistorical).where(eq(playsHistorical.componentId, componentId));
+        return row?.count ?? 0;
     }
 }
 
