@@ -10,6 +10,7 @@ import { loggerTest } from '@foxxmd/logging';
 import TealScrobbler from '../../scrobblers/TealfmScrobbler.ts';
 import { PlayParkedError } from '../../common/errors/MSErrors.ts';
 import { COVERAGE_GIVE_UP_FAILURES, COVERAGE_ORIGIN_DUPE_CHECK, coverageForPlay } from '../../scrobblers/AbstractHistoricalScrobbleClient.ts';
+import { DrizzlePlayRepository } from '../../common/database/drizzle/repositories/PlayRepository.ts';
 import { ensureOwner } from '../../common/auth/owner.ts';
 import { MirrorRepository } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
 import { DrizzlePlayHistoricalRepository, playToRepositoryCreatePlayHistoricalOpts } from '../../common/database/drizzle/repositories/PlayHistoricalRepository.ts';
@@ -52,6 +53,20 @@ const renameComponent = async (t: any) => {
     const [row] = await t.db.insert(components).values({uid: 'renamed', name: 'renamed', mode: 'client', type: 'tealfm', userId: t.dbComponent.userId}).returning();
     t.dbComponent = {...t.dbComponent, ...row};
     t.playsHistoricalRepo = new DrizzlePlayHistoricalRepository(t.db, {componentId: row.id});
+}
+
+/** Two clients of the same account, both using its mirror */
+const buildSiblings = async (options: Record<string, unknown> = {}) => {
+    const {t, owner} = await buildTeal();
+    const {t: other} = await buildTeal('did:plc:abc', options);
+    other.db = t.db;
+    other.dbComponent = {...other.dbComponent, userId: owner.id};
+    await renameComponent(other);
+    other.playRepo = new DrizzlePlayRepository(t.db);
+    other.playRepo.componentId = other.dbComponent.id;
+    await t.useLockedMirror();
+    await other.useLockedMirror();
+    return {t, other};
 }
 
 describe('#tealfm Locked mirror', function () {
@@ -123,6 +138,32 @@ describe('#tealfm Locked mirror', function () {
         await t.useLockedMirror();
         expect((await t.db.select().from(playsHistorical)).map((x: any) => [x.uid, x.mirrorId]))
             .eql([['rkey100', t.mirrorId], ['rkey200', null]]);
+    });
+
+    it('serializes mirror work between clients of the same account', async function () {
+        const {t, other} = await buildSiblings();
+        const order: string[] = [];
+        let release!: () => void;
+        const gate = new Promise<void>(r => { release = r; });
+        const first = t.withCarLock(async () => { await gate; order.push('first'); });
+        const second = other.withCarLock(async () => { order.push('second'); });
+        await new Promise(r => setTimeout(r, 10));
+        release();
+        await Promise.all([first, second]);
+        expect(order).eql(['first', 'second']);
+    });
+
+    it('does not prune what another client of the mirror needs', async function () {
+        const {t, other} = await buildSiblings();
+        await seed(t, 100, t.mirrorId);
+        other.coverageHolds.set('export', [[0, 200]]);
+        expect(await t.pruneOutsideWindow()).eq(0);
+        other.releaseCoverage('export');
+        // the longest window wins, even over the one a sync started with
+        other.historicalWindowMs = undefined;
+        expect(await t.pruneOutsideWindow(Date.now())).eq(0);
+        other.historicalWindowMs = 1000;
+        expect(await t.pruneOutsideWindow()).eq(1);
     });
 
     it('does not cover anything when the last full sync failed', async function () {
