@@ -132,6 +132,9 @@ export default class ScrobbleSources {
         return buildDefaults;
     }
 
+    /** true once every configured component was built, or failed to */
+    configLoaded: boolean = false;
+
     buildSourcesFromConfig = async () => {
         const unparsedConfigs: UnparsedSourceConfig[] = [];
         this.configErrors = [];
@@ -328,6 +331,7 @@ export default class ScrobbleSources {
                 await this.addSource(configType, strongConfigs, sourceDefaults);
             }
         }
+        this.configLoaded = true;
     }
 
     private instantiateSources = async <T extends SourceType>(

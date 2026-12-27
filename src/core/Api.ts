@@ -572,3 +572,15 @@ export const nowPlayingOptionSchema = z.object({
     type: z.string(),
 }).meta({description: "A Source or client that can be picked as the public dashboard's Now Playing"});
 export type NowPlayingOption = z.infer<typeof nowPlayingOptionSchema>;
+export const orphanedComponentSchema = z.object({
+    id: z.number(),
+    name: z.string(),
+    type: z.string(),
+    mode: z.enum(['source', 'client']),
+    plays: z.number(),
+}).meta({title: 'OrphanedComponent'});
+export type OrphanedComponentJson = z.infer<typeof orphanedComponentSchema>;
+
+export const orphanedCleanupBodySchema = z.object({
+    ids: z.array(z.number().int().positive()).min(1),
+}).meta({title: 'OrphanedCleanup'});

@@ -389,7 +389,7 @@ export const setupApi = (args: ApiArgs, opts: ApiOptions = {}) => {
     setupAuthRoutes(app, router, logger, scrobbleSources, scrobbleClients);
     if(jobs !== undefined) {
         setupJobRoutes(router, jobs, scrobbleSources, scrobbleClients, logger);
-        setupCleanupRoutes(router, jobs, scrobbleClients, logger);
+        setupCleanupRoutes(router, jobs, scrobbleSources, scrobbleClients, logger);
     }
 
     router.get('/components', {docs: {operationId: 'get-all-sources-clients'}, tags: ['Source/Client'], summary: 'Get All Sources/Clients', responseSchema: componentsApiSchema.array()}, async (req, res, next) => {
