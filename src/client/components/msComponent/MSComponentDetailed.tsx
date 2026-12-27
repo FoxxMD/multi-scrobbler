@@ -145,7 +145,11 @@ const dialog = createOverlay<AuthDialogProps>((props) => {
     },[data.errors]);
 
     let content: React.JSX.Element = (
-        <Text><strong>Authenticate</strong> again to renew Multi-Scrobbler's access before it expires. You will be redirected to the service's site and then back here.</Text>
+        <>
+            <Text><strong>Authenticate</strong> again to renew Multi-Scrobbler's access before it expires.</Text>
+            <Text>You will leave this page for the service's site, where you may need to log in or allow access. If the service already remembers you, it may send you straight back without asking anything.</Text>
+            <Text>You will return to the Multi-Scrobbler dashboard. Check this component's status there to confirm it worked.</Text>
+        </>
     );
     if (authFailure[0] !== undefined && authFailure[1] === true) {
         content = (
@@ -168,7 +172,7 @@ const dialog = createOverlay<AuthDialogProps>((props) => {
             <>
                 <Text>Auth failed and the error indicated that this component <strong>can</strong> be recovered from this state.</Text>
                 <Text>If you have just setup this component, or the error indicates auth data is now invalid, try to <strong>Authenticate</strong>.</Text>
-                <Text><strong>Authenticate</strong> will redirect you to the upstream service's site where you must login and/or allow Multi-Scrobbler access to your account. After auth is complete you will be redirected back here.</Text>
+                <Text><strong>Authenticate</strong> will redirect you to the upstream service's site where you must login and/or allow Multi-Scrobbler access to your account. After auth is complete you will be returned to the Multi-Scrobbler dashboard.</Text>
                 <Text>If you have previously successfully Authenticated and the error indicates it is networking-related, try to <strong>Test Auth</strong> after the networking issue is resolved.</Text>
             </>
         ); 
