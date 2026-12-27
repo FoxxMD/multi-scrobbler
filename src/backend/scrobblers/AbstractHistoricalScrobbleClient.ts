@@ -298,9 +298,14 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         if(moved > 0) {
             this.logger.info(`Moved ${moved} historical plays into mirror '${mirror.name}'`);
         }
-        if(mirror.coverage.length === 0 && this.synced && this.lastImportSuccess !== undefined) {
-            // the last full sync mirrored everything before it started
-            await this.mirrorRepo.addCoverage(mirror.id, [0, this.lastImportSuccess.valueOf()], this.coverageTag);
+        const lastSync = this.synced ? this.lastImportSuccess?.valueOf() : undefined;
+        if(lastSync !== undefined && mirror.coverage.length === 0 && moved > 0) {
+            // plays from before mirrors: the last full sync mirrored everything before it started
+            await this.mirrorRepo.addCoverage(mirror.id, [0, lastSync], this.coverageTag);
+        } else if(lastSync !== undefined && (mirror.coverage.at(-1)?.[1] ?? 0) < lastSync - HISTORICAL_BUCKET_AFTER.asMilliseconds()) {
+            // IE the account changed: an empty mirror, or one last filled before this client synced another account
+            this.synced = false;
+            this.syncedReason = 'the mirror does not have the history of the last sync';
         } else if(this.historicalWindowMs === undefined && this.synced && mirror.coverage[0]?.[0] !== 0) {
             // keepAllHistory was turned on after a sync that kept only the window
             this.synced = false;

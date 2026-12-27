@@ -166,6 +166,26 @@ describe('#tealfm Locked mirror', function () {
         expect(await t.pruneOutsideWindow()).eq(1);
     });
 
+    it('runs a full sync for a mirror the last sync did not fill, IE after an account change', async function () {
+        const {t, mirrors} = await buildTeal();
+        const day = 24 * 60 * 60 * 1000;
+        const synced = async (at: number) => {
+            t.synced = true;
+            t.lastImportSuccess = dayjs(at);
+            await t.useLockedMirror();
+            return t.synced;
+        };
+        // new mirror with nothing to move into it
+        expect(await synced(Date.now())).eq(false);
+        expect((await mirrors.getById(t.mirrorId))!.coverage).eql([]);
+        // back to an account whose mirror is older than the last sync
+        await mirrors.addCoverage(t.mirrorId, [0, Date.now() - 2 * day], {origin: 'tealfm', jobId: null});
+        expect(await synced(Date.now())).eq(false);
+        // the mirror the last sync filled
+        await mirrors.addCoverage(t.mirrorId, [0, Date.now()], {origin: 'tealfm', jobId: null});
+        expect(await synced(Date.now())).eq(true);
+    });
+
     it('does not cover anything when the last full sync failed', async function () {
         const {t, mirrors} = await buildTeal();
         t.synced = false;
