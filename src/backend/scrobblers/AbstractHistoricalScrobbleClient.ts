@@ -40,6 +40,8 @@ interface MirrorShare {
     clients: Set<AbstractHistoricalScrobbleClient>
 }
 const mirrorShares = new WeakMap<object, Map<number, MirrorShare>>();
+/** true while a client of this process keeps its history in the mirror */
+export const isMirrorInUse = (db: object, mirrorId: number): boolean => (mirrorShares.get(db)?.get(mirrorId)?.clients.size ?? 0) > 0;
 
 export interface ParseCarOpts {
     allowFailures?: boolean

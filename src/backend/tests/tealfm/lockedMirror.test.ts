@@ -11,6 +11,9 @@ import TealScrobbler from '../../scrobblers/TealfmScrobbler.ts';
 import { PlayParkedError } from '../../common/errors/MSErrors.ts';
 import { COVERAGE_GIVE_UP_FAILURES, COVERAGE_ORIGIN_DUPE_CHECK, coverageForPlay } from '../../scrobblers/AbstractHistoricalScrobbleClient.ts';
 import { DrizzlePlayRepository } from '../../common/database/drizzle/repositories/PlayRepository.ts';
+import { JobConflictError } from '../../jobs/JobRunner.ts';
+import { LockRegistry } from '../../jobs/LockRegistry.ts';
+import { MirrorService } from '../../jobs/MirrorService.ts';
 import { ensureOwner } from '../../common/auth/owner.ts';
 import { MirrorRepository } from '../../common/database/drizzle/repositories/MirrorRepository.ts';
 import { DrizzlePlayHistoricalRepository, playToRepositoryCreatePlayHistoricalOpts } from '../../common/database/drizzle/repositories/PlayHistoricalRepository.ts';
@@ -184,6 +187,20 @@ describe('#tealfm Locked mirror', function () {
         // the mirror the last sync filled
         await mirrors.addCoverage(t.mirrorId, [0, Date.now()], {origin: 'tealfm', jobId: null});
         expect(await synced(Date.now())).eq(true);
+    });
+
+    it('keeps an empty mirror while a client uses it', async function () {
+        const {t, owner, mirrors} = await buildTeal();
+        const service = new MirrorService({db: t.db, logger: loggerTest, locks: new LockRegistry(), emitter: new EventEmitter() as any, isJobActive: () => false});
+        await t.useLockedMirror();
+        const used = t.mirrorId;
+        await expect(service.startDelete(used)).rejectedWith(JobConflictError);
+
+        // the account changed, nothing uses the old mirror anymore
+        t.getMirrorAccount = () => 'did:plc:other';
+        await t.useLockedMirror();
+        await (await service.startDelete(used)).done;
+        expect((await mirrors.findForUser(owner.id)).map(x => x.id)).eql([t.mirrorId]);
     });
 
     it('does not cover anything when the last full sync failed', async function () {
