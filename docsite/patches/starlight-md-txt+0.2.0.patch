@@ -1,0 +1,38 @@
+diff --git a/node_modules/starlight-md-txt/dist/route.js b/node_modules/starlight-md-txt/dist/route.js
+index 808284d..b53f6b6 100644
+--- a/node_modules/starlight-md-txt/dist/route.js
++++ b/node_modules/starlight-md-txt/dist/route.js
+@@ -105,6 +105,23 @@ async function cleanMDX(body) {
+                     parent.children.splice(index, 1, blockquoteNode);
+                     return index;
+                 }
++                if (name === 'DetailsAdmo') {
++                    const type = (attrs.type || 'note').toUpperCase();
++                    const title = attrs.summary ? `${type}: ${attrs.summary}` : `${type}:`;
++                    parent.children.splice(index, 1, {
++                        type: 'blockquote',
++                        children: [
++                            { type: 'paragraph', children: [{ type: 'strong', children: [{ type: 'text', value: title }] }] },
++                            ...node.children
++                        ]
++                    });
++                    return index;
++                }
++                if (name === 'LocalStorageText') {
++                    const text = { type: 'inlineCode', value: attrs.initialValue || '' };
++                    parent.children.splice(index, 1, node.type === 'mdxJsxFlowElement' ? { type: 'paragraph', children: [text] } : text);
++                    return index;
++                }
+                 if (name === 'Card' || name === 'LinkCard') {
+                     const title = attrs.title || 'Card';
+                     const headingNode = {
+@@ -124,7 +141,8 @@ async function cleanMDX(body) {
+         });
+     })
+         .use(remarkStringify);
+-    const result = await processor.process(body);
++    // remark-mdx reads `## Heading {#custom-id}` as a JS expression and fails on it
++    const result = await processor.process(body.replace(/^(#{1,6} .*?)[ \t]*\{#[\w-]+\}[ \t]*$/gm, '$1'));
+     return result.toString();
+ }
+ export async function getStaticPaths() {

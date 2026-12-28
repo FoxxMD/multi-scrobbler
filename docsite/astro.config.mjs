@@ -7,6 +7,7 @@ import mdx from '@astrojs/mdx';
 import { satteri } from '@astrojs/markdown-satteri';
 import { unified } from '@astrojs/markdown-remark';
 import codeblocks from 'starlight-codeblocks';
+import starlightMdTxt from 'starlight-md-txt';
 import starlightAutoSidebar from 'starlight-auto-sidebar';
 import starlightThemeGalaxy from 'starlight-theme-galaxy';
 import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
@@ -136,6 +137,7 @@ export default defineConfig({
       plugins: [
         starlightThemeGalaxy(),
         codeblocks(codeblocksOptions),
+        starlightMdTxt(),
         starlightAutoSidebar(),
         starlightOpenAPI([
           {
