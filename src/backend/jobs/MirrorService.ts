@@ -8,6 +8,7 @@ import { DrizzlePlayHistoricalRepository } from "../common/database/drizzle/repo
 import type { WildcardEmitter } from "../common/WildcardEmitter.ts";
 import { subtractRanges, type TimeRange } from "../utils/RangeUtils.ts";
 import { JobConflictError, mirrorLockKey } from "./JobRunner.ts";
+import { isMirrorInUse } from "../scrobblers/AbstractHistoricalScrobbleClient.ts";
 import { isLockedMirror, issueGroupTags, type MirrorIssueGroup, type MirrorIssueGroupRow, type MirrorIssueSummaryJson, summarizeIssueGroups } from "../../core/Job.ts";
 import type { PaginatedResponse } from "../../core/Api.ts";
 import type { PlayObject } from "../../core/PlaySchema.ts";
@@ -211,11 +212,15 @@ export class MirrorService {
         });
     }
 
-    /** Delete a mirror and all its plays in the background. Throws JobConflictError while any job uses it, or it is locked and has plays */
+    /** Delete a mirror and all its plays in the background. Throws JobConflictError while any job uses it, or it is locked and has plays or a running Client */
     startDelete = async (id: number): Promise<StartedTask> => {
         const mirror = await this.getOrThrow(id);
         if (isLockedMirror(mirror) && await this.historicalRepo.countMirror({mirrorId: id}) > 0) {
             throw new JobConflictError(lockedMessage(mirror));
+        }
+        // the Client would keep storing plays in a mirror that is gone
+        if (isMirrorInUse(this.deps.db, id)) {
+            throw new JobConflictError(`Mirror '${mirror.name}' is in use by a running ${mirror.service} Client. Remove the Client from your configuration and restart first`);
         }
         const release = await this.acquire(mirror, undefined, async (jobs) => {
             if (jobs.length > 0) {

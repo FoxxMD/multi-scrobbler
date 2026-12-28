@@ -1,4 +1,3 @@
-import type { DrizzlePlayHistoricalRepository } from "../common/database/drizzle/repositories/PlayHistoricalRepository.ts";
 import type { DrizzlePlayRepository } from "../common/database/drizzle/repositories/PlayRepository.ts";
 import prom from 'prom-client';
 import type ScrobbleSources from "../sources/ScrobbleSources.ts";
@@ -6,12 +5,10 @@ import type ScrobbleClients from "../scrobblers/ScrobbleClients.ts";
 import { PLAY_CLIENT_STATE, PLAY_SOURCE_STATE } from "../../core/Atomic.ts";
 import AbstractHistoricalScrobbleClient from "../scrobblers/AbstractHistoricalScrobbleClient.ts";
 
-let playRepo: DrizzlePlayRepository,
-    playHistoricalRepo: DrizzlePlayHistoricalRepository;
+let playRepo: DrizzlePlayRepository;
 
-export const setMetricRepositories = (play: DrizzlePlayRepository, playHistorical: DrizzlePlayHistoricalRepository) => {
+export const setMetricRepositories = (play: DrizzlePlayRepository) => {
     playRepo = play;
-    playHistoricalRepo = playHistorical;
 }
 export const hasMetricRepositories = () => playRepo !== undefined;
 
@@ -130,12 +127,11 @@ export const registerMetrics = (scrobbleSources: ScrobbleSources, scrobbleClient
             help: 'Count of stored historical plays for Clients',
             labelNames: ['name', 'type'],
             async collect() {
-                const res = await playHistoricalRepo.getPlayCountByComponent();
                 for (const client of scrobbleClients.clients) {
                     if (client instanceof AbstractHistoricalScrobbleClient) {
-                        const relevant = res.filter(x => x['componentId'] === client.componentId);
-                        for (const rel of relevant) {
-                            this.labels({ name: client.getSafeExternalName(), type: client.type }).set(rel['count(*)']);
+                        const count = await client.countHistoricalPlays();
+                        if (count !== undefined) {
+                            this.labels({ name: client.getSafeExternalName(), type: client.type }).set(count);
                         }
                     }
                 }

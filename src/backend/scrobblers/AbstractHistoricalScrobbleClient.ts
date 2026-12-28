@@ -33,6 +33,16 @@ export const COVERAGE_GIVE_UP_FAILURES = 3;
 /** Coverage origin of ranges an ensure pass mirrored. Not a sync, so it never extends coverage to now */
 export const COVERAGE_ORIGIN_DUPE_CHECK = 'dupe-check';
 
+/** What clients of the same locked mirror (the same account) share */
+interface MirrorShare {
+    /** serializes work on the mirror and the repo CARs that fill it */
+    work: Promise<void>
+    clients: Set<AbstractHistoricalScrobbleClient>
+}
+const mirrorShares = new WeakMap<object, Map<number, MirrorShare>>();
+/** true while a client of this process keeps its history in the mirror */
+export const isMirrorInUse = (db: object, mirrorId: number): boolean => (mirrorShares.get(db)?.get(mirrorId)?.clients.size ?? 0) > 0;
+
 export interface ParseCarOpts {
     allowFailures?: boolean
     logger?: Logger
@@ -97,7 +107,6 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
 
     /**
      * Find or create the locked mirror for this client's account and move its historical plays into it.
-     * Plays this client stored for another account (the configured account changed) are deleted, they would give wrong dupe checks.
      * */
     /**
      * Parts of ranges the mirror does not cover. Everything after the last range a sync covered counts as covered:
@@ -172,13 +181,21 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
 
     /**
      * Delete mirrored plays older than the window, and their coverage, except what queued plays and running exports need.
-     * Call inside withCarLock. A full sync passes its own windowStart, so pruning never cuts into what it just covered. Returns how many plays were deleted
+     * Call inside withCarLock. A full sync passes its own windowStart, so pruning never cuts into what it just covered. Returns how many plays were deleted.
+     * What any client of the mirror needs is kept
      * */
     protected async pruneOutsideWindow(windowStart: number = this.windowStart()): Promise<number> {
+        // a client wanting more history may have joined since the caller got windowStart
+        windowStart = Math.min(windowStart, this.windowStart());
         if(this.mirrorId === undefined || windowStart <= 0) {
             return 0;
         }
-        const keep = mergeRanges([...await this.queuedCoverage(), ...[...this.coverageHolds.values()].flat()]);
+        // shortcut: clients that have not started yet are unknown, what they need is mirrored again on demand
+        const needed: TimeRange[] = [];
+        for(const client of this.mirrorShare.clients) {
+            needed.push(...await client.queuedCoverage(), ...[...client.coverageHolds.values()].flat());
+        }
+        const keep = mergeRanges(needed);
         let deleted = 0;
         for(const range of subtractRanges([0, windowStart - 1], keep)) {
             // first, so an interrupted prune never claims plays that are gone
@@ -208,11 +225,12 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }, (err) => this.logger.warn(new Error('Failed to prune mirrored plays', {cause: err}))), {id: PRUNE_JOB}));
     }
 
-    /** Run fn after any other work on the repo CAR finished */
+    /** Run fn after any other work on the mirror finished, by this or another client of it */
     protected async withCarLock<T>(fn: () => Promise<T>): Promise<T> {
-        const previous = this.carWork;
+        const share = this.mirrorShare;
+        const previous = share.work;
         let release!: () => void;
-        this.carWork = new Promise(r => {
+        share.work = new Promise(r => {
             release = r;
         });
         await previous;
@@ -277,22 +295,41 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }
         const mirror = await this.mirrorRepo.findOrCreate({userId, service: this.type, account, name: `${this.type} ${this.name}`});
         this.mirrorId = mirror.id;
-        const stale = await this.playsHistoricalRepo.deleteComponentOutsideMirror(this.dbComponent.id, mirror.id);
-        if(stale > 0) {
-            this.logger.info(`Deleted ${stale} historical plays of an account this client used before`);
-        }
+        this.joinMirrorShare(mirror.id);
         const moved = await this.playsHistoricalRepo.assignComponentToMirror(this.dbComponent.id, mirror.id, this.type);
         if(moved > 0) {
             this.logger.info(`Moved ${moved} historical plays into mirror '${mirror.name}'`);
         }
-        if(mirror.coverage.length === 0 && this.synced && this.lastImportSuccess !== undefined) {
-            // the last full sync mirrored everything before it started
-            await this.mirrorRepo.addCoverage(mirror.id, [0, this.lastImportSuccess.valueOf()], this.coverageTag);
+        const lastSync = this.synced ? this.lastImportSuccess?.valueOf() : undefined;
+        if(lastSync !== undefined && mirror.coverage.length === 0 && moved > 0) {
+            // plays from before mirrors: the last full sync mirrored everything before it started
+            await this.mirrorRepo.addCoverage(mirror.id, [0, lastSync], this.coverageTag);
+        } else if(lastSync !== undefined && (mirror.coverage.at(-1)?.[1] ?? 0) < lastSync - HISTORICAL_BUCKET_AFTER.asMilliseconds()) {
+            // IE the account changed: an empty mirror, or one last filled before this client synced another account
+            this.synced = false;
+            this.syncedReason = 'the mirror does not have the history of the last sync';
         } else if(this.historicalWindowMs === undefined && this.synced && mirror.coverage[0]?.[0] !== 0) {
             // keepAllHistory was turned on after a sync that kept only the window
             this.synced = false;
             this.syncedReason = 'all history is kept but the mirror only has the last days';
         }
+    }
+
+    protected joinMirrorShare(mirrorId: number) {
+        let shares = mirrorShares.get(this.db);
+        if(shares === undefined) {
+            shares = new Map();
+            mirrorShares.set(this.db, shares);
+        }
+        let share = shares.get(mirrorId);
+        if(share === undefined) {
+            share = {work: Promise.resolve(), clients: new Set()};
+            shares.set(mirrorId, share);
+        }
+        // the account changed, leave the mirror of the old one
+        this.mirrorShare.clients.delete(this);
+        share.clients.add(this);
+        this.mirrorShare = share;
     }
 
     /** Stream the user's repo CAR into filename */
@@ -307,16 +344,17 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
     protected coverageFailure?: {error: Error, at: number, failures: number};
     /** set after COVERAGE_GIVE_UP_FAILURES failed passes in a row: plays are not parked anymore, until a pass works */
     protected coverageGaveUp?: Error;
-    /** serializes work on the repo CAR: full syncs and ensure passes */
-    protected carWork: Promise<void> = Promise.resolve();
+    /** only this client until it uses a locked mirror */
+    protected mirrorShare: MirrorShare = {work: Promise.resolve(), clients: new Set([this])};
     protected carFileTask?: Promise<string>;
 
     /** ms before now that the full sync mirrors and pruning keeps. undefined keeps all history */
     protected historicalWindowMs?: number = HISTORICAL_WINDOW_MS;
 
-    /** Start of the window kept in the mirror, 0 when keeping all history */
+    /** Start of the window kept in the mirror, the longest of its clients. 0 when keeping all history */
     protected windowStart(now: number = Date.now()): number {
-        return this.historicalWindowMs === undefined ? 0 : now - this.historicalWindowMs;
+        const windows = [...this.mirrorShare.clients].map(x => x.historicalWindowMs);
+        return windows.includes(undefined) ? 0 : now - Math.max(...windows as number[]);
     }
     /** ranges an export job needs until it ends, pruning keeps them. By hold key */
     protected coverageHolds = new Map<string, TimeRange[]>();
@@ -471,20 +509,21 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
             signal
         } = opts;
         // no historical_play_inputs rows, the raw record stays in the PDS
-        batch = batch.map(({input, ...x}) => ({...x, mirrorId: this.mirrorId, origin: this.type, play: slimHistoricalPlay(x.play)}));
+        // no componentId in a mirror, its plays outlive any one component
+        const owner = this.mirrorId === undefined ? {} : {mirrorId: this.mirrorId, componentId: null};
+        // uid is optional here: it is only required to persist inputs
+        const rows = batch.map(({input, ...x}) => ({...x, ...owner, origin: this.type, play: slimHistoricalPlay(x.play)})) as (RepositoryCreatePlayHistoricalOpts & {uid: string})[];
         try {
-            await this.playsHistoricalRepo.createPlays(batch);
-            return [true, batch.length];
+            return [true, await this.playsHistoricalRepo.insertIgnoreDuplicates(rows, {persistInputs: false})];
         } catch (e) {
-            logger.warn(`Failed to persist batch of ${batch.length} plays, trying individually...`);
+            logger.warn(`Failed to persist batch of ${rows.length} plays, trying individually...`);
         }
         signal?.throwIfAborted();
 
         let valid = 0;
-        for(const p of batch) {
+        for(const p of rows) {
             try {
-                await this.playsHistoricalRepo.createPlays([p]);
-                valid++;
+                valid += await this.playsHistoricalRepo.insertIgnoreDuplicates([p], {persistInputs: false});
             } catch (e) {
                 if(allowFailures) {
                     logger.warn(p.play,`Failed to persist play from record with rKey ${p.play.meta.playId} => ${buildTrackString(p.play)}`);
@@ -498,6 +537,14 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
         }
 
         return [false, valid];
+    }
+
+    /** Plays this client's dupe checks can see, undefined before the database is ready */
+    async countHistoricalPlays(): Promise<number | undefined> {
+        if(this.mirrorId !== undefined) {
+            return this.playsHistoricalRepo.countMirror({mirrorId: this.mirrorId});
+        }
+        return this.playsHistoricalRepo?.countComponent(this.dbComponent.id);
     }
 
     protected get carPath(): string {
@@ -591,37 +638,40 @@ export default abstract class AbstractHistoricalScrobbleClient extends AbstractS
     }
 
     protected async getMirroredScrobblesForPlay(play: PlayObject): Promise<PlayObject[]> {
-        const closeTemporalPlays = await this.playsHistoricalRepo.getTemporallyClosePlays(play);
+        const closeTemporalPlays = await this.playsHistoricalRepo.getTemporallyClosePlays(play, {mirrorId: this.mirrorId});
         return closeTemporalPlays.map(x => x.play);
     }
 
     protected abstract doSyncRecentHistoricalScrobbles(): Promise<[PlayObject[], boolean]>;
 
     async syncRecentHistoricalScrobbles(): Promise<Awaited<ReturnType<AbstractHistoricalScrobbleClient['doSyncRecentHistoricalScrobbles']>> | undefined> {
-        try {
-            this.logger.info('Pulling latest scrobbles into mirror...');
-            this.setStatus('Pulling latest scrobbles into mirror...');
-            const [recent, gapSynced] = await this.doSyncRecentHistoricalScrobbles();
-            if(recent.length > 0) {
-                await this.createHistoricalPlays(recent.map((x) => playToRepositoryCreatePlayHistoricalOpts({play: x})));
-                this.logger.verbose(`Added ${recent.length} upstream plays to mirror`);
-                this.setStatus(`Added ${recent.length} upstream plays to mirror`);
-            } else {
-                this.logger.verbose('Most recent upstream plays were alerady mirrored.');
-                this.setStatus('Most recent upstream plays were alerady mirrored.');
-            }
-            if(gapSynced && this.mirrorId !== undefined) {
-                // the recent plays overlap what was mirrored, so everything up to now is mirrored
-                const tail = this.syncedTail((await this.mirrorRepo.getById(this.mirrorId))?.segments ?? []);
-                if(tail !== undefined) {
-                    await this.mirrorRepo.addCoverage(this.mirrorId, [tail, Date.now()], this.coverageTag);
+        // a wipe or prune by another client of the mirror must not land between storing plays and covering them
+        return this.withCarLock(async () => {
+            try {
+                this.logger.info('Pulling latest scrobbles into mirror...');
+                this.setStatus('Pulling latest scrobbles into mirror...');
+                const [recent, gapSynced] = await this.doSyncRecentHistoricalScrobbles();
+                if(recent.length > 0) {
+                    await this.createHistoricalPlays(recent.map((x) => playToRepositoryCreatePlayHistoricalOpts({play: x})));
+                    this.logger.verbose(`Added ${recent.length} upstream plays to mirror`);
+                    this.setStatus(`Added ${recent.length} upstream plays to mirror`);
+                } else {
+                    this.logger.verbose('Most recent upstream plays were alerady mirrored.');
+                    this.setStatus('Most recent upstream plays were alerady mirrored.');
                 }
+                if(gapSynced && this.mirrorId !== undefined) {
+                    // the recent plays overlap what was mirrored, so everything up to now is mirrored
+                    const tail = this.syncedTail((await this.mirrorRepo.getById(this.mirrorId))?.segments ?? []);
+                    if(tail !== undefined) {
+                        await this.mirrorRepo.addCoverage(this.mirrorId, [tail, Date.now()], this.coverageTag);
+                    }
+                }
+                return [recent, gapSynced];
+            } catch (e) {
+                this.logger.warn(new Error('Recent plays sync failed', {cause: e}));
+                this.setStatus('Recent plays sync failed.');
             }
-            return [recent, gapSynced];
-        } catch (e) {
-            this.logger.warn(new Error('Recent plays sync failed', {cause: e}));
-            this.setStatus('Recent plays sync failed.');
-        }
+        });
     }
 
     protected async postInitialize(): Promise<void> {

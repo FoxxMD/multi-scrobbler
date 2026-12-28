@@ -247,7 +247,7 @@ export default class TealScrobbler extends AbstractHistoricalScrobbleClient {
                 if(ranges !== undefined && !inRanges(play.data.playDate?.valueOf(), ranges)) {
                     continue;
                 }
-                const existing = await this.playsHistoricalRepo.hasByUid(entry.rkey);
+                const existing = await this.playsHistoricalRepo.hasByUid(entry.rkey, {mirrorId: this.mirrorId});
                 if(!existing) {
                     const batchDupe = batch.find(x => x.uid === entry.rkey);
                     if(batchDupe !== undefined) {
@@ -298,7 +298,7 @@ export default class TealScrobbler extends AbstractHistoricalScrobbleClient {
                 this.logger.warn(`Cannot determine if play has been seen because it has no playId, skipping => ${buildTrackString(p)}`);
                 continue;
             }
-            if(!(await this.playsHistoricalRepo.hasByUid(p.meta.playId))) {
+            if(!(await this.playsHistoricalRepo.hasByUid(p.meta.playId, {mirrorId: this.mirrorId}))) {
                 unseenPlays.push(p);
             } else {
                 syncGapFilled = true;
