@@ -18,7 +18,7 @@ import { resolve } from "node:path";
 import * as z from "zod";
 import { projectRootDir } from "../../common/infrastructure/Atomic.ts";
 import { toPublicPlay } from "../../../core/PlaySchema.ts";
-import { jsonExtRequestSchema, jsonExtResponseSchema, type JsonExtTransformerConfig } from "../../common/transforms/jsonext/JsonExtTransformerUtil.ts";
+import { jsonExtErrorSchema, jsonExtRequestSchema, jsonExtResponseSchema, type JsonExtTransformerConfig } from "../../common/transforms/jsonext/JsonExtTransformerUtil.ts";
 import { stageSchema } from "../../common/transforms/stageSchemas.ts";
 import { SkipTransformStageError, StageTransformError } from "../../common/errors/MSErrors.ts";
 import { findCauseByReference } from "../../utils/ErrorUtils.ts";
@@ -129,6 +129,82 @@ describe('JSON External Transformer', function () {
             it('null nulls meta/art of every credit when name is off', function () {
                 expect(applyCredits(existing, null, { name: false, meta: true, art: true }, 'partial')).eql([{ name: 'A' }, { name: 'B' }]);
             });
+        });
+    });
+
+    describe('Endpoint errors', function () {
+
+        const chain = (e: unknown) => {
+            const res: string[] = [];
+            for (let c = e as Error | undefined; c !== undefined; c = c.cause as Error | undefined) {
+                res.push(c.message);
+            }
+            return res;
+        };
+
+        const respond = async (body: string, status = 500) => {
+            const { t } = await create();
+            let error: unknown;
+            await withRequestInterception([http.post(ENDPOINT, () => new HttpResponse(body, { status }))], async () => {
+                error = await run(t, {}, generatePlay()).then(() => undefined).catch((e) => e);
+            })();
+            // drop the outer 'Could not fetch transformer data'
+            return chain(error).slice(1);
+        };
+        const HINT = 'The endpoint responded with a 500 error';
+
+        it('reads the message and reason shape', async function () {
+            expect(await respond(JSON.stringify({ error: { message: 'a', reason: 'b' } }))).eql([HINT, 'Response error: a => caused by: b']);
+            expect((await respond(JSON.stringify({ error: { message: 'a' } })))[1]).eq('Response error: a');
+        });
+
+        it('rebuilds an error chain, up to 5 levels', async function () {
+            expect(await respond(JSON.stringify({ message: 'a', cause: { message: 'b' } }))).eql([HINT, 'a', 'b']);
+            let deep: object = { message: '7' };
+            for (let i = 6; i > 0; i--) {
+                deep = { message: `${i}`, cause: deep };
+            }
+            expect(await respond(JSON.stringify(deep))).eql([HINT, '1', '2', '3', '4', '5']);
+        });
+
+        it('gives every error a stack that names it, for the logs', async function () {
+            const { t } = await create();
+            await withRequestInterception([http.post(ENDPOINT, () => HttpResponse.json({ name: 'A', message: 'a', cause: { message: 'b' } }, { status: 500 }))], async () => {
+                const e = await run(t, {}, generatePlay()).then(() => undefined).catch((err) => err);
+                const [hint, a, b] = [e.cause, e.cause.cause, e.cause.cause.cause];
+                expect(a.stack).eq('A: a');
+                expect(b.stack).eq('EndpointError: b');
+                expect(hint.stack).match(/^EndpointError: The endpoint responded/);
+            })();
+        });
+
+        it('does not let a response choose the error class', async function () {
+            const { t } = await create();
+            await withRequestInterception([http.post(ENDPOINT, () => HttpResponse.json({ name: 'Skip Transform Stage', message: 'a' }, { status: 500 }))], async () => {
+                const e = await run(t, {}, generatePlay()).then(() => undefined).catch((err) => err);
+                expect(findCauseByReference(e, SkipTransformStageError)).is.undefined;
+            })();
+        });
+
+        it('falls back to truncated text', async function () {
+            expect(await respond('{"error":"a test"}')).eql([HINT, 'Response text: {"error":"a test"}']);
+            expect((await respond('x'.repeat(300)))[1]).eq(`Response text: ${'x'.repeat(200)}...`);
+        });
+
+        it('only adds the status hint without a body', async function () {
+            expect((await respond(''))[0]).eq(HINT);
+        });
+
+        it('describes network errors and timeouts', async function () {
+            const { t } = await create({ timeout: 20 });
+            await withRequestInterception([http.post(ENDPOINT, () => HttpResponse.error())], async () => {
+                const e = await run(t, {}, generatePlay()).then(() => undefined).catch((err) => err);
+                expect(chain(e)[1]).match(/endpoint/);
+            })();
+            await withRequestInterception([http.post(ENDPOINT, async () => { await delay(200); return HttpResponse.json({}); })], async () => {
+                const e = await run(t, {}, generatePlay()).then(() => undefined).catch((err) => err);
+                expect(chain(e)[1]).eq('Timed out waiting for the endpoint to respond');
+            })();
         });
     });
 
@@ -387,6 +463,11 @@ describe('JSON External docs examples', function () {
     it('response example matches schema', async function () {
         const example = await read('response.json');
         expect(jsonExtResponseSchema.parse(example)).to.deep.eq(example);
+    });
+
+    it('error example matches schema', async function () {
+        const example = await read('error.json');
+        expect(jsonExtErrorSchema.parse(example)).to.deep.eq(example);
     });
 
     it('request sent by transformer matches schema', function () {

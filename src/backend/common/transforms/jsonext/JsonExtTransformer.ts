@@ -12,6 +12,7 @@ import { retryTiming } from "../../infrastructure/Atomic.ts";
 import type { WebhookPayload } from "../../infrastructure/config/health/webhooks.ts";
 import type { StageHandleOptions } from "../AbstractTransformer.ts";
 import AtomicPartsTransformer from "../AtomicPartsTransformer.ts";
+import { toEndpointError } from "./endpointError.ts";
 import {
     jsonExtDataSchema, jsonExtResponseSchema, jsonExtStageOptionsSchema, jsonExtStageSchema,
     type JsonExtData, type JsonExtRequest, type JsonExtResponse, type JsonExtResponseCredit, type JsonExtStage, type JsonExtTransformerConfig
@@ -140,17 +141,16 @@ export default class JsonExtTransformer extends AtomicPartsTransformer<ApplyTerm
             return;
         }
         try {
-            const res = await request
+            // superagent rejects non-2xx. Text is read for any content type so an error body can be reported
+            await request
                 .get(this.data.endpointHealth)
                 .set(this.data.headers ?? {})
-                .timeout(this.data.timeout ?? 2000);
-            if (res.statusCode < 200 || res.statusCode >= 300) {
-                throw new SimpleError(`Returned non-2xx status code: ${res.statusCode}`);
-            }
+                .timeout(this.data.timeout ?? 2000)
+                .buffer(true).parse(request.parse.text);
             this.healthFailure = undefined;
         } catch (e) {
-            this.healthFailure = e as Error;
-            throw e;
+            this.healthFailure = toEndpointError(e, this.logger);
+            throw this.healthFailure;
         } finally {
             this.healthCheckedAt = Date.now();
         }
@@ -165,10 +165,10 @@ export default class JsonExtTransformer extends AtomicPartsTransformer<ApplyTerm
             return true;
         } catch (e) {
             if ((this.data.onEndpointHealthFail ?? 'ignore') === 'ignore') {
-                this.logger.warn(new SimpleError('Endpoint health check failed. Stages will still call the endpoint.', { cause: e, shortStack: true }));
+                this.logger.warn(new SimpleError('Endpoint health check failed. Stages will still call the endpoint.', { cause: e, shortStack: true, simple: false }));
                 return undefined;
             }
-            throw new SimpleError('Endpoint health check failed', { cause: e });
+            throw new SimpleError('Endpoint health check failed', { cause: e, simple: false });
         }
     }
 
@@ -232,7 +232,7 @@ export default class JsonExtTransformer extends AtomicPartsTransformer<ApplyTerm
                 const status = findCauseByFunc<request.ResponseError>(ctx.error, (e) => isSuperAgentResponseError(e))?.status;
                 return status === undefined || status >= 500 || status === 408 || status === 429;
             }
-        });
+        }).catch((e) => { throw toEndpointError(e, this.logger); });
         if (res.status === 204 || (res.text ?? '').trim() === '') {
             return undefined;
         }

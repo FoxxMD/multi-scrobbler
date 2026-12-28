@@ -86,3 +86,22 @@ export const jsonExtResponseSchema = z.object({
 
 export type JsonExtResponse = z.output<typeof jsonExtResponseSchema>;
 export type JsonExtResponseCredit = z.output<typeof responseCreditSchema>;
+
+export const jsonExtMessageErrorSchema = z.object({
+    error: z.object({
+        message: z.string(),
+        reason: z.string().optional()
+    })
+}).meta({title: 'Message Error'});
+
+const errorLikeSchema = z.object({
+    name: z.string().optional(),
+    message: z.string(),
+    stack: z.string().optional(),
+    get cause() {
+        return errorLikeSchema.optional();
+    }
+}).meta({title: 'JavaScript Error'});
+
+/** Bodies of a non-2xx response that are understood, anything else is shown as text */
+export const jsonExtErrorSchema = z.union([jsonExtMessageErrorSchema, errorLikeSchema]).meta({title: 'JSON External Error'});
