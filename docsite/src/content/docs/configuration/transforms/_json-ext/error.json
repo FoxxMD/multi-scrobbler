@@ -1,0 +1,12 @@
+{
+  "name": "LookupError",
+  "message": "Could not look up track",
+  "stack": "LookupError: Could not look up track\n    at lookup (server.js:10)",
+  "cause": {
+    "name": "DatabaseError",
+    "message": "Query failed",
+    "cause": {
+      "message": "Database is offline"
+    }
+  }
+}
