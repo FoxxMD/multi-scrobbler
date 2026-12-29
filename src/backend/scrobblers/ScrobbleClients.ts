@@ -122,6 +122,9 @@ export default class ScrobbleClients {
         return [clientsReady, messages];
     }
 
+    /** true once every configured component was built, or failed to */
+    configLoaded: boolean = false;
+
     buildClientsFromConfig = async () => {
         const unparsedConfigs: UnparsedClientConfig[] = [];
         this.configErrors = [];
@@ -313,6 +316,7 @@ export default class ScrobbleClients {
                 await this.addClient(clientType, strongConfigs, clientDefaults);
             }
         }
+        this.configLoaded = true;
     }
      
     private instantiateClients = async <T extends ClientType>(

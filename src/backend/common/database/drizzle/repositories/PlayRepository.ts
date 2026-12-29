@@ -68,6 +68,8 @@ const identifierExtractor: { [K in keyof PlayIdentifierPrimitiveMap]: (play: {id
   uid: (play) => play.uid,
 };
 const COMPACT_BATCH = 1000;
+/** Ids per delete statement. Keeps each statement under SQLite's bound variable limit (32766 by default) */
+const DELETE_BATCH = 1000;
 
 export interface JobPlayFilter {
     componentId: number
@@ -321,7 +323,9 @@ export class DrizzlePlayRepository extends DrizzleBaseRepository<'plays'> {
 
     deletePlays = async (playsData: (Pick<PlaySelect, 'id'> | number)[]) => {
         const ids = playsData.map(x => typeof x === 'number' ? x : x.id);
-        await this.db.delete(plays).where(inArray(plays.id, ids));
+        for(let i = 0; i < ids.length; i += DELETE_BATCH) {
+            await this.db.delete(plays).where(inArray(plays.id, ids.slice(i, i + DELETE_BATCH)));
+        }
     }
 
     findPurgablePlayIds = async (olderThanDate: Dayjs, opts: { states?: PlaySelect['state'][], compacted?: string, dateComparer?: 'updatedAt' | 'seenAt' } & ComponentConstrainedRepoOpts = {}): Promise<number[]> => {

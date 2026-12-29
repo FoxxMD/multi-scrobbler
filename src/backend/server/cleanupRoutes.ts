@@ -2,8 +2,15 @@ import type { Logger } from "@foxxmd/logging";
 import type { createTypedRouter } from "@minisylar/express-typed-router";
 import bodyParser from "body-parser";
 import dayjs from "dayjs";
+import { count, eq } from "drizzle-orm";
+import { setImmediate } from "node:timers/promises";
 import * as z from "zod";
 import { cleanupBodySchema, type ClientJobPlaysSummaryJson, issueQueryRange, mirrorCleanupBodySchema, type MirrorApiJson, mirrorIssueListQuerySchema, mirrorIssuesQuerySchema, type MirrorIssueSummaryJson, mirrorUpdateSchema } from "../../core/Job.ts";
+import { orphanedCleanupBodySchema, type OrphanedComponentJson } from "../../core/Api.ts";
+import { JobTargetRepository } from "../common/database/drizzle/repositories/JobTargetRepository.ts";
+import { DrizzlePlayRepository } from "../common/database/drizzle/repositories/PlayRepository.ts";
+import { components, plays } from "../common/database/drizzle/schema/schema.ts";
+import type ScrobbleSources from "../sources/ScrobbleSources.ts";
 import { MirrorRepository } from "../common/database/drizzle/repositories/MirrorRepository.ts";
 import type ScrobbleClients from "../scrobblers/ScrobbleClients.ts";
 import { toMirrorApiJson } from "../jobs/jobApi.ts";
@@ -18,7 +25,7 @@ const jsonParser = bodyParser.json({type: ['text/*', 'application/json']});
 const idParams = z.object({id: z.coerce.number().int().positive()});
 
 /** Mirror pages and cleanup of the plays import jobs created in Clients */
-export const setupCleanupRoutes = (router: Router, jobs: JobManager, clients: ScrobbleClients, logger: Logger) => {
+export const setupCleanupRoutes = (router: Router, jobs: JobManager, sources: ScrobbleSources, clients: ScrobbleClients, logger: Logger) => {
 
     const conflictOr = (res: Res, e: unknown) => {
         if (e instanceof JobConflictError) {
@@ -109,6 +116,62 @@ export const setupCleanupRoutes = (router: Router, jobs: JobManager, clients: Sc
             return;
         }
         return res.status(202).json({});
+    });
+
+    /** The requester's components that have Plays but are not in the running configuration. Undefined (409) while that is not known yet */
+    const orphanedComponents = async (userId: string, res: Res): Promise<OrphanedComponentJson[] | undefined> => {
+        if (!sources.configLoaded || !clients.configLoaded) {
+            res.status(409).json({error: 'Sources and Clients are not loaded. Wait for startup to finish, or fix your configuration and restart.'});
+            return undefined;
+        }
+        // same identity used to find a component's row on startup
+        const loaded = new Set([
+            ...sources.sources.map(x => JSON.stringify(['source', x.type, x.getUid()])),
+            ...clients.clients.map(x => JSON.stringify(['client', x.type, x.getUid()])),
+        ]);
+        const rows = await jobs.db.select({id: components.id, name: components.name, type: components.type, mode: components.mode, uid: components.uid, plays: count(plays.id)})
+            .from(components)
+            .innerJoin(plays, eq(plays.componentId, components.id))
+            .where(eq(components.userId, userId))
+            .groupBy(components.id);
+        return rows.filter(x => !loaded.has(JSON.stringify([x.mode, x.type, x.uid]))).map(({uid, ...rest}) => rest);
+    }
+
+    router.get('/components/orphaned', {docs: {operationId: 'get-orphaned-components'}, tags: ['Source/Client'], summary: 'Get Orphaned Components', description: 'Sources and Clients that have Plays but are not in the running configuration, including those that are disabled or failed to load. 409 until configuration is loaded'}, async (req, res) => {
+        const orphaned = await orphanedComponents(req.auth!.userId, res);
+        if (orphaned === undefined) {
+            return;
+        }
+        return res.json(orphaned);
+    });
+
+    router.post('/components/orphaned/cleanup', {docs: {operationId: 'cleanup-orphaned-components'}, middleware: [jsonParser], bodySchema: orphanedCleanupBodySchema, tags: ['Source/Client'], summary: 'Delete Orphaned Component Plays', description: 'Deletes every Play of the given orphaned components. Ids that are not orphaned are ignored. 409 until configuration is loaded'}, async (req, res) => {
+        const orphaned = await orphanedComponents(req.auth!.userId, res);
+        if (orphaned === undefined) {
+            return;
+        }
+        const targetRepo = new JobTargetRepository(jobs.db, {logger});
+        let deleted = 0;
+        for (const {id, name} of orphaned.filter(x => req.body.ids.includes(x.id))) {
+            logger.info(`User requested deletion of all Plays of orphaned component ${name} (${id})`);
+            const repo = new DrizzlePlayRepository(jobs.db, {logger, componentId: id});
+            while (true) {
+                const ids = (await jobs.db.select({id: plays.id}).from(plays).where(eq(plays.componentId, id)).limit(1000)).map(x => x.id);
+                if (ids.length === 0) {
+                    break;
+                }
+                // export stats count plays in the client, remember the ones that are about to be gone
+                const removed = await repo.countStatesByJob(ids);
+                await repo.deleteByIds(ids);
+                for (const [jobId, states] of removed) {
+                    await targetRepo.addRemoved(jobId, id, states);
+                }
+                deleted += ids.length;
+                // sqlite is synchronous, let scrobbling and requests run between batches
+                await setImmediate();
+            }
+        }
+        return res.json({deleted});
     });
 
     /** the Client, otherwise responds 404 */

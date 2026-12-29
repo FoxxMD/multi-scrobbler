@@ -323,4 +323,26 @@ describe('Repository Operations', function () {
         db.$client.close();
     });
 
+    it('deletes more Plays than SQLite allows bound variables in one statement', async function () {
+        this.timeout(60000);
+
+        const db = await transientDb();
+        const component = await db.insert(components).values(fixtureCreateComponent()).returning();
+        const repo = new DrizzlePlayRepository(db, { componentId: component[0].id });
+
+        // SQLite's default limit is 32766 variables per statement
+        const numPlays = 33000;
+        const {uid, ...base} = fixtureCreatePlay({ componentId: component[0].id, state: 'duped' });
+        const ids: number[] = [];
+        for (let i = 0; i < numPlays; i += 500) {
+            const rows = await db.insert(plays).values(generateArray(Math.min(500, numPlays - i), () => ({ ...base }))).returning({ id: plays.id });
+            ids.push(...rows.map(x => x.id));
+        }
+        expect(ids).length(numPlays);
+
+        await repo.deletePlays(ids);
+
+        const remaining = await db.select({ count: sql<number>`count(*)` }).from(plays);
+        expect(remaining[0].count).eq(0);
+    });
 });

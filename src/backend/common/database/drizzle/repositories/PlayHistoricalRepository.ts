@@ -472,11 +472,6 @@ SELECT id FROM n WHERE runSize >= ${BURST_MIN_PLAYS} AND playedAt >= ${args.from
     //     super.updateById(id, data);
     // }
 
-    deletePlays = async (playsData: (Pick<PlayHistoricalSelect, 'id'> | number)[]) => {
-        const ids = playsData.map(x => typeof x === 'number' ? x : x.id);
-        await this.db.delete(playsHistorical).where(inArray(playsHistorical.id, ids));
-    }
-
     public checkExisting = async (play: PlayObject, opts: {taAccuracy?: TemporalAccuracy[]} & ComponentConstrainedRepoOpts = {}): Promise<PlayHistoricalSelect | undefined> => {
         const {
             componentId = this.componentId,

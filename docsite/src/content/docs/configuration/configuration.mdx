@@ -897,6 +897,12 @@ RETENTION_PLAYER_REPLAY_AFTER=3 days
 
 </Tabs>
 
+### Removed Sources and Clients
+
+Retention policies only apply to Sources and Clients that are running. To delete the Plays of ones you have removed, open **Settings > Cleanup** in the dashboard and use **Delete Removed History**.
+
+The list also includes Sources and Clients that are disabled or have a configuration error, so check it before confirming.
+
 ### Reclaiming Disk Space
 
 When data is deleted from a sqlite database the space on disk that data occupied is not automatically freed. Sqlite will reuse this space for subequent, new rows.
