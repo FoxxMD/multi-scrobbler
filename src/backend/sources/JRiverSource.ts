@@ -112,7 +112,9 @@ export class JRiverSource extends MemoryPositionalSource {
             ZoneName,
         } = obj;
 
-        const fieldValue = (name: string | undefined) => name === undefined ? undefined : getNonEmptyString((obj as Info & Record<string, unknown>)[name]);
+        const fieldValue = (names: string | string[] = []) => [names].flat()
+            .map(name => getNonEmptyString((obj as Info & Record<string, unknown>)[name]))
+            .find(value => value !== undefined);
 
         const listedArtists = parseFieldList(fieldValue(fields.artists));
         const artistMbids = parseFieldList(fieldValue(fields.artistMbids));

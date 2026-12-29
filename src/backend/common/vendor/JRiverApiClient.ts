@@ -162,7 +162,7 @@ export class JRiverApiClient extends AbstractApiClient {
 
     getInfo = async (zoneId: string = '-1') => {
         const req = request.get(`${this.url}Playback/Info`).query({Zone: zoneId});
-        const fieldNames = new Set(Object.values(this.config.fields ?? {}).filter(x => x !== undefined && x.trim() !== ''));
+        const fieldNames = new Set(Object.values(this.config.fields ?? {}).flat().filter(x => x !== undefined && x.trim() !== ''));
         if (fieldNames.size > 0) {
             req.query({Fields: Array.from(fieldNames).join(';')});
         }

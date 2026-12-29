@@ -49,6 +49,11 @@ describe('JRiver Source', function () {
         ]);
     });
 
+    it('uses the first non-empty field when several are configured', function () {
+        const {data} = JRiverSource.formatPlayObj({...info, MUSICBRAINZ_ALBUMID: '', 'MusicBrainz Album Id': 'mp3-release-id'} as Info, {fields});
+        expect(data.album?.metadata).to.deep.equal([{name: 'musicbrainz', id: 'mp3-release-id', idType: 'release'}]);
+    });
+
     it('falls back to Artist and drops artist IDs when the counts differ', function () {
         const {data} = JRiverSource.formatPlayObj({...info, ARTISTS: ''} as Info, {fields});
         expect(data.artists).to.deep.equal([{name: 'Artist A & Artist B'}]);
@@ -70,6 +75,6 @@ describe('JRiver Source', function () {
         ], async () => {
             await new JRiverApiClient('test', {url, fields}, {logger: loggerTest}).getInfo();
         })();
-        expect(requested).to.equal('MUSICBRAINZ_TRACKID;MUSICBRAINZ_ALBUMID;MUSICBRAINZ_ARTISTID;ARTISTS;ISRC');
+        expect(requested).to.equal('MUSICBRAINZ_TRACKID;MusicBrainz Track Id;MUSICBRAINZ_ALBUMID;MusicBrainz Album Id;MUSICBRAINZ_ARTISTID;MusicBrainz Artist Id;ARTISTS;ISRC');
     });
 });

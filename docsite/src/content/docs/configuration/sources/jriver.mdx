@@ -53,21 +53,23 @@ If any part of this URL is missing multi-scrobbler will use a default value. Thi
 
 JRiver does not have built-in fields for MusicBrainz IDs or ISRC. If your files are tagged with them, multi-scrobbler can read them from custom library fields. In JRiver:
 
-* Create a library field for each tag, named exactly like the tag EX `MUSICBRAINZ_TRACKID`
-  * `MUSICBRAINZ_ARTISTID` and `ARTISTS` should be semicolon-delimited lists
+* Create a library field for each tag your files have, named exactly like the tag EX `MUSICBRAINZ_TRACKID`, with **Save in file tags** enabled
+  * Artist IDs and `ARTISTS` should be semicolon-delimited lists
 * Run [**Update Library (from tags)**](https://wiki.jriver.com/index.php/Library_Fields#Tag_Import_Options) on your files
 
 Then set `fieldsPreset` to `picard`, or use `fields` to set your own field names. All fields are optional.
 
-| `fields`        | `picard` preset        | Description                                                            |
-|-----------------|------------------------|------------------------------------------------------------------------|
-| `recordingMbid` | `MUSICBRAINZ_TRACKID`  | MusicBrainz Recording ID                                               |
-| `releaseMbid`   | `MUSICBRAINZ_ALBUMID`  | MusicBrainz Release ID                                                 |
-| `artistMbids`   | `MUSICBRAINZ_ARTISTID` | MusicBrainz Artist IDs, ignored if there is not exactly one per artist |
-| `artists`       | `ARTISTS`              | List of artists, used instead of `Artist`                              |
-| `isrc`          | `ISRC`                 | ISRC                                                                   |
+The preset matches the tags [Picard](https://picard.musicbrainz.org/) writes. Some names depend on the file format:
 
-The preset matches the tags [Picard](https://picard.musicbrainz.org/) writes to FLAC files. Any `fields` you set override the preset:
+| `fields`        | FLAC, Ogg, Opus        | MP3                     | Description                                                            |
+|-----------------|------------------------|-------------------------|------------------------------------------------------------------------|
+| `recordingMbid` | `MUSICBRAINZ_TRACKID`  | Not available           | MusicBrainz Recording ID                                               |
+| `releaseMbid`   | `MUSICBRAINZ_ALBUMID`  | `MusicBrainz Album Id`  | MusicBrainz Release ID                                                 |
+| `artistMbids`   | `MUSICBRAINZ_ARTISTID` | `MusicBrainz Artist Id` | MusicBrainz Artist IDs, ignored if there is not exactly one per artist |
+| `artists`       | `ARTISTS`              | `ARTISTS`               | List of artists, used instead of `Artist`                              |
+| `isrc`          | `ISRC`                 | `ISRC`                  | ISRC                                                                   |
+
+Each of `fields` can be one name or a list of names, where the first non-empty field is used. Any `fields` you set override the preset:
 
 ```json5 title="jriver.json"
 [

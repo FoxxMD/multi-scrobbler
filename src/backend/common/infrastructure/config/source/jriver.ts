@@ -3,24 +3,26 @@ import {pollingOptionsSchema, requestRetryOptionsSchema} from "../common.ts";
 import {commonSourceConfigSchema, commonSourceDataSchema, type EnvSourceSchema} from "./index.ts";
 import { httpUrl } from "../../../../utils/ZodUtils.ts";
 
+const fieldNamesSchema = z.union([z.string(), z.array(z.string())]);
+
 export const jRiverFieldsSchema = z.object({
-    recordingMbid: z.string().optional().meta({
+    recordingMbid: fieldNamesSchema.optional().meta({
         description: "Library field holding the MusicBrainz Recording ID",
         examples: ["MUSICBRAINZ_TRACKID"]
     }),
-    releaseMbid: z.string().optional().meta({
+    releaseMbid: fieldNamesSchema.optional().meta({
         description: "Library field holding the MusicBrainz Release ID",
         examples: ["MUSICBRAINZ_ALBUMID"]
     }),
-    artistMbids: z.string().optional().meta({
+    artistMbids: fieldNamesSchema.optional().meta({
         description: "Library field holding the MusicBrainz Artist IDs, in the same order as the artists",
         examples: ["MUSICBRAINZ_ARTISTID"]
     }),
-    artists: z.string().optional().meta({
+    artists: fieldNamesSchema.optional().meta({
         description: "Library field holding a list of artists, used instead of `Artist`",
         examples: ["ARTISTS"]
     }),
-    isrc: z.string().optional().meta({
+    isrc: fieldNamesSchema.optional().meta({
         description: "Library field holding the ISRC",
         examples: ["ISRC"]
     }),
@@ -30,13 +32,13 @@ export type JRiverFields = z.infer<typeof jRiverFieldsSchema>;
 
 export const FIELDS_PRESETS = {
     picard: {
-        recordingMbid: 'MUSICBRAINZ_TRACKID',
-        releaseMbid: 'MUSICBRAINZ_ALBUMID',
-        artistMbids: 'MUSICBRAINZ_ARTISTID',
+        recordingMbid: ['MUSICBRAINZ_TRACKID', 'MusicBrainz Track Id'],
+        releaseMbid: ['MUSICBRAINZ_ALBUMID', 'MusicBrainz Album Id'],
+        artistMbids: ['MUSICBRAINZ_ARTISTID', 'MusicBrainz Artist Id'],
         artists: 'ARTISTS',
         isrc: 'ISRC',
     },
-} as const satisfies Record<string, JRiverFields>;
+} satisfies Record<string, JRiverFields>;
 
 export const jRiverDataSchema = z.object({
     /**
@@ -81,17 +83,17 @@ export const jRiverDataSchema = z.object({
     }),
 
     /**
-     * Names of the JRiver library fields to read IDs and artists from. Overrides `fieldsPreset`
+     * Names of the JRiver library fields to read IDs and artists from. If a list, the first non-empty field is used. Overrides `fieldsPreset`
      * */
     fields: jRiverFieldsSchema.optional().meta({
-        description: "Names of the JRiver library fields to read IDs and artists from. Overrides `fieldsPreset`"
+        description: "Names of the JRiver library fields to read IDs and artists from. If a list, the first non-empty field is used. Overrides `fieldsPreset`"
     }),
 
     /**
-     * Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes to FLAC files
+     * Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes
      * */
     fieldsPreset: z.enum(['picard']).optional().meta({
-        description: "Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes to FLAC files",
+        description: "Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes",
         examples: ["picard"]
     }),
     ...pollingOptionsSchema.shape,
