@@ -5,13 +5,21 @@ import { URL } from "url";
 import { COMPONENT_AUTH_TYPE, type ComponentAuthType } from "../../core/Atomic.ts";
 import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
 import type {FormatPlayObjectOptions, InternalConfig} from "../common/infrastructure/Atomic.ts";
-import type {JRiverSourceConfig} from "../common/infrastructure/config/source/jriver.ts";
+import { FIELDS_PRESETS, type JRiverFields, type JRiverSourceConfig } from "../common/infrastructure/config/source/jriver.ts";
 import { type Info, JRiverApiClient, PLAYER_STATE } from "../common/vendor/JRiverApiClient.ts";
 import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
-import { nameToCredit } from "../../core/MusicMetadata.ts";
-import { namesToCredits } from "../../core/MusicMetadata.ts";
+import { creditsWithIds, isrcMeta, mbMeta, nameToCredit, namesToCredits } from "../../core/MusicMetadata.ts";
+import { REGEX_ISRC_HYPHENS, REGEX_ISRC_NO_HYPHENS } from "../../core/PlayUtils.ts";
+import { getNonEmptyString } from "../utils.ts";
+
+const parseFieldList = (value: string | undefined): string[] => {
+    if (value === undefined) {
+        return [];
+    }
+    return value.split(';').map(x => x.trim()).filter(x => x !== '');
+}
 
 export class JRiverSource extends MemoryPositionalSource {
     declare config: JRiverSourceConfig;
@@ -19,6 +27,7 @@ export class JRiverSource extends MemoryPositionalSource {
     url: URL;
 
     client: JRiverApiClient;
+    fields: JRiverFields;
     clientReady: boolean = false;
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
 
@@ -33,11 +42,14 @@ export class JRiverSource extends MemoryPositionalSource {
 
         const {
             data: {
-                url = 'http://localhost:52199/MCWS/v1/'
+                url = 'http://localhost:52199/MCWS/v1/',
+                fieldsPreset,
+                fields
             } = {},
         } = config;
         this.url = JRiverSource.parseConnectionUrl(url);
-        this.client = new JRiverApiClient(name, {...data, url: this.url.toString()}, {logger: this.logger});
+        this.fields = {...(fieldsPreset !== undefined ? FIELDS_PRESETS[fieldsPreset] : {}), ...fields};
+        this.client = new JRiverApiClient(name, {...data, url: this.url.toString(), fields: this.fields}, {logger: this.logger});
         this.requiresAuth = true;
         this.canPoll = true;
         this.multiPlatform = true;
@@ -86,8 +98,8 @@ export class JRiverSource extends MemoryPositionalSource {
         }
     }
 
-    static formatPlayObj(obj: Info, options: FormatPlayObjectOptions & {version?: string} = {}): PlayObject {
-        const {newFromSource = true} = options;
+    static formatPlayObj(obj: Info, options: FormatPlayObjectOptions & {version?: string, fields?: JRiverFields} = {}): PlayObject {
+        const {newFromSource = true, fields = {}} = options;
 
         const {
             Artist,
@@ -100,15 +112,30 @@ export class JRiverSource extends MemoryPositionalSource {
             ZoneName,
         } = obj;
 
-        const artists = Artist === null || Artist === undefined ? [] : [Artist];
+        const fieldValue = (names: string | string[] = []) => [names].flat()
+            .map(name => getNonEmptyString((obj as Info & Record<string, unknown>)[name]))
+            .find(value => value !== undefined);
+
+        const listedArtists = parseFieldList(fieldValue(fields.artists));
+        const artistMbids = parseFieldList(fieldValue(fields.artistMbids));
+        const isrc = fieldValue(fields.isrc);
+        // tags can contain something else (EX catalog number) and Clients throw on an invalid ISRC
+        const validIsrc = isrc !== undefined && (REGEX_ISRC_HYPHENS.test(isrc) || REGEX_ISRC_NO_HYPHENS.test(isrc)) ? isrc : undefined;
+
+        let artists: string[] = [];
+        if (listedArtists.length > 0) {
+            artists = listedArtists;
+        } else if (Artist !== null && Artist !== undefined) {
+            artists = [Artist];
+        }
         const album = Album === null || Album === '' ? undefined : Album;
         const length = Number.parseInt(DurationMS.toString()) / 1000;
 
         const play: PlayObjectMinimal = {
             data: {
-                track: nameToCredit(Name),
-                album: nameToCredit(album),
-                artists: namesToCredits(artists),
+                track: nameToCredit(Name, mbMeta(fieldValue(fields.recordingMbid), 'recording'), isrcMeta(validIsrc)),
+                album: nameToCredit(album, mbMeta(fieldValue(fields.releaseMbid), 'release')),
+                artists: creditsWithIds(namesToCredits(artists), artistMbids, 'musicbrainz', 'artist'),
                 duration: Math.round(length),
                 playDate: dayjs()
             },
@@ -144,7 +171,7 @@ export class JRiverSource extends MemoryPositionalSource {
         if(data !== undefined) {
             const {State} = data;
             if(State !== PLAYER_STATE.STOPPED) {
-                play = [JRiverSource.formatPlayObj(data, {version: this.client.version})];
+                play = [JRiverSource.formatPlayObj(data, {version: this.client.version, fields: this.fields})];
             }
         }
 
