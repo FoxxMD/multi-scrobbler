@@ -11,6 +11,7 @@ import type {RecentlyPlayedOptions} from "./AbstractSource.ts";
 import { MemoryPositionalSource } from "./MemoryPositionalSource.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
 import { creditsWithIds, isrcMeta, mbMeta, nameToCredit, namesToCredits } from "../../core/MusicMetadata.ts";
+import { REGEX_ISRC_HYPHENS, REGEX_ISRC_NO_HYPHENS } from "../../core/PlayUtils.ts";
 import { getNonEmptyString } from "../utils.ts";
 
 const parseFieldList = (value: string | undefined): string[] => {
@@ -115,6 +116,9 @@ export class JRiverSource extends MemoryPositionalSource {
 
         const listedArtists = parseFieldList(fieldValue(fields.artists));
         const artistMbids = parseFieldList(fieldValue(fields.artistMbids));
+        const isrc = fieldValue(fields.isrc);
+        // tags can contain something else (EX catalog number) and Clients throw on an invalid ISRC
+        const validIsrc = isrc !== undefined && (REGEX_ISRC_HYPHENS.test(isrc) || REGEX_ISRC_NO_HYPHENS.test(isrc)) ? isrc : undefined;
 
         let artists: string[] = [];
         if (listedArtists.length > 0) {
@@ -127,7 +131,7 @@ export class JRiverSource extends MemoryPositionalSource {
 
         const play: PlayObjectMinimal = {
             data: {
-                track: nameToCredit(Name, mbMeta(fieldValue(fields.recordingMbid), 'recording'), isrcMeta(fieldValue(fields.isrc))),
+                track: nameToCredit(Name, mbMeta(fieldValue(fields.recordingMbid), 'recording'), isrcMeta(validIsrc)),
                 album: nameToCredit(album, mbMeta(fieldValue(fields.releaseMbid), 'release')),
                 artists: creditsWithIds(namesToCredits(artists), artistMbids, 'musicbrainz', 'artist'),
                 duration: Math.round(length),

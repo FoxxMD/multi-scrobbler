@@ -22,7 +22,7 @@ const info = {
     MUSICBRAINZ_ALBUMID: 'release-id',
     MUSICBRAINZ_ARTISTID: 'artist-a-id;artist-b-id',
     ARTISTS: 'Artist A;Artist B',
-    ISRC: 'isrc-id',
+    ISRC: 'GBAYE9700125',
 } satisfies Info & Record<string, unknown>;
 
 const fields = FIELDS_PRESETS.picard;
@@ -40,7 +40,7 @@ describe('JRiver Source', function () {
         const {data} = JRiverSource.formatPlayObj(info, {fields});
         expect(data.track?.metadata).to.deep.equal([
             {name: 'musicbrainz', id: 'recording-id', idType: 'recording'},
-            {name: 'isrc', id: 'isrc-id'},
+            {name: 'isrc', id: 'GBAYE9700125'},
         ]);
         expect(data.album?.metadata).to.deep.equal([{name: 'musicbrainz', id: 'release-id', idType: 'release'}]);
         expect(data.artists).to.deep.equal([
@@ -52,6 +52,11 @@ describe('JRiver Source', function () {
     it('falls back to Artist and drops artist IDs when the counts differ', function () {
         const {data} = JRiverSource.formatPlayObj({...info, ARTISTS: ''} as Info, {fields});
         expect(data.artists).to.deep.equal([{name: 'Artist A & Artist B'}]);
+    });
+
+    it('ignores an invalid ISRC', function () {
+        const {data} = JRiverSource.formatPlayObj({...info, ISRC: 'DCOM002'} as Info, {fields: {isrc: 'ISRC'}});
+        expect(data.track).to.deep.equal({name: 'Track'});
     });
 
     it('requests configured library fields as a semicolon-separated list', async function () {
