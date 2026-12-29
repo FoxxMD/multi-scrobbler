@@ -3,6 +3,41 @@ import {pollingOptionsSchema, requestRetryOptionsSchema} from "../common.ts";
 import {commonSourceConfigSchema, commonSourceDataSchema, type EnvSourceSchema} from "./index.ts";
 import { httpUrl } from "../../../../utils/ZodUtils.ts";
 
+export const jRiverFieldsSchema = z.object({
+    recordingMbid: z.string().optional().meta({
+        description: "Library field holding the MusicBrainz Recording ID",
+        examples: ["MUSICBRAINZ_TRACKID"]
+    }),
+    releaseMbid: z.string().optional().meta({
+        description: "Library field holding the MusicBrainz Release ID",
+        examples: ["MUSICBRAINZ_ALBUMID"]
+    }),
+    artistMbids: z.string().optional().meta({
+        description: "Library field holding the MusicBrainz Artist IDs, in the same order as the artists",
+        examples: ["MUSICBRAINZ_ARTISTID"]
+    }),
+    artists: z.string().optional().meta({
+        description: "Library field holding a list of artists, used instead of `Artist`",
+        examples: ["ARTISTS"]
+    }),
+    isrc: z.string().optional().meta({
+        description: "Library field holding the ISRC",
+        examples: ["ISRC"]
+    }),
+});
+
+export type JRiverFields = z.infer<typeof jRiverFieldsSchema>;
+
+export const FIELDS_PRESETS = {
+    picard: {
+        recordingMbid: 'MUSICBRAINZ_TRACKID',
+        releaseMbid: 'MUSICBRAINZ_ALBUMID',
+        artistMbids: 'MUSICBRAINZ_ARTISTID',
+        artists: 'ARTISTS',
+        isrc: 'ISRC',
+    },
+} as const satisfies Record<string, JRiverFields>;
+
 export const jRiverDataSchema = z.object({
     /**
      * URL of the JRiver HTTP server to connect to
@@ -44,6 +79,21 @@ export const jRiverDataSchema = z.object({
     password: z.string().optional().meta({
         description: "If you have enabled authentication, the password you set"
     }),
+
+    /**
+     * Names of the JRiver library fields to read IDs and artists from. Overrides `fieldsPreset`
+     * */
+    fields: jRiverFieldsSchema.optional().meta({
+        description: "Names of the JRiver library fields to read IDs and artists from. Overrides `fieldsPreset`"
+    }),
+
+    /**
+     * Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes to FLAC files
+     * */
+    fieldsPreset: z.enum(['picard']).optional().meta({
+        description: "Preset of library field names to read. `picard` uses the tags MusicBrainz Picard writes to FLAC files",
+        examples: ["picard"]
+    }),
     ...pollingOptionsSchema.shape,
     ...requestRetryOptionsSchema.shape,
     ...commonSourceDataSchema.shape,
@@ -55,6 +105,7 @@ const envDataSchema = z.object({
     JRIVER_URL: jRiverDataSchema.shape.url,
     JRIVER_USER: jRiverDataSchema.shape.username,
     JRIVER_PASSWORD: jRiverDataSchema.shape.password,
+    JRIVER_FIELDS_PRESET: jRiverDataSchema.shape.fieldsPreset,
 });
 
 export const envSchemas: EnvSourceSchema<typeof envDataSchema, JRiverSourceConfig> = {
@@ -64,7 +115,8 @@ export const envSchemas: EnvSourceSchema<typeof envDataSchema, JRiverSourceConfi
             data: {
                 url: partial.JRIVER_URL,
                 username: partial.JRIVER_USER,
-                password: partial.JRIVER_PASSWORD
+                password: partial.JRIVER_PASSWORD,
+                fieldsPreset: partial.JRIVER_FIELDS_PRESET
             }
     })
 };
