@@ -9,9 +9,9 @@ import { generatePlay } from "../../../core/tests/utils/PlayTestUtils.ts";
 import type {PlayerStateDataMaybePlay} from "../../common/infrastructure/Atomic.ts";
 import type {PlexApiData} from "../../common/infrastructure/config/source/plex.ts";
 import PlexSource from "../../sources/PlexSource.ts";
-import type {GetSessionsMetadata} from "@lukehagar/plexjs/sdk/models/operations/getsessions.js";
+import type { PlexSession } from "../../common/vendor/plex/PlexApiClient.ts";
 
-const validSession = validSessionResponse.object.mediaContainer.metadata[0];
+const validSession = validSessionResponse.MediaContainer.Metadata[0];
 
 const createSource = async (data: PlexApiData, authedUser: string | false = 'MyUser'): Promise<PlexSource> => {
     const source = new PlexSource('Test', {
@@ -49,9 +49,9 @@ const playWithMeta = (meta: PlayMeta): PlayerStateDataMaybePlay => {
     }
 }}// ({...validPlayerState, meta: {...validPlayerState.meta, ...meta}});
 
-const nowPlayingSession = (data: object = {}): GetSessionsMetadata => ({...validSession, ...data});
+const nowPlayingSession = (data: object = {}): PlexSession => ({...validSession, ...data});
 
-describe("Plex API Source", function() {
+describe("Plex Source", function() {
     describe('Parses config allow/block correctly', function () {
     
         it('Should parse users, devices, and libraries, and library types as lowercase from config', async function () {

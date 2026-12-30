@@ -1,54 +1,34 @@
-import { creditsWithIds, mbMeta, withImage, withMetadata } from "../../core/MusicMetadata.ts";
 import type EventEmitter from "events";
 import type { ComponentAuthType, URLData } from "../../core/Atomic.ts";
-import type { PlayObject, PlayObjectMinimal } from "../../core/PlaySchema.ts";
-import { combinePartsToString, truncateStringToLength } from "../../core/StringUtils.ts";
-import { nameToCredit, creditsToNames } from "../../core/MusicMetadata.ts";
-import { namesToCredits } from "../../core/MusicMetadata.ts";
+import type { PlayObject } from "../../core/PlaySchema.ts";
+import { truncateStringToLength } from "../../core/StringUtils.ts";
 import {
     asPlayerStateDataMaybePlay,
-    type FormatPlayObjectOptions,
     type InternalConfig,
-    MBID_VARIOUS_ARTISTS,
     type PlayerStateDataMaybePlay} from "../common/infrastructure/Atomic.ts";
 import { COMPONENT_AUTH_TYPE, NO_DEVICE, REPORTED_PLAYER_STATUSES } from '../../core/Atomic.ts';
 import { getFirstNonEmptyString, isDebugMode, } from "../utils.ts";
 import { buildStatePlayerPlayIdententifyingInfo, hashObject, parseArrayFromMaybeString } from "../utils/StringUtils.ts";
-import type {GetSessionsMetadata} from "@lukehagar/plexjs/sdk/models/operations/getsessions.js";
-import { PlexAPI, HTTPClient, type Fetcher } from "@lukehagar/plexjs";
-import { Agent } from 'undici';
 import type {PlexApiSourceConfig} from "../common/infrastructure/config/source/plex.ts";
 import { isPortReachable, normalizeWebAddress } from '../utils/NetworkUtils.ts';
-import type {GetTokenDetailsUserPlexAccount} from '@lukehagar/plexjs/sdk/models/operations/gettokendetails.js';
-import { parseRegexSingle } from '@foxxmd/regex-buddy-core';
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
 import type { PlayerTracker } from './PlayerTracker/PlayerTracker.ts';
 import type { SourceProfile } from '../../core/PlayerTrackerSchema.ts';
 import { MemoryPositionalSource } from './MemoryPositionalSource.ts';
 import { FixedSizeList } from 'fixed-size-list';
-import { SDKValidationError } from '@lukehagar/plexjs/sdk/models/errors/sdkvalidationerror.js';
-import type { Keyv } from 'cacheable';
-import { initMemoryCache } from "../common/Cache.ts";
 import { baseFormatPlayObj } from "../utils/PlayTransformUtils.ts";
-
-const shortDeviceId = truncateStringToLength(10, '');
-
-export const LOCAL_USER = 'PLEX_LOCAL_USER';
-
-const MBID_PREFIX = "mbid://";
-
-const THUMB_REGEX = new RegExp(/\/library\/metadata\/(?<ratingkey>\d+)\/thumb\/\d+/)
+import { AuthError } from "../common/errors/MSErrors.ts";
+import { PlexApiClient, PlexRequestError, type PlexSession } from "../common/vendor/plex/PlexApiClient.ts";
+import { addMusicBrainzIds, LOCAL_USER, plexItemToPlay } from "../common/vendor/plex/plexPlays.ts";
 
 export default class PlexSource extends MemoryPositionalSource {
     users: string[] = [];
 
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
 
-    plexApi!: PlexAPI;
+    api!: PlexApiClient;
     plexUser!: string;
     token!: string;
-
-    httpClient!: HTTPClient;
 
     deviceId: string;
 
@@ -67,8 +47,6 @@ export default class PlexSource extends MemoryPositionalSource {
     uniqueDropReasons: FixedSizeList<string>;
 
     libraries: {name: string, collectionType: string, uuid: string}[] = [];
-    
-    private mbIdCache: Keyv<string>;
 
     declare config: PlexApiSourceConfig;
 
@@ -81,7 +59,6 @@ export default class PlexSource extends MemoryPositionalSource {
         this.deviceId = `${name}-ms${internal.version}-${truncateStringToLength(10, '')(hashObject(config))}`;
         this.uniqueDropReasons = new FixedSizeList<string>(100);
         this.mediaIdsSeen = new FixedSizeList<string>(100);
-        this.mbIdCache = initMemoryCache<string | null>({lruSize: 1000, ttl: '1m'}) as Keyv<string | null>;
     }
 
     protected async doBuildInitData(): Promise<true | string | undefined> {
@@ -138,36 +115,7 @@ export default class PlexSource extends MemoryPositionalSource {
         this.address = normalizeWebAddress(this.config.data.url);
         this.logger.debug(`Config URL: ${this.config.data.url} | Normalized: ${this.address.toString()}`);
 
-        if(ignoreInvalidCert) {
-            this.logger.debug('Using http client that ignores self-signed certs');
-
-            // https://github.com/nodejs/undici/issues/1489#issuecomment-1543856261
-            const bypassAgent = new Agent({
-                connect: {
-                    rejectUnauthorized: false,
-                },
-            });
-
-            const bypassFetcher: Fetcher = (input, init) => {
-
-                if (init == null) {
-                    // @ts-ignore
-                    return fetch(input, {dispatcher: bypassAgent});
-                } else {
-                    // @ts-ignore
-                    return fetch(input, {...init, dispatcher: bypassAgent});
-                }
-            };
-            this.httpClient = new HTTPClient({ fetcher: bypassFetcher });
-        } else {
-            this.httpClient = new HTTPClient();
-        }
-
-        this.plexApi = new PlexAPI({
-            serverURL: this.address.url.toString(),
-            accessToken: this.config.data.token,
-            httpClient: this.httpClient
-        });
+        this.api = new PlexApiClient(this.name, {url: this.address, token: this.token, ignoreInvalidCert}, {logger: this.logger});
 
         return true;
     }
@@ -186,26 +134,10 @@ export default class PlexSource extends MemoryPositionalSource {
 
     protected doAuthentication = async (): Promise<boolean> => {
         try {
+            const server = await this.api.getServerInfo();
+            const account = await this.api.getUser();
 
-            const server = await this.plexApi.server.getServerCapabilities();
-
-            let userPlexAccount: GetTokenDetailsUserPlexAccount;
-
-            try {
-            const tokenDetails = await this.plexApi.authentication.getTokenDetails();
-            if(tokenDetails.userPlexAccount === undefined) {
-                throw new Error('Token details did not include a Plex Account');
-            }
-            userPlexAccount = tokenDetails.userPlexAccount;
-            } catch (e) {
-                if(e instanceof SDKValidationError && 'UserPlexAccount' in (e.rawValue as object)) {
-                    userPlexAccount = (e.rawValue as {UserPlexAccount: GetTokenDetailsUserPlexAccount}).UserPlexAccount as GetTokenDetailsUserPlexAccount;
-                } else {
-                    throw new Error('Could not parse Plex Account details to determine authenticated username', {cause: e});
-                }
-            }
-
-            const plexUser = getFirstNonEmptyString([userPlexAccount.username, userPlexAccount.title, userPlexAccount.friendlyName, userPlexAccount.email]);
+            const plexUser = getFirstNonEmptyString([account.username, account.title, account.friendlyName, account.email]);
             if(plexUser === undefined) {
                 throw new Error('Could not determine authenticated username from Plex Account details');
             }
@@ -216,40 +148,20 @@ export default class PlexSource extends MemoryPositionalSource {
                 this.usersAllow.push(LOCAL_USER.toLocaleLowerCase());
             }
 
-            this.logger.info(`Authenticated on behalf of user ${this.plexUser} on Server ${server.object?.mediaContainer?.friendlyName} (version ${server.object?.mediaContainer?.version})`);
+            this.logger.info(`Authenticated on behalf of user ${this.plexUser} on Server ${server.friendlyName} (version ${server.version})`);
             return true;
-        } catch (e: any) {
-            if(e.message.includes('401') && e.message.includes('API error occurred')) {
-                throw new Error('Plex Token was not valid for the specified server', {cause: e});
-            } else {
-                throw e;
-            }
+        } catch (e) {
+            const unrecoverable = e instanceof PlexRequestError && [401, 403].includes(e.status);
+            throw new AuthError(unrecoverable ? "Plex rejected the token. Check that it's valid for this server." : "Couldn't authenticate with Plex", {cause: e, unrecoverable});
         }
     }
+
     protected buildLibraryInfo = async () => {
         try {
-            const libraries = await this.plexApi.library.getAllLibraries();
-
-            const directory = libraries.object?.mediaContainer?.directory;
-            if(directory === undefined) {
-                throw new Error('Plex libraries response did not include a list of libraries');
-            }
-            this.libraries = directory.map(x => ({name: x.title, collectionType: x.type, uuid: x.uuid}));
+            this.libraries = (await this.api.getLibraries()).map(x => ({name: x.title, collectionType: x.type, uuid: x.uuid}));
         } catch (e) {
-            if(e instanceof SDKValidationError) {
-                if((e.rawValue as any).object?.MediaContainer?.Directory !== undefined) {
-                    // ensure directory has required values
-                    const ok = (e.rawValue as any).object?.MediaContainer?.Directory.every((x: any) => x.title !== undefined && x.type !== undefined && x.uuid !== undefined);
-                    if(ok) {
-                        this.libraries = (e.rawValue as any).object.MediaContainer.Directory.map((x: any) => ({name: x.title, collectionType: x.type, uuid: x.uuid}));
-                        return;
-                    }
-                }
-                this.logger.debug({ rawValue: e.rawValue }, 'Plex Response');
-            }
             throw new Error('Unable to get server libraries', {cause: e});
         }
-
     }
 
     getAllowedLibraries = () => {
@@ -278,7 +190,7 @@ export default class PlexSource extends MemoryPositionalSource {
         }
     }
 
-    isActivityValid = (state: PlayerStateDataMaybePlay, session: GetSessionsMetadata): boolean | string => {
+    isActivityValid = (state: PlayerStateDataMaybePlay, session: PlexSession): boolean | string => {
         if(this.usersAllow.length > 0 && !this.usersAllow.includes(state.platformId[1].toLocaleLowerCase())) {
             return `usersAllow does not include user ${state.platformId[1]}`;
         }
@@ -329,89 +241,9 @@ export default class PlexSource extends MemoryPositionalSource {
         return true;
     }
 
-    formatPlayObjAware(obj: GetSessionsMetadata, options: FormatPlayObjectOptions = {}): PlayObject {
-        const play = PlexSource.formatPlayObj(obj, options);
-
-        const thumb = getFirstNonEmptyString([obj.thumb, obj.parentThumb, obj.grandparentThumb]);
-
-        if(thumb !== undefined) {
-            const res = parseRegexSingle(THUMB_REGEX, thumb)
-            if(res !== undefined) {
-                play.data.track = withImage(play.data.track, `/api/components/${this.componentId}/art?ratingKey=${res.named.ratingkey}`);
-            }
-        }
-
-        return play;
-    }
-
-    static formatPlayObj(obj: GetSessionsMetadata, options: FormatPlayObjectOptions = {}): PlayObject {
-
-        const {
-            type,
-            viewOffset,
-            title: track,
-            parentTitle: album,
-            grandparentTitle: artist, // OR album artist
-            librarySectionTitle: library,
-            duration,
-            guid,
-            sessionKey,
-            player: {
-                product,
-                title: playerTitle,
-                machineIdentifier
-            } = {},
-            user: {
-                title: userTitle,
-            } = {},
-            // plex returns the track artist as originalTitle (when there is an album artist)
-            // otherwise this is undefined
-            originalTitle: trackArtist
-        } = obj;
-
-        const realArtists: string[] = [];
-        const albumArtists: string[] = [];
-
-        if(trackArtist !== undefined) {
-            realArtists.push(trackArtist);
-            if(artist !== undefined) {
-                albumArtists.push(artist);
-            }
-        } else if(artist !== undefined) {
-            realArtists.push(artist);
-        }
-
-        const play: PlayObjectMinimal = {
-            data: {
-                artists: namesToCredits(realArtists),
-                albumArtists: namesToCredits(albumArtists),
-                album: nameToCredit(album),
-                track: nameToCredit(track),
-                // albumArtists: AlbumArtists !== undefined ? AlbumArtists.map(x => x.Name) : undefined,
-                duration: duration !== undefined ? duration / 1000 : undefined
-            },
-            meta: {
-                // If a user does not have to login to Plex (local IP and no Home Management(?)) then the User node is never populated
-                // in this case we will use a special constant to signal this is the local user
-                user: userTitle ?? LOCAL_USER,
-                trackId: guid,
-                // server: ServerId,
-                mediaType: type,
-                source: 'Plex',
-                library,
-                deviceId: combinePartsToString([shortDeviceId(machineIdentifier), product, playerTitle]),
-                sessionId: sessionKey,
-                trackProgressPosition: viewOffset !== undefined ? viewOffset / 1000 : undefined,
-            }
-        }
-        return baseFormatPlayObj(obj, play);
-    }
-
     getRecentlyPlayed = async (options = {}) => {
 
-        const result = await this.plexApi.sessions.getSessions();
-
-        const allSessions: [PlayerStateDataMaybePlay, GetSessionsMetadata][] = (result.object?.mediaContainer?.metadata ?? [])
+        const allSessions: [PlayerStateDataMaybePlay, PlexSession][] = (await this.api.getSessions())
         .map(x => [this.sessionToPlayerState(x), x]);
         const validSessions: PlayerStateDataMaybePlay[] = [];
 
@@ -422,39 +254,7 @@ export default class PlexSource extends MemoryPositionalSource {
                 validSessions.push(sessionData[0]);
             } else if(validPlay === true && sessionPlay !== undefined) {
                 // Pull MBIDs for track, album, and artist.
-                const [trackMbId, albumMbId, albumArtistMbId] = await Promise.all([
-                    this.getMusicBrainzId(sessionData[1].ratingKey),
-                    this.getMusicBrainzId(sessionData[1].parentRatingKey),
-                    this.getMusicBrainzId(sessionData[1].grandparentRatingKey),
-                ]);
-
-                const playArtists = sessionPlay.data.artists ?? [];
-                const playAlbumArtists = sessionPlay.data.albumArtists ?? [];
-                const albumArtistNames = creditsToNames(playAlbumArtists);
-
-                sessionPlay.data.track = withMetadata(sessionPlay.data.track, mbMeta(trackMbId, 'track'));
-                sessionPlay.data.album = withMetadata(sessionPlay.data.album, mbMeta(albumMbId, 'release'));
-                // Plex doesn't store MBIDs for track artists, so we use the
-                // album artist MBID instead BUT ONLY if
-                // * album artists aren't populated 
-                // * or artists == albumArtists
-                // AND explicitly *do not* allow Various Artists MBID for artists
-                // --
-                // otherwise we might accidentally set "Various Artists" like MBIDs as actual artist
-                if(albumArtistMbId !== undefined 
-                    && albumArtistMbId !== MBID_VARIOUS_ARTISTS 
-                    && (playAlbumArtists.length === 0 
-                        || playArtists.every(y => albumArtistNames.includes(y.name)))) {
-                    // since we don't get artist and mbid at the same time we only be sure these are actually associated
-                    // if there is only one of each
-                    sessionPlay.data.artists = creditsWithIds(playArtists, [albumArtistMbId], 'musicbrainz', 'artist');
-                }
-
-                if(albumArtistMbId !== undefined) {
-                    // since we don't get albumartist and mbid at the same time we only be sure these are actually associated
-                    // if there is only one of each
-                    sessionPlay.data.albumArtists = creditsWithIds(playAlbumArtists, [albumArtistMbId], 'musicbrainz', 'artist');
-                }
+                await addMusicBrainzIds(sessionPlay, sessionData[1], this.api, this.logger);
 
                 // need to add this to original object since lifecycle has already been set in sessionToPlayerState
                 //sessionData[0].play.meta.lifecycle.original = clone(sessionData[0].play);
@@ -474,17 +274,7 @@ export default class PlexSource extends MemoryPositionalSource {
 
     getExternalArt = async (data: {ratingKey: string}): Promise<[Readable, string]> => {
         try {
-            const resp = await this.plexApi.media.getThumbImage({
-                ratingKey: parseInt(data.ratingKey),
-                width: 250,
-                height: 250,
-                minSize: 1,
-                upscale: 0,
-                xPlexToken: this.token
-            });
-
-            // @ts-expect-error its fine
-            return [Readable.fromWeb(resp.responseStream), resp.contentType]
+            return await this.api.getThumb(data.ratingKey);
         } catch (e) {
             throw new Error('Failed to get art', { cause: e });
         }
@@ -509,7 +299,7 @@ export default class PlexSource extends MemoryPositionalSource {
         return sessions[0];
     }
 
-    sessionToPlayerState = (obj: GetSessionsMetadata): PlayerStateDataMaybePlay => {
+    sessionToPlayerState = (obj: PlexSession): PlayerStateDataMaybePlay => {
 
         const {
             // represents milliseconds position of player
@@ -517,22 +307,17 @@ export default class PlexSource extends MemoryPositionalSource {
             // * when user seeks or pauses/stops -> plays the initial position is accurate
             //   * when playing, is only updated every 15 seconds from the position of play
             viewOffset,
-            player: {
-                machineIdentifier,
-                product,
-                title,
+            Player: {
                 state
             } = {},
             sessionKey
         } = obj;
 
-        const msDeviceId = combinePartsToString([shortDeviceId(machineIdentifier), product, title]);
+        const play = baseFormatPlayObj(obj, plexItemToPlay(obj, this.componentId));
 
-        const play: PlayObject = this.formatPlayObjAware(obj);
-
-        const {trackId} = play.meta;
+        const {trackId, deviceId} = play.meta;
         if((this.config.options?.logPayload || isDebugMode()) && trackId !== undefined && !this.mediaIdsSeen.data.includes(trackId)) {
-            this.logger.debug(`First time seeing media ${play.meta.trackId} on ${msDeviceId} => ${JSON.stringify(play)}
+            this.logger.debug(`First time seeing media ${play.meta.trackId} on ${deviceId} => ${JSON.stringify(play)}
 Plex Payload:
 ${JSON.stringify(obj)}`);
             this.mediaIdsSeen.add(trackId);
@@ -540,7 +325,7 @@ ${JSON.stringify(obj)}`);
 
         const reportedStatus = state !== 'playing' ? REPORTED_PLAYER_STATUSES.paused : REPORTED_PLAYER_STATUSES.playing;
         return {
-            platformId: [msDeviceId ?? NO_DEVICE, play.meta.user ?? LOCAL_USER],
+            platformId: [deviceId ?? NO_DEVICE, play.meta.user ?? LOCAL_USER],
             sessionId: sessionKey,
             play,
             status: reportedStatus,
@@ -550,97 +335,4 @@ ${JSON.stringify(obj)}`);
 
     // Plex positions lag and jump: count wall-clock time and only treat big jumps as seeks
     protected playerProfile: Partial<SourceProfile> = {position: 'coarse', positionTolerance: 35};
-    
-    getMusicBrainzId = async (ratingKey: string | undefined): Promise<string | undefined> => {
-        if (ratingKey === undefined) {
-            return undefined;
-        }
-        
-        const cachedMbId = await this.mbIdCache.get(ratingKey);
-        if (cachedMbId !== undefined && cachedMbId !== null) {
-            return cachedMbId;
-        }
-        if(cachedMbId === null) {
-            return undefined;
-        }
-        
-        try {
-            const signal = AbortSignal.timeout(5000); // reasonable 5s timeout
-
-            // The current version of plexjs (0.39.0) does not return the GUID
-            // fields, so we make the call manually.
-            const request = await this.httpClient.request(
-                new Request(
-                    new URL(`/library/metadata/${ratingKey}`, this.address.url),
-                    {
-                        method: "GET",
-                        headers: {
-                            "X-Plex-Token": this.token,
-                            "Accept": "application/json",
-                        },
-                        signal
-                    }
-                )
-            );
-        
-            const result = await request.json();
-            
-            let mbid: string | null = null;
-        
-            // There shouldn't be multiple metadata or GUID objects, but we return
-            // the first MBID to be safe.
-            metadataLoop: for (const metadata of result?.MediaContainer?.Metadata ?? []) {
-                this.logger.trace(`Guid: '${metadata.Guid?.map((g: any) => g.id)?.join(", ")}', guid: '${metadata.guid}'`)
-                
-                if (Array.isArray(metadata.Guid)) {
-                    for (const guid of metadata.Guid) {
-                        if (typeof guid.id === "string" && guid.id.startsWith(MBID_PREFIX)) {
-                            mbid = guid.id.replace(MBID_PREFIX, "");
-                            break metadataLoop;
-                        }
-                    }
-                }
-                
-                // Some matched items store the MBID in the `MediaContainer.Metadata.guid` field,
-                // so we check that as a fallback if there are no objects in the `Guid` field.
-                if (typeof metadata.guid === "string" && metadata.guid.startsWith(MBID_PREFIX)) {
-                    mbid = metadata.guid.replace(MBID_PREFIX, "");
-                    break metadataLoop;
-                }
-            }
-            
-            this.logger.trace(`Extracted MBID: '${mbid}'`);
-            
-            await this.mbIdCache.set(ratingKey, mbid);
-            
-            if (mbid === null) {
-                return undefined
-            }
-            
-            return mbid;
-        } catch (e) {
-            this.logger.warn(new Error(`Failed to get MusicBrainz IDs from Plex for item ${ratingKey}`, {cause: e}));
-        }
-        
-        return undefined;
-    }
-}
-
-async function streamToString(stream: any) {
-  const reader = stream.getReader();
-  const textDecoder = new TextDecoder();
-  let result = '';
-
-  async function read() {
-    const { done, value } = await reader.read();
-
-    if (done) {
-      return result;
-    }
-
-    result += textDecoder.decode(value, { stream: true });
-    return read();
-  }
-
-  return read();
 }
