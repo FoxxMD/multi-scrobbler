@@ -363,8 +363,8 @@ export default class ScrobbleSources {
                 await this.instantiateSources('spotify', strongConfigs, defaults, SpotifySource);
             } break;
             case 'plex': {
-                const PlexApiSource = (await import('./PlexApiSource.ts')).default;
-                await this.instantiateSources('plex', strongConfigs, defaults, PlexApiSource);
+                const PlexSource = (await import('./PlexSource.ts')).default;
+                await this.instantiateSources('plex', strongConfigs, defaults, PlexSource);
             } break;
             case 'subsonic': {
                 const {SubsonicSource} = (await import('./SubsonicSource.ts'));

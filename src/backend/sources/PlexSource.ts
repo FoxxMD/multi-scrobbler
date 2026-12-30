@@ -39,7 +39,7 @@ const MBID_PREFIX = "mbid://";
 
 const THUMB_REGEX = new RegExp(/\/library\/metadata\/(?<ratingkey>\d+)\/thumb\/\d+/)
 
-export default class PlexApiSource extends MemoryPositionalSource {
+export default class PlexSource extends MemoryPositionalSource {
     users: string[] = [];
 
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
@@ -330,7 +330,7 @@ export default class PlexApiSource extends MemoryPositionalSource {
     }
 
     formatPlayObjAware(obj: GetSessionsMetadata, options: FormatPlayObjectOptions = {}): PlayObject {
-        const play = PlexApiSource.formatPlayObj(obj, options);
+        const play = PlexSource.formatPlayObj(obj, options);
 
         const thumb = getFirstNonEmptyString([obj.thumb, obj.parentThumb, obj.grandparentThumb]);
 

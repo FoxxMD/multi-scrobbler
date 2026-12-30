@@ -8,13 +8,13 @@ import validSessionResponse from './validSession.json' with { type: "json" };
 import { generatePlay } from "../../../core/tests/utils/PlayTestUtils.ts";
 import type {PlayerStateDataMaybePlay} from "../../common/infrastructure/Atomic.ts";
 import type {PlexApiData} from "../../common/infrastructure/config/source/plex.ts";
-import PlexApiSource from "../../sources/PlexApiSource.ts";
+import PlexSource from "../../sources/PlexSource.ts";
 import type {GetSessionsMetadata} from "@lukehagar/plexjs/sdk/models/operations/getsessions.js";
 
 const validSession = validSessionResponse.object.mediaContainer.metadata[0];
 
-const createSource = async (data: PlexApiData, authedUser: string | false = 'MyUser'): Promise<PlexApiSource> => {
-    const source = new PlexApiSource('Test', {
+const createSource = async (data: PlexApiData, authedUser: string | false = 'MyUser'): Promise<PlexSource> => {
+    const source = new PlexSource('Test', {
         id: `test-${Date.now()}`,
         data,
         options: {}
