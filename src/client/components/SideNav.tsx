@@ -155,15 +155,19 @@ export const NAV_LINKS: SideNavProps[] = [
             },
             {
                 title: 'Import/Export',
-                url: '/jobs'
+                url: '/jobs',
+                authed: true
             },
             {
                 title: 'Mirrors',
-                url: '/mirrors'
+                url: '/mirrors',
+                authed: true
+                
             },
             {
                 title: 'Player Replay',
-                url: '/replay'
+                url: '/replay',
+                authed: true
             }
         ]
     },
