@@ -4,6 +4,7 @@ import type { Api } from "@jellyfin/sdk";
 import { Jellyfin } from "@jellyfin/sdk/lib/jellyfin.js";
 import {
     type BaseItemDto,
+    BaseItemKind,
     type CollectionType,
     type CollectionTypeOptions,
     MediaType,
@@ -15,13 +16,14 @@ import {
     SystemInfoIssue
 } from "@jellyfin/sdk/lib/index.js";
 import {
-
+    getAuthenticationApi,
     getImageApi,
+    getLibraryApi,
     getLibraryStructureApi,
     getSessionApi,
     getSystemApi,
     getUserApi,
-    getAuthenticationApi,
+    getUserViewApi,
 } from "@jellyfin/sdk/lib/utils/api/index.js";
 import dayjs from "dayjs";
 import type EventEmitter from "events";
@@ -48,6 +50,13 @@ import type { ImageUrlsApi } from "@jellyfin/sdk/lib/utils/api/image-urls-api.js
 
 const shortDeviceId = truncateStringToLength(10, '');
 
+export interface JellyfinLibrary {
+    name: string;
+    id?: string;
+    paths: string[];
+    collectionType?: CollectionType | CollectionTypeOptions;
+}
+
 export default class JellyfinApiSource extends MemoryPositionalSource {
     users: string[] = [];
 
@@ -72,9 +81,10 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
     logFilterFailure!: false | 'debug' | 'warn';
 
     mediaIdsSeen: FixedSizeList<string>;
+    mediaIdLibrary: FixedSizeList<{id: string, libraryId: string | false}>;
     uniqueDropReasons: FixedSizeList<string>;
 
-    libraries: {name: string, paths: string[], collectionType?: CollectionType | CollectionTypeOptions}[] = [];
+    libraries: JellyfinLibrary[] = [];
 
     declare config: JellyApiSourceConfig;
     override authType: ComponentAuthType = COMPONENT_AUTH_TYPE.unattended;
@@ -99,6 +109,7 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
 
         this.uniqueDropReasons = new FixedSizeList<string>(100);
         this.mediaIdsSeen = new FixedSizeList<string>(100);
+        this.mediaIdLibrary = new FixedSizeList<{id: string, libraryId: string | false}>(100);
     }
 
     protected async doBuildInitData(): Promise<true | string | undefined> {
@@ -219,15 +230,28 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
         }
     }
 
+    protected usesPasswordAuth = (): boolean => {
+        const { password } = this.config.data;
+        return password !== undefined && password.trim() !== '';
+    }
+
+    protected librariesHavePaths = (): boolean => this.libraries.some(x => x.paths.length > 0);
+
     /**
      * https://gist.github.com/nielsvanvelzen/ea047d9028f676185832e51ffaf12a6f
      * */
     protected doAuthentication = async (): Promise<boolean> => {
+        const usePassword = this.usesPasswordAuth();
         try {
-            if(this.config.data.password !== undefined) {
+            if(usePassword) {
                 const auth = await getAuthenticationApi(this.api).authenticateUserByName({authenticateUserByName: {Username: this.config.data.user, Pw: this.config.data.password}});
-                if(auth.data.User === undefined) {
+                if(auth.data.User === undefined || auth.data.User === null) {
+                    this.api.update({accessToken: ''});
                     throw new Error('Authentication response did not include a User');
+                }
+                if(auth.data.AccessToken === undefined || auth.data.AccessToken === null || auth.data.AccessToken.trim() === '') {
+                    this.api.update({accessToken: ''});
+                    throw new Error('Authentication response did not include an AccessToken');
                 }
                 this.user = auth.data.User;
                 this.logger.info(`Authenticated with user ${this.user.Name}`);
@@ -246,8 +270,9 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
             }
             return true;
         } catch (e) {
-            const unrecoverable = axios.isAxiosError(e) && e.status !== undefined && [401,403].includes(e.status);
-            throw new AuthError('API Key failed to authenticate', {cause: e, unrecoverable});
+            const status = axios.isAxiosError(e) ? (e.status ?? e.response?.status) : undefined;
+            const unrecoverable = status !== undefined && [401,403].includes(status);
+            throw new AuthError(`${usePassword ? 'User/Password' : 'API Key'} failed to authenticate`, {cause: e, unrecoverable});
         }
     }
 
@@ -260,15 +285,46 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
     //     });
     // }
 
+    protected buildLibraryInfoFromUserViews = async () => {
+        try {
+            const views = await getUserViewApi(this.api).getUserViews({userId: this.user?.Id, includeHidden: true});
+            this.libraries = (views.data.Items ?? []).map(x => ({
+                name: x.Name ?? '',
+                id: x.Id,
+                paths: [],
+                collectionType: x.CollectionType ?? undefined
+            }));
+        } catch (e) {
+            throw new Error('Unable to get server Libraries from user views', {cause: e});
+        }
+    }
+
     protected buildLibraryInfo = async () => {
+        this.mediaIdLibrary.reset();
+
+        if(this.usesPasswordAuth() && this.user?.Policy?.IsAdministrator !== true) {
+            await this.buildLibraryInfoFromUserViews();
+            return;
+        }
+
         try {
             const virtualResp = await getLibraryStructureApi(this.api).getVirtualFolders();
             const folders = virtualResp.data as VirtualFolderInfo[];
-            this.libraries = folders.map(x => ({name: x.Name ?? '', paths: x.Locations ?? [], collectionType: x.CollectionType}));
+            this.libraries = folders.map(x => ({
+                name: x.Name ?? '',
+                id: x.ItemId ?? undefined,
+                paths: x.Locations ?? [],
+                collectionType: x.CollectionType
+            }));
         } catch (e) {
+            const status = axios.isAxiosError(e) ? (e.status ?? e.response?.status) : undefined;
+            if(status === 403) {
+                this.logger.verbose('Server returned 403 for virtual folders; falling back to user views for library info');
+                await this.buildLibraryInfoFromUserViews();
+                return;
+            }
             throw new Error('Unable to get server Libraries and paths', {cause: e});
         }
-
     }
 
     getAllowedLibraries = () => {
@@ -314,32 +370,54 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
 
 
         if(session.NowPlayingItem !== undefined) {
-            const Path = session.NowPlayingItem.Path ?? undefined;
+            if(this.libraries.length === 0) {
+                return 'No libraries were found on the server';
+            }
 
-            const allowedLibraries = this.getAllowedLibraries();
-            if(allowedLibraries.length > 0 && (Path === undefined || !allowedLibraries.map(x => x.paths).flat(1).some(x => Path.includes(x)))) {
-                if(Path === undefined) {
+            const rawPath = session.NowPlayingItem.Path;
+            const Path = rawPath !== undefined && rawPath !== null && rawPath.trim() !== '' ? rawPath : undefined;
+            const Id = session.NowPlayingItem.Id;
+            const hasLibraryPaths = this.librariesHavePaths();
+            const libraryEntry = Id !== undefined ? this.mediaIdLibrary.data.find(x => x.id === Id) : undefined;
+            const libraryId = libraryEntry?.libraryId;
+
+            const matchesLibrary = (lib: JellyfinLibrary): boolean =>
+                (Path !== undefined && lib.paths.some(p => Path.includes(p)))
+                || (typeof libraryId === 'string' && lib.id !== undefined && lib.id === libraryId);
+
+            const canMatchByPath = hasLibraryPaths && Path !== undefined;
+            const canMatchById = typeof libraryId === 'string';
+
+            if(!canMatchByPath && !canMatchById) {
+                if(!hasLibraryPaths) {
+                    if(libraryId === false) {
+                        return 'No CollectionFolder (library) was found for media';
+                    }
+                    this.logger.warn(`No library entry found for ${Id ?? 'unknown media'}`);
+                    return 'No CollectionFolder was fetched for media, cannot determine if it is in a valid library';
+                }
+                const allowedLibraries = this.getAllowedLibraries();
+                if(allowedLibraries.length > 0) {
                     return 'media does not have a path, cannot be included in librariesAllow';
                 }
+                return 'media does not have a path, cannot be part of a valid library';
+            }
+
+            const allowedLibraries = this.getAllowedLibraries();
+            if(allowedLibraries.length > 0 && !allowedLibraries.some(x => matchesLibrary(x))) {
                 return `media not included in librariesAllow`;
             }
-            
+
             if(allowedLibraries.length === 0) {
                 const blockedLibraries = this.getBlockedLibraries();
                 if(blockedLibraries.length > 0) {
-                    let blockedLibrary = undefined;
-                    if(Path !== undefined) {
-                        blockedLibrary = blockedLibraries.find(x => x.paths.some(y => Path.includes(y)));
-                    }
+                    const blockedLibrary = blockedLibraries.find(x => matchesLibrary(x));
                     if(blockedLibrary !== undefined) {
                         return `media included in librariesBlock '${blockedLibrary.name}'`;
                     }
                 }
-    
-                if(Path === undefined || !this.getValidLibraries().map(x => x.paths).flat(1).some(x => Path.includes(x))) {
-                    if(Path === undefined) {
-                        return 'media does not have a path, cannot be part of a valid library';
-                    }
+
+                if(!this.getValidLibraries().some(x => matchesLibrary(x))) {
                     return `media not included in a valid library`;
                 }
             }
@@ -496,8 +574,38 @@ export default class JellyfinApiSource extends MemoryPositionalSource {
             || this.hasPlayer(x[0]);
         }) as [PlayerStateDataMaybePlay, SessionInfoDto][];
         const validSessions: PlayerStateDataMaybePlay[] = [];
+        const hasLibraryPaths = this.librariesHavePaths();
+        const hasLibraryIds = this.libraries.some(x => x.id !== undefined);
+        const isNonAdminPassword = this.usesPasswordAuth() && this.user?.Policy?.IsAdministrator !== true;
 
         for(const sessionData of nonMSSessions) {
+            const nowPlaying = sessionData[1].NowPlayingItem;
+            const itemId = nowPlaying?.Id;
+            const rawPath = nowPlaying?.Path;
+            const hasPath = rawPath !== undefined && rawPath !== null && rawPath.trim() !== '';
+            const needsLibraryLookup = itemId !== undefined
+                && hasLibraryIds
+                && (!hasLibraryPaths || !hasPath);
+
+            if(needsLibraryLookup && this.mediaIdLibrary.data.find(x => x.id === itemId) === undefined) {
+                try {
+                    const ancestorUserId = isNonAdminPassword
+                        ? (this.user?.Id ?? sessionData[1].UserId)
+                        : (sessionData[1].UserId ?? this.user?.Id);
+                    const ancestors = await getLibraryApi(this.api).getAncestors({
+                        itemId,
+                        userId: ancestorUserId
+                    });
+                    const folder = (ancestors.data ?? []).find(x => x.Type === BaseItemKind.CollectionFolder);
+                    this.mediaIdLibrary.add({
+                        id: itemId,
+                        libraryId: folder?.Id ?? false
+                    });
+                } catch (e) {
+                    this.logger.warn(new Error(`Unable to get library ancestors for media ${itemId}`, {cause: e}));
+                }
+            }
+
             const validPlay = this.isActivityValid(sessionData[0], sessionData[1]);
             if(validPlay === true) {
                 if(isDebugMode()) {

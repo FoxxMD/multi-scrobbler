@@ -21,6 +21,10 @@ Must be using Jellyfin 10.7 or greater
 
 It is **recommended** to use API Key + username but if you are not an admin for your Jellyfin instance you can also authenticate with your Jellyfin username and **password.**
 
+:::note
+When authenticating as a non-admin user with a password, multi-scrobbler determines library membership via Jellyfin's `GetAncestors` endpoint, which only returns the first library (`CollectionFolder`) an item belongs to. If the same media is included in multiple libraries and you use `librariesAllow` or `librariesBlock`, use API Key authentication so library filtering can match by file path instead.
+:::
+
 <DetailsAdmo type="tip" summary="Important Defaults">
 
 By default...
