@@ -2,7 +2,9 @@ import { loggerTest } from "@foxxmd/logging";
 import { assert, expect } from 'chai';
 import dayjs from "dayjs";
 import { describe, it } from 'mocha';
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
+import sinon from 'sinon';
+import request from 'superagent';
 import { NO_DEVICE } from "../../../core/Atomic.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import { UpstreamError } from "../../common/errors/UpstreamError.ts";
@@ -279,6 +281,54 @@ describe('Listenbrainz Response Behavior', function() {
         }
     )();
     })
+
+    const listensResponse = () => HttpResponse.json({payload: {count: 0, listens: []}});
+
+    it('Should retry getting listens when a 200 response is missing the payload', async function () {
+        let requests = 0;
+        await withRequestInterception(
+        [
+            http.get('https://api.listenbrainz.org/1/user/test/listens', () => {
+                requests++;
+                return requests === 1 ? HttpResponse.text('', {status: 200}) : listensResponse();
+            })
+        ],
+        async function() {
+            const res = await client.getUserListens();
+            expect(res.count).eq(0);
+            expect(requests).eq(2);
+        }
+    )();
+    });
+
+    it('Should retry getting listens when the response times out', async function () {
+        let attempts = 0;
+        const proto = (request as any).Request.prototype;
+        const timeout = proto.timeout;
+        const stub = sinon.stub(proto, 'timeout').callsFake(function (this: unknown, opts: unknown) {
+            attempts++;
+            return timeout.call(this, attempts === 1 ? {response: 5} : opts);
+        });
+        try {
+            await withRequestInterception(
+            [
+                http.get('https://api.listenbrainz.org/1/user/test/listens', async () => {
+                    if (attempts === 1) {
+                        await delay('infinite');
+                    }
+                    return listensResponse();
+                })
+            ],
+            async function() {
+                const res = await client.getUserListens();
+                expect(res.count).eq(0);
+                expect(attempts).eq(2);
+            }
+        )();
+        } finally {
+            stub.restore();
+        }
+    });
 });
 
 describe('#PlayParse Listenbrainz playId', function() {
