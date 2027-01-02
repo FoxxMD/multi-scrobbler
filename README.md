@@ -53,6 +53,7 @@ A dockerized app that monitors your music listening activity from *everywhere* a
     * [Maloja](https://docs.multi-scrobbler.app/configuration/clients/maloja)
     * [Rocksky](https://docs.multi-scrobbler.app/configuration/clients/rocksky)
     * [teal.fm](https://docs.multi-scrobbler.app/configuration/clients/tealfm)
+* More integrations with [community applications](https://github.com/FoxxMD/multi-scrobbler/discussions/878)
 * Monitor status of Sources and Clients using [webhooks (Gotify, Ntfy, Apprise)](https://docs.multi-scrobbler.app/configuration#webhook-configurations), [healthcheck endpoints](https://docs.multi-scrobbler.app/configuration#health-endpoint), or [prometheus metrics](https://docs.multi-scrobbler.app/configuration/#prometheus).
 * Supports [Now Playing](https://docs.multi-scrobbler.app/configuration/clients#now-playing) for scrobble Clients
 * Supports configuring for single or multiple users (scrobbling for your friends and family!)
