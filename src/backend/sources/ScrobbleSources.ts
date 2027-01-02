@@ -386,6 +386,10 @@ export default class ScrobbleSources {
                 const DeezerInternalSource = (await import('./DeezerInternalSource.ts')).default;
                 await this.instantiateSources('deezer', strongConfigs, defaults, DeezerInternalSource);
             } break;
+            case 'deezerapi': {
+                const DeezerSource = (await import('./DeezerSource.ts')).default;
+                await this.instantiateSources('deezerapi', strongConfigs, defaults, DeezerSource);
+            } break;
             case 'ytmusic': {
                 const YTMusicSource = (await import('./YTMusicSource.ts')).default;
                 await this.instantiateSources('ytmusic', strongConfigs, defaults, YTMusicSource);

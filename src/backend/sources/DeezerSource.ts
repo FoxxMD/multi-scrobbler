@@ -26,7 +26,7 @@ export default class DeezerSource extends AbstractSource {
     declare config: DeezerSourceConfig;
 
     constructor(name: any, config: DeezerSourceConfig, internal: InternalConfig, emitter: EventEmitter) {
-        super('deezer', name, config, internal, emitter);
+        super('deezerapi', name, config, internal, emitter);
         const {
             data: {
                 interval = 60,
@@ -39,7 +39,6 @@ export default class DeezerSource extends AbstractSource {
             this.logger.warn('Interval should be above 30 seconds...😬');
         }
 
-        // @ts-expect-error not correct structure
         this.config.data = {
             ...rest,
             interval,
@@ -83,7 +82,7 @@ export default class DeezerSource extends AbstractSource {
             meta: {
                 source: 'Deezer',
                 musicService: 'Deezer',
-                trackId: id,
+                trackId: id !== undefined && id !== null ? String(id) : undefined,
                 newFromSource,
                 url: {
                     web: link
@@ -94,7 +93,7 @@ export default class DeezerSource extends AbstractSource {
     }
 
     protected async doBuildInitData(): Promise<true | string | undefined> {
-        this.logger.warn('This Source is DEPRECATED! Deezer has dropped support official API support. New apps cannot be created and existing apps are not guaranteed to continue working. Refer to the MS documentation for a new Deezer Source implementation.');
+        this.logger.warn('This Source uses the official Deezer API with an existing access token. Deezer no longer allows creating new apps, so a token from a previously created app (or the currentCreds-<name>.json file) is required. The Deezer (Internal) ARL source is unaffected by official API changes.');
 
         try {
             const credFile = await readJson(this.workingCredsPath, {throwOnNotFound: false, interpolateEnvs: false});
@@ -108,7 +107,7 @@ export default class DeezerSource extends AbstractSource {
         }
         if (this.config.data.accessToken === undefined) {
             // the OAuth login flow (passport-deezer) was removed, it had not been reachable from the dashboard for some time
-            throw new Error('No Deezer access token found in config or credentials file. Authenticating this deprecated Source is no longer supported, use the Deezer (Internal) Source instead.');
+            throw new Error('No Deezer access token found in config or credentials file. Provide an accessToken in the config data or a currentCreds-<name>.json file with a valid token from a previously created Deezer app.');
         }
         return true;
     }

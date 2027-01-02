@@ -10,7 +10,7 @@ export const deezerDataSchema = z.object({
      *
      * @examples ["a89cba1569901a0671d5a9875fed4be1"]
      * */
-    clientId: z.string().meta({
+    clientId: z.string().optional().meta({
         description: "deezer client id",
         examples: ["a89cba1569901a0671d5a9875fed4be1"]
     }),
@@ -19,7 +19,7 @@ export const deezerDataSchema = z.object({
      *
      * @examples ["ec42e09d5ae0ee0f0816ca151008412a"]
      * */
-    clientSecret: z.string().meta({
+    clientSecret: z.string().optional().meta({
         description: "deezer client secret",
         examples: ["ec42e09d5ae0ee0f0816ca151008412a"]
     }),
@@ -55,6 +55,27 @@ export const deezerSourceAIOConfigSchema = z.object({
 });
 
 export type DeezerSourceAIOConfig = z.infer<typeof deezerSourceAIOConfigSchema>;
+
+export const deezerApiAIOConfigSchema = z.object({
+    type: z.literal('deezerapi'),
+    ...deezerSourceConfigSchema.shape,
+}).meta({title: 'Deezer (Official API)'});
+
+export type DeezerApiAIOConfig = z.infer<typeof deezerApiAIOConfigSchema>;
+
+const envDataApiSchema = z.object({
+    DEEZERAPI_ACCESS_TOKEN: deezerDataSchema.shape.accessToken,
+});
+
+export const deezerApiEnvSchemas: EnvSourceSchema<typeof envDataApiSchema, DeezerSourceConfig> = {
+    env: envDataApiSchema,
+    prefix: 'DEEZERAPI',
+    toConfig: (partial) => ({
+        data: {
+            accessToken: partial.DEEZERAPI_ACCESS_TOKEN
+        }
+    })
+}
 
 export const deezerInternalDataSchema = z.object({
     /** ARL retrieved from Deezer response header */

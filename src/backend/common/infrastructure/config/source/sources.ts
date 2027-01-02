@@ -3,7 +3,7 @@ import {azuracastSourceAIOConfigSchema, azuracastSourceConfigSchema} from "./azu
 import {chromecastSourceAIOConfigSchema, chromecastSourceConfigSchema} from "./chromecast.ts";
 import {listenbrainzEndpointSourceAIOConfigSchema, listenbrainzEndpointSourceConfigSchema} from "./endpointlz.ts";
 import {lastFmEndpointSourceAIOConfigSchema, lastFmEndpointSourceConfigSchema} from "./endpointlfm.ts";
-import {deezerInternalSourceConfigSchema, deezerInternalAIOConfigSchema} from "./deezer.ts";
+import {deezerInternalSourceConfigSchema, deezerInternalAIOConfigSchema, deezerApiAIOConfigSchema} from "./deezer.ts";
 import {jellyApiSourceAIOConfigSchema, jellyApiSourceConfigSchema} from "./jellyfin.ts";
 import {jRiverSourceAIOConfigSchema, jRiverSourceConfigSchema} from "./jriver.ts";
 import {kodiSourceAIOConfigSchema, kodiSourceConfigSchema} from "./kodi.ts";
@@ -71,6 +71,7 @@ export const sourceAIOConfigSchema = z.union([
     spotifySourceAIOConfigSchema,
     plexApiSourceAIOConfigSchema,
     deezerInternalAIOConfigSchema,
+    deezerApiAIOConfigSchema,
     listenbrainzEndpointSourceAIOConfigSchema,
     lastFmEndpointSourceAIOConfigSchema,
     subsonicSourceAIOConfigSchema,

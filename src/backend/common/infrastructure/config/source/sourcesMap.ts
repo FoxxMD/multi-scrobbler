@@ -4,7 +4,7 @@ import type { AzuracastSourceAIOConfig, AzuracastSourceConfig} from "./azuracast
 import type { ChromecastSourceAIOConfig, ChromecastSourceConfig} from "./chromecast.ts";
 import type { ListenbrainzEndpointSourceAIOConfig, ListenbrainzEndpointSourceConfig} from "./endpointlz.ts";
 import type { LastFMEndpointSourceAIOConfig, LastFMEndpointSourceConfig} from "./endpointlfm.ts";
-import type { DeezerInternalSourceConfig, DeezerInternalAIOConfig} from "./deezer.ts";
+import type { DeezerInternalSourceConfig, DeezerInternalAIOConfig, DeezerSourceConfig, DeezerApiAIOConfig} from "./deezer.ts";
 import type { JellyApiSourceAIOConfig, JellyApiSourceConfig} from "./jellyfin.ts";
 import type { JRiverSourceAIOConfig, JRiverSourceConfig} from "./jriver.ts";
 import type { KodiSourceAIOConfig, KodiSourceConfig} from "./kodi.ts";
@@ -40,6 +40,7 @@ export interface SourceTypeConfigMap extends Record<SourceType, [CommonSourceCon
     spotify: [SpotifySourceConfig, SpotifySourceAIOConfig, Partial<Pick<SpotifySourceConfig, 'data' | 'options'>>];
     plex: [PlexApiSourceConfig, PlexApiSourceAIOConfig, Partial<Pick<PlexApiSourceConfig, 'data' | 'options'>>];
     deezer: [DeezerInternalSourceConfig, DeezerInternalAIOConfig, Partial<Pick<DeezerInternalSourceConfig, 'data' | 'options'>>];
+    deezerapi: [DeezerSourceConfig, DeezerApiAIOConfig, Partial<Pick<DeezerSourceConfig, 'data' | 'options'>>];
     endpointlz: [ListenbrainzEndpointSourceConfig, ListenbrainzEndpointSourceAIOConfig, Partial<Pick<ListenbrainzEndpointSourceConfig, 'data' | 'options'>>];
     endpointlfm: [LastFMEndpointSourceConfig, LastFMEndpointSourceAIOConfig, Partial<Pick<LastFMEndpointSourceConfig, 'data' | 'options'>>];
     icecast: [IcecastSourceConfig, IcecastSourceAIOConfig, Partial<Pick<IcecastSourceConfig, 'data' | 'options'>>];
@@ -82,6 +83,10 @@ export const sourceConfigSchemaMapAsync: { [K in keyof SourceTypeConfigMap]: () 
     deezer: async () => {
         const {deezerInternalSourceConfigSchema, deezerInternalAIOConfigSchema, envSchemas } = (await import('./deezer.ts'));
         return [deezerInternalSourceConfigSchema, deezerInternalAIOConfigSchema, envSchemas]
+    },
+    deezerapi: async () => {
+        const {deezerSourceConfigSchema, deezerApiAIOConfigSchema, deezerApiEnvSchemas } = (await import('./deezer.ts'));
+        return [deezerSourceConfigSchema, deezerApiAIOConfigSchema, deezerApiEnvSchemas]
     },
     endpointlz: async () => {
         const {listenbrainzEndpointSourceConfigSchema, listenbrainzEndpointSourceAIOConfigSchema, envSchemas } = (await import('./endpointlz.ts'));

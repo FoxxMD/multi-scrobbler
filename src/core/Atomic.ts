@@ -588,6 +588,7 @@ export type SourceType =
     'lastfm' |
     'librefm' |
     'deezer' |
+    'deezerapi' |
     'endpointlz' |
     'endpointlfm' |
     'ytmusic' |
@@ -620,6 +621,7 @@ export const sourceTypes: SourceType[] = [
     'lastfm',
     'librefm',
     'deezer',
+    'deezerapi',
     'endpointlz',
     'endpointlfm',
     'ytmusic',
