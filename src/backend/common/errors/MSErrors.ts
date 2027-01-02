@@ -115,6 +115,18 @@ export class SimpleError extends Error implements HasSimpleError {
 }
 addKnownErrorConstructor(SimpleError, () => new SimpleError(''))
 
+/** A failed request to a user's endpoint. Not `simple` so the cause chain is displayed as-is instead of merged */
+export class EndpointError extends SimpleError {
+    override name = 'EndpointError';
+
+    public constructor(msg: string, options: ErrorOptions = {}) {
+        super(msg, { ...options, simple: false, shortStack: true });
+        // the stack was captured before `name` was overridden
+        this.stack = this.stack?.replace(/^SimpleError/, this.name);
+    }
+}
+addKnownErrorConstructor(EndpointError, () => new EndpointError(''))
+
 /** A Play's upstream scrobbles were not fetched because the same fetch failed recently for a previous Play. `cause` is that failure */
 export class CachedFetchError extends SimpleError {
     override name = 'CachedFetchError';

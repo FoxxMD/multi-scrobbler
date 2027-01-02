@@ -1,6 +1,7 @@
 import { childLogger, type Logger } from "@foxxmd/logging";
 import type AbstractTransformer from "./AbstractTransformer.ts";
-import type {MusicServicesBase, OptionalCacheUsage} from "../../../core/Atomic.ts";
+import type { StageHandleOptions } from "./AbstractTransformer.ts";
+import type {MusicServicesBase} from "../../../core/Atomic.ts";
 import {DEFAULT_TRANSFORMER_ENV_NAME, DEFAULT_TRANSFORMER_NAME, META_PROVIDER_STAGE_TYPES, metadataPreferredProviderSchema, type MetadataPreferredProviders, type MetadataProviderStageType, normalizeStageType, type StageCommon, type TransformerCommon, type TransformerCommonConfig} from "../../../core/Transform.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import * as z from "zod";
@@ -13,6 +14,7 @@ import { configFromEnv as rsConfigFromEnv } from "./rocksky/RockskyTransformerUt
 import { configFromEnv as caaConfigFromEnv } from "./coverartarchive/CoverArtArchiveTransformerUtil.ts";
 import type { RockskyTransformerConfig } from "./rocksky/RockskyTransformerUtil.ts";
 import { configFromEnv as spotifyConfigFromEnv, type SpotifyTransformerConfig } from "./spotify/SpotifyTransformerUtil.ts";
+import type { JsonExtTransformerConfig } from "./jsonext/JsonExtTransformerUtil.ts";
 import type { CovertArtArchiveTransformerConfig } from "./coverartarchive/CoverArtArchiveTransformerUtil.ts";
 import { asMetadataProvider, type AggregateMetadataResponse, type MetadataProvider } from "../metadataProviders/MetadataProviderUtils.ts";
 import type { AlbumSearchResult, ArtistSearchResult, MetadataSearchStreamLine, TrackDataCreditBase, TrackSearchResult } from "../../../core/Api.ts";
@@ -157,6 +159,10 @@ export default class TransformerManager {
             case 'match': {
                 const MatchTransformer = (await import("./match/MatchTransformer.ts")).default;
                 t = new MatchTransformer({ ...config }, {logger: tLogger, regexCache: this.cache.regexCache, cache: this.cache.cacheTransform});
+            }   break;
+            case 'json-ext': {
+                const JsonExtTransformer = (await import("./jsonext/JsonExtTransformer.ts")).default;
+                t = new JsonExtTransformer({ ...config as JsonExtTransformerConfig }, {logger: tLogger, regexCache: this.cache.regexCache, cache: this.cache.cacheTransform});
             }   break;
             default:
                 throw new Error(`No transformer of type '${config.type}' exists.`);
@@ -365,14 +371,15 @@ export default class TransformerManager {
         const t = await this.getTransformerByStage(stageIdentifierSchema.parse(normalizeStageType(data)));
         const config = t.parseConfig(data);
         config.stageHash = t.configHash;
+        config.cacheByComponent = t.cacheByComponent(config) || undefined;
         return config;
     }
 
-    public async handleStage(data: StageCommon, play: PlayObject, opts: {asyncId?: string} & OptionalCacheUsage): Promise<[PlayObject, string]> {
+    public async handleStage(data: StageCommon, play: PlayObject, opts: {asyncId?: string} & StageHandleOptions): Promise<[PlayObject, string]> {
         const t: AbstractTransformer = await this.getTransformerByStage(data);
         try {
             const transformedPlay = await this.asyncStore.run(opts.asyncId ?? nanoid(6), async () => {
-                return await t.handle(data, play);
+                return await t.handle(data, play, {useCachedResult: opts.useCachedResult, component: opts.component});
             });
             return [transformedPlay, t.name];
         } catch (e) {

@@ -1,4 +1,4 @@
-import { Box, Icon, Span, Stack, Text, Timeline, Tabs} from '@chakra-ui/react';
+import { Badge, Box, Icon, Span, Stack, Text, Timeline, Tabs} from '@chakra-ui/react';
 import React, { Fragment, useMemo } from "react";
 import { BsExclamationTriangle, BsSkipForward, BsStoplights } from "react-icons/bs";
 import { MdMusicNote } from "react-icons/md";
@@ -15,6 +15,9 @@ import { Muted } from "./Typography";
 import { ParseDecisions } from "./ParseDecisions";
 import { JsonDiffPatch } from "./diffs/JsonDiff";
 import type { Changeset } from 'json-diff-ts';
+import { PlayStateBadge } from "./Badges";
+import { ToggleTip } from "./ToggleTip";
+import { actionTermPlayState } from "../../core/Transform";
 
 export interface LifeycleStepsTimelineProps extends MSCollapsibleExternalProps {
     steps: LifecycleStep[]
@@ -122,6 +125,38 @@ export const diffElements = (original: JsonPlayObject, steps: LifecycleStep[]): 
     return [diffElements, !patchFailed ? currentPlay : undefined]
 }
 
+/** Badge for the action a step set. The reason, if any, is in a popover */
+const ActionBadge = ({ step }: { step: LifecycleStep }) => {
+    const { actionResult, actionReason } = step;
+    const badge = actionResult === 'approve'
+        ? <Badge variant="surface" colorPalette="green">Approved</Badge>
+        : <PlayStateBadge state={actionTermPlayState[actionResult as 'discard' | 'review']} />;
+    return (
+        // inside a collapsible trigger, clicking the badge must not toggle it
+        <Span ml="1" onClick={(e) => e.stopPropagation()}>
+            {actionReason === undefined ? badge : (
+                <ToggleTip content={actionReason}>
+                    <Span cursor="pointer">{badge}</Span>
+                </ToggleTip>
+            )}
+        </Span>
+    );
+}
+
+/** Steps that change the action in effect (the action of the last earlier step with one) or give it a new reason */
+const stepsWithActionChange = (steps: LifecycleStep[]): boolean[] => {
+    let derived: Pick<LifecycleStep, 'actionResult' | 'actionReason'> = {};
+    return steps.map((step) => {
+        if (step.actionResult === undefined) {
+            return false;
+        }
+        const changed = step.actionResult !== derived.actionResult
+            || (step.actionReason !== undefined && step.actionReason !== derived.actionReason);
+        derived = { actionResult: step.actionResult, actionReason: step.actionReason };
+        return changed;
+    });
+}
+
 export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
     const {
         steps,
@@ -130,6 +165,7 @@ export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
     } = props;
 
     const [diffs, finalPlay] = useMemo(() => diffElements(original, steps), [steps, original]);
+    const actionChanged = useMemo(() => stepsWithActionChange(steps), [steps]);
 
     return (
         <Timeline.Root  variant="subtle" size="lg" css={{ "--timeline-separator-display": 'block' }}>
@@ -155,7 +191,7 @@ export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
                 if(error === undefined && error !== null) {
                     timelineIcon = <BsStoplights/>;
                     iconProps = flowResult === 'continue' ? {color: "green.focusRing"} : {color: "red.focusRing"};
-                    summary = <Fragment><Muted>was</Muted> completed{flowResult === 'stop' ? <Fragment><Muted> and </Muted> stopped <Muted> due to onSuccess condition</Muted></Fragment> : null}</Fragment>;
+                    summary = <Fragment><Muted>was</Muted> completed{flowResult === 'stop' ? <Fragment><Muted> and </Muted> stopped <Muted> {flowReason ?? 'due to onSuccess condition'}</Muted></Fragment> : (flowReason !== undefined ? <Muted> - {flowReason}</Muted> : null)}</Fragment>;
                     if(patch === undefined) {
                         summary = <Fragment>{summary}<Muted> with</Muted> no change <Muted>to Play</Muted></Fragment>;
                     }
@@ -213,7 +249,7 @@ export const TransformSteps = (props: LifeycleStepsTimelineProps) => {
                     <Timeline.Content>
                         <Timeline.Title>
                             <MSCollapsible
-                                indicator={<Span {...timelineTextFormatting}><Span color="fg.muted">Stage </Span>{stageType}-{stageName}<Span color="fg.muted"> in Hook </Span>{hook} <Span color="fg.muted">from</Span> {source} {summary}</Span>}
+                                indicator={<Span {...timelineTextFormatting}><Span color="fg.muted">Stage </Span>{stageType}-{stageName}<Span color="fg.muted"> in Hook </Span>{hook} <Span color="fg.muted">from</Span> {source} {summary}{actionChanged[index] ? <ActionBadge step={x} /> : null}</Span>}
                                 defaultOpen={collapsibleOpen}
                                 disableUntil="md"
                                 unmountOnExit

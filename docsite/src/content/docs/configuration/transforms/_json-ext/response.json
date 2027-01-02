@@ -1,0 +1,25 @@
+{
+  "data": {
+    "track": {
+      "name": "Hand In Glove",
+      "metadata": [
+        {
+          "name": "musicbrainz",
+          "id": "7e7b2f6a-9d7a-4a0e-8c3c-0c1f6a0a9f11",
+          "idType": "recording"
+        }
+      ]
+    },
+    "artists": [
+      {
+        "name": "The Smiths",
+        "image": "https://example.com/smiths.jpg"
+      }
+    ],
+    "duration": 162
+  },
+  "stage": {
+    "actionResult": "review",
+    "actionReason": "Title was changed by MyJsonService"
+  }
+}

@@ -1,5 +1,5 @@
 import { childLogger, type Logger } from "@foxxmd/logging";
-import type { OptionalCacheUsage } from "../../../core/Atomic.ts";
+import type { ComponentType, OptionalCacheUsage } from "../../../core/Atomic.ts";
 import type { PlayObject } from "../../../core/PlaySchema.ts";
 import { testWhenConditions } from "../../utils/PlayTransformUtils.ts";
 import AbstractInitializable from "../AbstractInitializable.ts";
@@ -25,6 +25,21 @@ export interface RegexObject {
     testMaybeRegex: typeof testMaybeRegex,
     searchAndReplace: typeof searchAndReplace
 }
+
+/** The Source/Client that is running a Stage */
+export interface StageComponent {
+    /** config id. Unique only per type + mode */
+    uid: string
+    type: string
+    mode: ComponentType
+    /** database id. Unique across all components */
+    dbId?: number
+}
+
+export type StageHandleOptions = OptionalCacheUsage & {component?: StageComponent};
+
+/** Identifies a component in cache keys */
+export const componentCacheId = (c: StageComponent): string => c.dbId !== undefined ? String(c.dbId) : `${c.mode}-${c.type}-${c.uid}`;
 
 /** Cached in place of transform data when a stage was skipped, or could not run, for a play */
 interface CachedStageOutcome {
@@ -70,16 +85,24 @@ export default abstract class AbstractTransformer<T = any, Y extends StageCommon
         return this.doParseConfig(this.stageSchema.parse(normalizeStageType(data)) as Y);
     }
 
+    /** When true, caches for this Stage are scoped to the component running it */
+    public cacheByComponent(stage: Y): boolean {
+        return false;
+    }
+
     /** Combine the parsed Stage with this Transformer's config (`defaults`) */
     protected doParseConfig(data: Y): Y {
         return data;
     }
 
-    public async handle(data: Y, play: PlayObject, opts?: OptionalCacheUsage): Promise<PlayObject> {
+    public async handle(data: Y, play: PlayObject, opts?: StageHandleOptions): Promise<PlayObject> {
         const {
             useCachedResult = true,
         } = (opts ?? {});
-        const cacheKey = `transformResult-${this.configHash}-${hashObject(data)}-${playContentCacheHash(play)}`
+        let cacheKey = `transformResult-${this.configHash}-${hashObject(data)}-${playContentCacheHash(play)}`;
+        if(data.cacheByComponent && opts?.component !== undefined) {
+            cacheKey += `-${componentCacheId(opts.component)}`;
+        }
         let cachedOutcome: CachedStageOutcome | undefined;
         try {
             const cachedTransformData = useCachedResult ? await this.cache.get<T | CachedStageOutcome>(cacheKey) : undefined;
@@ -146,17 +169,17 @@ export default abstract class AbstractTransformer<T = any, Y extends StageCommon
         await this.cache.set(cacheKey, outcome, this.config.options?.ttl ?? '15s');
     }
 
-    protected abstract doHandle(data: Y, play: PlayObject, transformData: T, opts?: OptionalCacheUsage): Promise<PlayObject>;
+    protected abstract doHandle(data: Y, play: PlayObject, transformData: T, opts?: StageHandleOptions): Promise<PlayObject>;
 
-    public async getTransformerData(play: PlayObject, stageConfig: Y, opts?: OptionalCacheUsage): Promise<any> {
+    public async getTransformerData(play: PlayObject, stageConfig: Y, opts?: StageHandleOptions): Promise<any> {
         return undefined;
     }
 
-    public async handlePostFetch(play: PlayObject, transformData: any, stageConfig: Y, opts?: OptionalCacheUsage): Promise<T> {
+    public async handlePostFetch(play: PlayObject, transformData: any, stageConfig: Y, opts?: StageHandleOptions): Promise<T> {
         return transformData;
     }
 
-    public async handlePreFetch(play: PlayObject, stageConfig: Y, opts?: OptionalCacheUsage): Promise<void> {
+    public async handlePreFetch(play: PlayObject, stageConfig: Y, opts?: StageHandleOptions): Promise<void> {
         return
     }
 }
