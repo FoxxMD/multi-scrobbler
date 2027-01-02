@@ -83,6 +83,7 @@ export default class DeezerSource extends AbstractSource {
                 source: 'Deezer',
                 musicService: 'Deezer',
                 trackId: id !== undefined && id !== null ? String(id) : undefined,
+                parsedFrom: 'history',
                 newFromSource,
                 url: {
                     web: link
