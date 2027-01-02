@@ -1,0 +1,335 @@
+{
+  "accounts": [
+    {
+      "id": 0,
+      "name": ""
+    },
+    {
+      "id": 1,
+      "name": "MyUser"
+    },
+    {
+      "id": 2,
+      "name": "Guest"
+    }
+  ],
+  "devices": [
+    {
+      "id": 328,
+      "name": "MacBook",
+      "clientIdentifier": "aaaaaaaa-1111-2222-3333-444444444444"
+    },
+    {
+      "id": 350,
+      "name": "iPhone",
+      "clientIdentifier": "bbbbbbbb-1111-2222-3333-444444444444"
+    },
+    {
+      "id": 423,
+      "name": "Firefox",
+      "clientIdentifier": "cccccccc-1111-2222-3333-444444444444"
+    }
+  ],
+  "plexTvDevices": [
+    {
+      "name": "MacBook",
+      "product": "Plex Web",
+      "clientIdentifier": "aaaaaaaa-1111-2222-3333-444444444444"
+    },
+    {
+      "name": "iPhone",
+      "product": "Plexamp",
+      "clientIdentifier": "bbbbbbbb-1111-2222-3333-444444444444"
+    }
+  ],
+  "metadata": {
+    "17768": {
+      "ratingKey": "17768",
+      "parentRatingKey": "17749",
+      "grandparentRatingKey": "17755",
+      "type": "track",
+      "title": "Summer Fling",
+      "parentTitle": "status update music",
+      "grandparentTitle": "leroy",
+      "duration": 241958,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a1461db768cf9b31f24dd9a",
+      "Guid": [
+        {
+          "id": "mbid://2ea76f91-91ed-4cd3-84c6-34baea05d920"
+        }
+      ],
+      "thumb": "/library/metadata/17749/thumb/1780346714",
+      "parentThumb": "/library/metadata/17749/thumb/1780346714"
+    },
+    "18518": {
+      "ratingKey": "18518",
+      "parentRatingKey": "18506",
+      "grandparentRatingKey": "16538",
+      "type": "track",
+      "title": "If You Don't Know by Now",
+      "parentTitle": "Fell Asleep in the Sun",
+      "grandparentTitle": "After",
+      "duration": 235520,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a57f88b569fa95651d2e328",
+      "Guid": [
+        {
+          "id": "mbid://a0c4e142-aaaf-4d01-9e88-6b28115b5748"
+        }
+      ],
+      "thumb": "/library/metadata/18506/thumb/1790893581",
+      "parentThumb": "/library/metadata/18506/thumb/1790893581"
+    },
+    "18260": {
+      "ratingKey": "18260",
+      "parentRatingKey": "18254",
+      "grandparentRatingKey": "8506",
+      "type": "track",
+      "title": "Faster",
+      "parentTitle": "Tweaker Poem",
+      "grandparentTitle": "Frost Children",
+      "duration": 216378,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a39a61b86617ed09f1e8340",
+      "Guid": [
+        {
+          "id": "mbid://d2f6137f-394e-40ee-a0f8-1dc287a77dff"
+        }
+      ],
+      "thumb": "/library/metadata/18254/thumb/1785420030",
+      "parentThumb": "/library/metadata/18254/thumb/1785420030"
+    },
+    "18521": {
+      "ratingKey": "18521",
+      "parentRatingKey": "18520",
+      "grandparentRatingKey": "6333",
+      "type": "track",
+      "title": "Roses",
+      "parentTitle": "Roses",
+      "grandparentTitle": "CHVRCHES",
+      "duration": 208331,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6ab45db59b2895ff8f7a5666",
+      "Guid": [
+        {
+          "id": "mbid://85bace8d-c87f-44fa-9ec4-fa8716d278ab"
+        }
+      ],
+      "thumb": "/library/metadata/18520/thumb/1790893584",
+      "parentThumb": "/library/metadata/18520/thumb/1790893584"
+    },
+    "6172": {
+      "ratingKey": "6172",
+      "parentRatingKey": "6171",
+      "grandparentRatingKey": "6107",
+      "type": "track",
+      "title": "#02 [midnight wilderness]",
+      "parentTitle": "soft sounds for hard times #02",
+      "grandparentTitle": "As Seas Exhale",
+      "duration": 1626807,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/5e8637657fd37ff6bc36d7f2",
+      "Guid": [
+        {
+          "id": "mbid://38221294-2bfb-465e-9869-bab82b750213"
+        }
+      ],
+      "thumb": "/library/metadata/6171/thumb/1770005896",
+      "parentThumb": "/library/metadata/6171/thumb/1770005896"
+    },
+    "18397": {
+      "ratingKey": "18397",
+      "parentRatingKey": "18396",
+      "grandparentRatingKey": "6316",
+      "type": "track",
+      "title": "Don't Leave Me on the Dance Floor",
+      "parentTitle": "Don't Leave Me on the Dance Floor",
+      "grandparentTitle": "Carly Rae Jepsen",
+      "duration": 192520,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a46d55912cd6239ad813633",
+      "Guid": [
+        {
+          "id": "mbid://c11908f0-4ad2-4dea-ac58-299ce998a7db"
+        }
+      ],
+      "thumb": "/library/metadata/18396/thumb/1786580549",
+      "parentThumb": "/library/metadata/18396/thumb/1786580549"
+    },
+    "18517": {
+      "ratingKey": "18517",
+      "parentRatingKey": "18506",
+      "grandparentRatingKey": "16538",
+      "type": "track",
+      "title": "Snowburn",
+      "parentTitle": "Fell Asleep in the Sun",
+      "grandparentTitle": "After",
+      "duration": 218440,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a57f88b569fa95651d2e325",
+      "Guid": [
+        {
+          "id": "mbid://ffff8ade-10ec-4c72-93a3-000ba2de3786"
+        }
+      ],
+      "thumb": "/library/metadata/18506/thumb/1790893581",
+      "parentThumb": "/library/metadata/18506/thumb/1790893581"
+    },
+    "5375": {
+      "ratingKey": "5375",
+      "parentRatingKey": "5365",
+      "grandparentRatingKey": "1489",
+      "type": "track",
+      "title": "Lifeline",
+      "originalTitle": "A. G. Cook",
+      "parentTitle": "PC Music, Vol. 3",
+      "grandparentTitle": "PC Music",
+      "duration": 246466,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/5f43d75b211a4cb5f81ae7a3",
+      "Guid": [
+        {
+          "id": "mbid://41221ca9-4736-44b0-bbf5-4ce0040ed0ab"
+        }
+      ],
+      "thumb": "/library/metadata/5365/thumb/1769913718",
+      "parentThumb": "/library/metadata/5365/thumb/1769913718"
+    },
+    "6312": {
+      "ratingKey": "6312",
+      "parentRatingKey": "6311",
+      "grandparentRatingKey": "6107",
+      "type": "track",
+      "title": "#04 [glacial meadow]",
+      "parentTitle": "soft sounds for hard times #04",
+      "grandparentTitle": "As Seas Exhale",
+      "duration": 1791750,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/5e8637657fd37ff6bc36d7f2",
+      "Guid": [
+        {
+          "id": "mbid://38221294-2bfb-465e-9869-bab82b750213"
+        }
+      ],
+      "thumb": "/library/metadata/6311/thumb/1770005896",
+      "parentThumb": "/library/metadata/6311/thumb/1770005896",
+      "grandparentThumb": "/library/metadata/6107/thumb/1794977187"
+    },
+    "18477": {
+      "ratingKey": "18477",
+      "parentRatingKey": "18462",
+      "grandparentRatingKey": "6316",
+      "type": "track",
+      "title": "Don't Leave Me on the Dance Floor",
+      "parentTitle": "Day and Night",
+      "grandparentTitle": "Carly Rae Jepsen",
+      "duration": 192520,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a46d55912cd6239ad813633",
+      "Guid": [
+        {
+          "id": "mbid://73955d0b-da29-4427-86c9-a196d1d3f326"
+        }
+      ],
+      "thumb": "/library/metadata/18462/thumb/1792377222",
+      "parentThumb": "/library/metadata/18462/thumb/1792377222",
+      "grandparentThumb": "/library/metadata/6316/thumb/1795835226"
+    },
+    "18447": {
+      "ratingKey": "18447",
+      "parentRatingKey": "18438",
+      "grandparentRatingKey": "18437",
+      "type": "track",
+      "title": "Pest",
+      "parentTitle": "ᲘᲘ",
+      "grandparentTitle": "Cyst",
+      "duration": 274946,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music",
+      "guid": "plex://track/6a3c2cf412cd6239ad69051a",
+      "Guid": [
+        {
+          "id": "mbid://c97c7486-fb15-432d-a10f-39d09de6dfe2"
+        }
+      ],
+      "thumb": "/library/metadata/18438/thumb/1788617794",
+      "parentThumb": "/library/metadata/18438/thumb/1788617794",
+      "grandparentThumb": "/library/metadata/18437/thumb/1795835279"
+    },
+    "16126": {
+      "ratingKey": "16126",
+      "type": "track",
+      "title": "Point A",
+      "parentTitle": "Point A",
+      "grandparentTitle": "underscores",
+      "duration": 98591,
+      "librarySectionID": 1,
+      "librarySectionTitle": "Music"
+    }
+  },
+  "dec4History": [
+    {
+      "historyKey": "/status/sessions/history/169228",
+      "ratingKey": "17768",
+      "librarySectionID": "1",
+      "title": "Summer Fling",
+      "parentTitle": "status update music",
+      "grandparentTitle": "leroy",
+      "type": "track",
+      "thumb": "/library/metadata/17749/thumb/1780346714",
+      "viewedAt": 1796408037,
+      "accountID": 1,
+      "deviceID": 350
+    },
+    {
+      "historyKey": "/status/sessions/history/169229",
+      "ratingKey": "18518",
+      "librarySectionID": "1",
+      "title": "If You Don't Know by Now",
+      "parentTitle": "Fell Asleep in the Sun",
+      "grandparentTitle": "After",
+      "type": "track",
+      "thumb": "/library/metadata/18506/thumb/1790893581",
+      "viewedAt": 1796408397,
+      "accountID": 1,
+      "deviceID": 350
+    },
+    {
+      "historyKey": "/status/sessions/history/169230",
+      "ratingKey": "18260",
+      "librarySectionID": "1",
+      "title": "Faster",
+      "parentTitle": "Tweaker Poem",
+      "grandparentTitle": "Frost Children",
+      "type": "track",
+      "thumb": "/library/metadata/18254/thumb/1785420030",
+      "viewedAt": 1796409122,
+      "accountID": 1,
+      "deviceID": 350
+    },
+    {
+      "historyKey": "/status/sessions/history/169231",
+      "ratingKey": "18260",
+      "librarySectionID": "1",
+      "title": "Faster",
+      "parentTitle": "Tweaker Poem",
+      "grandparentTitle": "Frost Children",
+      "type": "track",
+      "thumb": "/library/metadata/18254/thumb/1785420030",
+      "viewedAt": 1796409186,
+      "accountID": 1,
+      "deviceID": 350
+    }
+  ]
+}

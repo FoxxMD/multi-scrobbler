@@ -85,7 +85,6 @@
     "@jellyfin/sdk": "^1.0.0",
     "@kenyip/backoff-strategies": "^1.0.4",
     "@keyv/valkey": "^1.0.8",
-    "@lukehagar/plexjs": "^0.39.0",
     "@minisylar/express-typed-router": "^1.10.2",
     "@rocksky/sdk": "^0.19.0",
     "@supercharge/promise-pool": "^3.0.0",
