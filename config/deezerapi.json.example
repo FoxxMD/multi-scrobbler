@@ -1,0 +1,12 @@
+[
+  {
+    "id": "myDeezerApiId",
+    "name": "My Deezer Account",
+    "data": {
+      "interval": 60,
+      "accessToken": "yourDeezerAccessToken"
+    },
+    "enable": true,
+    "clients": []
+  }
+]
